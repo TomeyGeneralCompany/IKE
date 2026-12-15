@@ -1,0 +1,176 @@
+name: Ancestor Hub live verification (CPU)
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Local Ollama model to test inside Ancestor Sovereign Hub
+        required: false
+        default: "qwen3:4b"
+        type: string
+      custom_module:
+        description: Optional module for an extra live custom prompt
+        required: false
+        default: "conversation"
+        type: choice
+        options:
+          - conversation
+          - scholarship
+          - coding
+          - business
+          - trading
+          - writing
+      custom_prompt:
+        description: Optional custom prompt to test live after the 7-probe battery
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  live-verify:
+    name: Verify Sovereign Hub English, Citations & Gates on CPU
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUNBUFFERED: "1"
+      ANCESTOR_OLLAMA_MODEL: ${{ inputs.model || 'qwen3:4b' }}
+      ANCESTOR_OLLAMA_URL: "http://127.0.0.1:11434"
+    steps:
+      - name: Checkout my-own-AI
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run code sovereignty audit & unit tests
+        run: |
+          python3 -m compileall -q ancestor tests
+          python3 -m ancestor.hub_cli audit-sovereignty
+          python3 -m unittest discover -s tests -p 'test_sovereign_hub.py' -v
+
+      - name: Cache local Ollama weights
+        uses: actions/cache@v4
+        with:
+          path: ~/.ollama
+          key: ancestor-ollama-${{ runner.os }}-${{ env.ANCESTOR_OLLAMA_MODEL }}
+
+      - name: Install and start local Ollama on CPU
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve > /tmp/ollama.log 2>&1 &
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          ollama pull "$ANCESTOR_OLLAMA_MODEL"
+
+      - name: Bootstrap 11 verified works & run 7-probe Standard Verification Battery
+        id: verify
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 -m ancestor.hub_cli bootstrap --data "$RUNNER_TEMP/hub-data"
+          set +e
+          python3 -m ancestor.hub_cli verify \
+            --data "$RUNNER_TEMP/hub-data" \
+            --backend ollama \
+            --model "$ANCESTOR_OLLAMA_MODEL" \
+            --output "$RUNNER_TEMP/verification-report.json"
+          VERIFY_EXIT=$?
+          set -e
+          echo "exit_code=$VERIFY_EXIT" >> "$GITHUB_OUTPUT"
+
+          python3 - "$RUNNER_TEMP/verification-report.json" "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json, sys
+          from pathlib import Path
+          report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          summary = Path(sys.argv[2])
+          lines = [
+              f"# Ancestor Sovereign Hub Live Verification ({report['passed']}/{report['total']} Passed)",
+              "",
+              f"- **Backend:** `{report['backend']}` / `{report['model']}` (CPU, 127.0.0.1)",
+              f"- **Constitution SHA-256:** `{report['constitution_sha256']}`",
+              "",
+          ]
+          for p in report["probes"]:
+              badge = "PASS" if p["passed"] else "FAIL"
+              cites = ", ".join(p.get("cited_ids") or []) or "none"
+              lines.append(f"### [{badge}] `{p['probe']}` ({p['module']})")
+              lines.append(f"- Attempts: `{p['attempts']}` | Latency: `{p['latency_ms']} ms` | English score: `{p['english_score']}` | Verified citations: `{cites}`")
+              if p.get("error"):
+                  lines.append(f"- **Error:** `{p['error']}`")
+              body = p.get("answer") or p.get("preview") or ""
+              if body:
+                  lines.append("")
+                  lines.append("```text")
+                  lines.append(body)
+                  lines.append("```")
+              lines.append("")
+          with summary.open("a", encoding="utf-8") as fh:
+              fh.write("\n".join(lines))
+          PY
+
+      - name: Run optional custom prompt
+        if: inputs.custom_prompt != ''
+        env:
+          CUSTOM_MODULE: ${{ inputs.custom_module }}
+          CUSTOM_PROMPT: ${{ inputs.custom_prompt }}
+        run: |
+          python3 - "$RUNNER_TEMP/hub-data" "$ANCESTOR_OLLAMA_MODEL" "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          from ancestor.backends import OllamaBackend
+          from ancestor.corpus import Corpus
+          from ancestor.governance import Constitution
+          from ancestor.hub_controller import HubController
+          from ancestor.hub_modules import PersonalHub
+          from ancestor.retrieval import CorpusRetriever
+
+          data_root = Path(sys.argv[1])
+          model = sys.argv[2]
+          summary = Path(sys.argv[3])
+          hub = PersonalHub(
+              controller=HubController(
+                  db_path=data_root / "hub_controller.db",
+                  constitution=Constitution.load(data_root / "governance.json"),
+                  retriever=CorpusRetriever(Corpus(data_root)),
+                  backend=OllamaBackend(model=model),
+              ),
+              state_db_path=data_root / "hub_state.db",
+              workspace_root=Path.cwd(),
+          )
+          res = hub.run_module(os.environ["CUSTOM_MODULE"], os.environ["CUSTOM_PROMPT"])
+          Path(data_root / "custom-result.json").write_text(json.dumps(res.to_dict(), indent=2), encoding="utf-8")
+          with summary.open("a", encoding="utf-8") as fh:
+              fh.write(
+                  f"\n## Custom Live Prompt (`{os.environ['CUSTOM_MODULE']}`)\n\n"
+                  f"**Prompt:** {os.environ['CUSTOM_PROMPT']}\n\n"
+                  f"```text\n{res.answer}\n```\n"
+              )
+          PY
+
+      - name: Upload live verification report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ancestor-hub-live-verification
+          path: |
+            ${{ runner.temp }}/verification-report.json
+            ${{ runner.temp }}/hub-data/custom-result.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Enforce all 7 verification probes passed
+        if: steps.verify.outputs.exit_code != '0'
+        run: |
+          echo "One or more live verification probes failed; inspect summary and artifact."
+          exit 1

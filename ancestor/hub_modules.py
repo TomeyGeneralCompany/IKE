@@ -525,6 +525,7 @@ def run_standard_verification(hub: PersonalHub) -> dict:
                 "latency_ms": res.latency_ms,
                 "cited_ids": res.verdict.get("cited_ids", []),
                 "english_score": res.verdict.get("english_score", 0.0),
+                "answer": res.answer,
                 "preview": res.answer[:240],
                 "error": "",
             })
