@@ -138,3 +138,82 @@ def test_heldout_validation_uses_all_segments(tmp_path):
     long_text="Independent phrase with consequences. " * 120
     score=heldout_validation(trainer,tok,const,long_text)
     assert score > 0
+
+
+def test_sequential_book_reading_walks_top_to_bottom_without_shuffling(tmp_path):
+    from ancestor.cloud_training import build_sequential_book_windows
+    from ancestor.controller import Controller
+    from ancestor.context import ContextBuilder
+    from ancestor.ledger import LearningLedger
+
+    book1 = tmp_path / "book1.txt"
+    book1.write_text(
+        "\n".join(f"{i}. First manuscript paragraph number {i} develops the foundational premise in sequence." for i in range(1, 25)),
+        encoding="utf-8",
+    )
+    book2 = tmp_path / "book2.txt"
+    book2.write_text(
+        "\n".join(f"{i}. Second manuscript paragraph number {i} advances the economic argument in sequence." for i in range(1, 25)),
+        encoding="utf-8",
+    )
+    corpus = Corpus(tmp_path / "corpus")
+    corpus.ingest_text(book1, "WORK-001", "Book One")
+    corpus.ingest_text(book2, "WORK-002", "Book Two")
+    tok = ByteBPE.train([book1.read_text(), book2.read_text()], target_base_vocab_size=320)
+    const = Constitution(("honor God", "love your kin", "defeat your enemies"))
+
+    windows = build_sequential_book_windows(corpus, tok, const, 256)
+    assert len(windows) >= 4
+    # Strictly top-to-bottom: all WORK-001 windows precede all WORK-002 windows in ascending order
+    doc_order = [w.document_id for w in windows]
+    first_w2 = doc_order.index("WORK-002")
+    assert all(d == "WORK-001" for d in doc_order[:first_w2])
+    assert all(d == "WORK-002" for d in doc_order[first_w2:])
+    # First window of each book starts with empty prior context; subsequent windows carry prior context
+    assert windows[0].context_ids == ()
+    assert len(windows[1].context_ids) > 0
+    assert windows[first_w2].context_ids == ()
+
+    controller = Controller(
+        corpus,
+        ContextBuilder(tok, const, 256),
+        LearningLedger(tmp_path / "events.jsonl"),
+        const,
+    )
+    picked = [controller.sequential_book_exposure_selection(windows, i)[0].window_id for i in range(len(windows))]
+    assert picked == [w.window_id for w in windows]
+
+    # End-to-end sequential run with real optimizer & checkpoint resume
+    tok_path = tmp_path / "tokenizer.json"
+    tok.save(tok_path)
+    gov_path = tmp_path / "governance.json"
+    const.save_initial(gov_path)
+    heldout = tmp_path / "heldout.txt"
+    heldout.write_text("Previously unseen English text with different content.", encoding="utf-8")
+    summary = run(Namespace(
+        data=str(tmp_path / "corpus"),
+        tokenizer=str(tok_path),
+        governance=str(gov_path),
+        heldout=str(heldout),
+        output=str(tmp_path / "seq_out"),
+        resume=None,
+        reading_mode="sequential",
+        dropout=0.15,
+        block=256,
+        width=24,
+        layers=1,
+        heads=4,
+        ffn=48,
+        updates=2,
+        max_minutes=1,
+        batch_size=1,
+        accumulation=1,
+        eval_every=0,
+        device="cpu",
+        precision="fp32",
+        threads=1,
+        seed=5,
+    ))
+    assert summary["reading_mode"] == "sequential"
+    assert summary["completed_updates"] == 2
+    assert summary["learning_units"] == len(windows)

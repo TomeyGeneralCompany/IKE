@@ -111,6 +111,30 @@ class Controller:
             prev = None
         return current, prev, epoch
 
+    def sequential_book_exposure_selection(self, windows, completed_updates: int):
+        """Authorize the next continuous book window strictly top-to-bottom across owner books.
+
+        Walks WORK-001 page 1 through the final page of the last book in exact manuscript order
+        without randomly shuffling disconnected paragraph fragments.
+        """
+        if self.state != State.READY:
+            raise RuntimeError("Controller must be ready to authorize exposure")
+        if completed_updates < 0 or not windows:
+            raise ValueError("Invalid training cursor or missing approved book windows")
+        key = (len(windows), windows[0].window_id, windows[-1].window_id)
+        if getattr(self, "_seq_window_key", None) != key:
+            permitted = {r[0] for r in self.corpus.db.execute("SELECT id FROM documents")}
+            seen: set[str] = set()
+            for w in windows:
+                if w.document_id not in permitted:
+                    raise ValueError("Controller refused unapproved source")
+                if w.window_id in seen:
+                    raise ValueError("Duplicate book window identifier")
+                seen.add(w.window_id)
+            self._seq_window_key = key
+        epoch, slot = divmod(completed_updates, len(windows))
+        return windows[slot], epoch
+
     def protected_axiom_revision(self, *args, **kwargs):
         raise PermissionError("The educational controller has no authority to change axioms")
 

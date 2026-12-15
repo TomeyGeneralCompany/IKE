@@ -50,11 +50,11 @@ def prepare(data_root: str | Path, output: str | Path) -> dict:
         data = (data_root/"extracted"/(document_id+".txt")).read_text(encoding="utf-8")
         if not data:
             raise ValueError("Empty owner teaching source: "+document_id)
-        # Deterministic character-bounded sample for original BPE vocabulary.
+        # Deterministic character-bounded sample across every owner work for whole-word BPE.
         # Training itself uses the FULL documents, not these BPE samples.
-        examples.append(data[:20000])
+        examples.append(data[:60000])
     tokenizer_path=output/"tokenizer.json"
-    trained=ByteBPE.train(examples, target_base_vocab_size=320)
+    trained=ByteBPE.train(examples, target_base_vocab_size=4096, min_pair_frequency=3)
     if tokenizer_path.exists():
         prior=ByteBPE.load(tokenizer_path)
         if prior.digest()!=trained.digest():

@@ -23,6 +23,9 @@ def test_cloud_training_reads_published_book_texts_and_retains_checkpoints():
     assert "checkpoint_metadata" in workflow
     assert "Prior checkpoints found but none passed integrity verification." in workflow
     assert "pull_request_target" not in workflow
+    assert "--reading-mode sequential" in workflow
+    assert "ancestor-trained/baseline.json" in workflow
+    assert "${{ runner.temp }}/baseline.json" not in workflow
 
 def test_public_library_metadata_has_all_eleven_sources():
     from ancestor.public_library import PUBLISHED_SOURCES

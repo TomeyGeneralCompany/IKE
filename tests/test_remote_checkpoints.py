@@ -27,3 +27,28 @@ def test_latest_valid_slot_wins(tmp_path):
     selection=choose_recovery(a,b)
     assert selection["completed_updates"]==11
     assert selection["next_slot"]=="a"
+
+
+def test_nested_artifact_and_tokenizer_hash_matching(tmp_path):
+    from ancestor.remote_checkpoints import checkpoint_metadata
+
+    nested = tmp_path / "recovery" / "ancestor-trained"
+    nested.mkdir(parents=True, exist_ok=True)
+    data = b"nested checkpoint payload"
+    (nested / "latest.pt").write_bytes(data)
+    (nested / "latest.json").write_text(
+        json.dumps({
+            "completed_updates": 42,
+            "sha256": sha256(data).hexdigest(),
+            "tokenizer_hash": "tok_v2",
+        }),
+        encoding="utf-8",
+    )
+    found = checkpoint_metadata(tmp_path / "recovery")
+    assert found is not None
+    assert found["completed_updates"] == 42
+    assert found["path"].endswith("ancestor-trained/latest.pt")
+
+    matched = checkpoint_metadata(tmp_path / "recovery", expected_tokenizer_hash="tok_v2")
+    assert matched is not None
+    assert checkpoint_metadata(tmp_path / "recovery", expected_tokenizer_hash="tok_v1") is None

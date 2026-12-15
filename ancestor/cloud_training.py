@@ -5,6 +5,7 @@ No pretrained language-model weights are used.
 """
 from __future__ import annotations
 import argparse
+from dataclasses import dataclass
 import hashlib
 import json
 from pathlib import Path
@@ -106,6 +107,115 @@ def _batch_from_prefix_and_answer(
     if start < n:
         mask[0, start:] = 1.0
     return x, y, mask
+
+
+@dataclass(frozen=True)
+class BookWindow:
+    """One contiguous top-to-bottom passage window from a single owner manuscript."""
+    window_id: str
+    document_id: str
+    window_index: int
+    total_windows_in_book: int
+    context_ids: tuple[int, ...]
+    target_ids: tuple[int, ...]
+
+
+def build_sequential_book_windows(
+    corpus: Corpus,
+    tokenizer: ByteBPE,
+    constitution: Constitution,
+    capacity: int,
+    *,
+    prompt: str = DEFAULT_PROMPT,
+) -> list[BookWindow]:
+    """Slice each approved book sequentially from top to bottom into dense continuous windows.
+
+    Every window stays strictly inside a single book, preserves paragraph breaks in original order,
+    carries ~25% immediate preceding book text in <|CONTEXT|>, and trains continuously across the
+    remaining ~75% target passage so every token of every book is read in real manuscript order.
+    """
+    axiom_prefix_ids = [tokenizer.special_id("<|AXIOM|>")] + tokenizer.encode(constitution.axiom_prefix())
+    context_marker = tokenizer.special_id("<|CONTEXT|>")
+    derive_prefix_ids = [tokenizer.special_id("<|DERIVE|>")] + tokenizer.encode(prompt + "\n")
+    base_len = len(axiom_prefix_ids) + 1 + len(derive_prefix_ids)
+    available = capacity - base_len - 1
+    if available < 32:
+        raise ValueError("Mandatory canonical axioms and task exceed model context")
+
+    context_budget = max(16, available // 4)
+    target_budget = max(16, available - context_budget)
+
+    doc_rows = corpus.db.execute("SELECT id FROM documents ORDER BY id").fetchall()
+    if not doc_rows:
+        raise ValueError("Private corpus is empty")
+
+    windows: list[BookWindow] = []
+    for (doc_id,) in doc_rows:
+        rec_rows = corpus.db.execute(
+            """SELECT id FROM records
+               WHERE document_id = ? AND kind IN ('paragraph', 'pdf_page')
+               ORDER BY paragraph_number, id""",
+            (doc_id,),
+        ).fetchall()
+        if not rec_rows:
+            continue
+        paragraphs = [corpus.get(rid).exact_text.strip() for (rid,) in rec_rows]
+        full_text = "\n\n".join(p for p in paragraphs if p)
+        if not full_text:
+            continue
+        book_tokens = tokenizer.encode(full_text)
+        if not book_tokens:
+            continue
+
+        slices: list[tuple[tuple[int, ...], tuple[int, ...]]] = []
+        pos = 0
+        total_toks = len(book_tokens)
+        while pos < total_toks:
+            ctx_start = max(0, pos - context_budget)
+            ctx_ids = tuple(book_tokens[ctx_start:pos])
+            tgt_end = min(total_toks, pos + target_budget)
+            tgt_ids = tuple(book_tokens[pos:tgt_end])
+            if tgt_ids:
+                slices.append((ctx_ids, tgt_ids))
+            pos = tgt_end
+
+        total_in_book = len(slices)
+        for idx, (ctx_ids, tgt_ids) in enumerate(slices):
+            windows.append(
+                BookWindow(
+                    window_id=f"{doc_id}:WINDOW-{idx + 1:05d}",
+                    document_id=doc_id,
+                    window_index=idx + 1,
+                    total_windows_in_book=total_in_book,
+                    context_ids=ctx_ids,
+                    target_ids=tgt_ids,
+                )
+            )
+    if not windows:
+        raise ValueError("No approved sequential book windows in corpus")
+    return windows
+
+
+class SequentialWindowBatcher:
+    """Builds exact (x, y, mask) training tensors for continuous BookWindow objects."""
+
+    def __init__(self, tokenizer: ByteBPE, constitution: Constitution, capacity: int,
+                 prompt: str = DEFAULT_PROMPT):
+        self.axiom_prefix_ids = [tokenizer.special_id("<|AXIOM|>")] + tokenizer.encode(constitution.axiom_prefix())
+        self.context_marker = tokenizer.special_id("<|CONTEXT|>")
+        self.derive_prefix_ids = [tokenizer.special_id("<|DERIVE|>")] + tokenizer.encode(prompt + "\n")
+        self.end_id = tokenizer.special_id("<|END|>")
+        self.pad_id = tokenizer.special_id("<|PAD|>")
+        self.capacity = capacity
+
+    def make_batch(self, window: BookWindow):
+        prefix_ids = (
+            self.axiom_prefix_ids
+            + [self.context_marker]
+            + list(window.context_ids)
+            + self.derive_prefix_ids
+        )
+        return _batch_from_prefix_and_answer(prefix_ids, list(window.target_ids), self.end_id, self.capacity)
 
 
 class LessonCache:
@@ -302,6 +412,15 @@ def run(args):
         raise ValueError("Missing independent held-out English text")
     if any(text == record.exact_text for record in records):
         raise ValueError("Held-out sample is identical to a training record")
+    reading_mode = str(getattr(args, "reading_mode", "paragraph") or "paragraph").lower()
+    if reading_mode not in ("paragraph", "sequential"):
+        raise ValueError(f"Unsupported reading_mode: {reading_mode}")
+    dropout = float(getattr(args, "dropout", 0.1) if getattr(args, "dropout", None) is not None else 0.1)
+    book_windows = (
+        build_sequential_book_windows(corpus, tokenizer, constitution, args.block)
+        if reading_mode == "sequential"
+        else None
+    )
     source_hash = source_identity(corpus, heldout)
 
     random.seed(args.seed)
@@ -310,7 +429,7 @@ def run(args):
         vocab_size=tokenizer.vocab_size,
         context_length=args.block,
         width=args.width, layers=args.layers, heads=args.heads,
-        ffn_width=args.ffn))
+        ffn_width=args.ffn, dropout=dropout))
     # Keep TrainConfig strictly compatible with existing recovery checkpoints.
     trainer = Trainer(
         model,
@@ -392,6 +511,8 @@ def run(args):
         }))
 
     lesson_cache = LessonCache(tokenizer, constitution, args.block)
+    window_batcher = SequentialWindowBatcher(tokenizer, constitution, args.block) if reading_mode == "sequential" else None
+    pad_id = window_batcher.pad_id if window_batcher is not None else lesson_cache.pad_id
     trainer.weight_updates = getattr(trainer, "weight_updates", trainer.completed_updates)
     best_loss_so_far = previous_best
     midrun_best_path: Path | None = None
@@ -402,22 +523,30 @@ def run(args):
     opt_steps = 0
     step_lessons_target = batch_size * accumulation
 
+    def _next_item(cursor_pos: int):
+        if reading_mode == "sequential" and book_windows is not None and window_batcher is not None:
+            win, _epoch = controller.sequential_book_exposure_selection(book_windows, cursor_pos)
+            batch = window_batcher.make_batch(win)
+            return batch, win.window_id, win.window_index, win.total_windows_in_book
+        current, prior, cycle = controller.cloud_exposure_selection(records, cursor_pos, args.seed)
+        batch, count, index = lesson_cache.make_lesson(current, prior, cycle)
+        return batch, current.id, index + 1, count
+
     while trained < args.updates:
         # Leave a cushion for evaluation, checkpoint write, and Actions artifact upload.
         if trained and (time.monotonic() - start) >= (args.max_minutes * 60):
             break
 
-        # Deterministic warm decay; never mutate TrainConfig (legacy checkpoints
-        # retain their strict architecture and optimizer compatibility).
-        rate = trainer.config.learning_rate / math.sqrt(
-            1.0 + trainer.weight_updates / 10000.0)
+        # Smooth linear warmup on initial sequential steps + inverse-sqrt decay.
+        warmup = min(1.0, (trainer.weight_updates + 1) / 50.0) if reading_mode == "sequential" else 1.0
+        decay_scale = 2000.0 if reading_mode == "sequential" else 10000.0
+        rate = (trainer.config.learning_rate * warmup) / math.sqrt(
+            1.0 + trainer.weight_updates / decay_scale)
         for group in trainer.optimizer.param_groups:
             group["lr"] = rate
 
         if step_lessons_target == 1:
-            current, prior, cycle = controller.cloud_exposure_selection(
-                records, trainer.completed_updates, args.seed)
-            batch, count, index = lesson_cache.make_lesson(current, prior, cycle)
+            batch, src_id, seg_idx, seg_total = _next_item(trainer.completed_updates)
             controller.state = State.TRAINING
             try:
                 loss = trainer.step([batch])
@@ -429,9 +558,9 @@ def run(args):
             if trained == 1 or trained % 10 == 0:
                 print(json.dumps({
                     "completed_updates": trainer.completed_updates,
-                    "source_id": current.id,
-                    "source_segment": index + 1,
-                    "total_segments": count,
+                    "source_id": src_id,
+                    "source_segment": seg_idx,
+                    "total_segments": seg_total,
                     "training_loss": round(loss, 6),
                 }))
         else:
@@ -441,15 +570,13 @@ def run(args):
             raw_lessons = []
             last_meta = None
             for offset in range(n_take):
-                current, prior, cycle = controller.cloud_exposure_selection(
-                    records, cursor + offset, args.seed)
-                batch, count, index = lesson_cache.make_lesson(current, prior, cycle)
+                batch, src_id, seg_idx, seg_total = _next_item(cursor + offset)
                 raw_lessons.append(batch)
-                last_meta = (current.id, index + 1, count)
+                last_meta = (src_id, seg_idx, seg_total)
             # Group lessons within this step by token length to minimize padding waste.
             raw_lessons.sort(key=lambda item: item[0].size(1))
             microbatches = [
-                collate_padded_batches(raw_lessons[i:i + batch_size], lesson_cache.pad_id)
+                collate_padded_batches(raw_lessons[i:i + batch_size], pad_id)
                 for i in range(0, len(raw_lessons), batch_size)
             ]
             controller.state = State.TRAINING
@@ -537,7 +664,8 @@ def run(args):
         "weight_updates": trainer.weight_updates,
         "owner_source_count": len(corpus.db.execute(
             "SELECT id FROM documents").fetchall()),
-        "learning_units": len(records),
+        "reading_mode": reading_mode,
+        "learning_units": len(book_windows) if book_windows is not None else len(records),
         "heldout_loss": validation,
         "best_heldout_loss": best_loss,
         "best_improved_this_run": improved,
@@ -581,6 +709,8 @@ def main(argv=None):
     parser.add_argument("--device", default="auto")
     parser.add_argument("--precision", default="auto")
     parser.add_argument("--threads", type=int, default=0)
+    parser.add_argument("--reading-mode", choices=("paragraph", "sequential"), default="paragraph")
+    parser.add_argument("--dropout", type=float, default=0.1)
     parser.add_argument("--seed", type=int, default=1729)
     run(parser.parse_args(argv))
 

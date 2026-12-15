@@ -4,7 +4,8 @@ Model training never imports third-party tokenizers. The ordinary text API encod
 literal controller-looking strings as bytes, not as privileged delimiters.
 """
 from __future__ import annotations
-from collections import Counter
+from collections import Counter, defaultdict
+import heapq
 from dataclasses import dataclass, field
 import hashlib
 import json
@@ -84,60 +85,178 @@ class ByteBPE:
         grouped: dict[bytes, int] = {}
         for text in texts:
             raw = text.encode("utf-8")
-            grouped[raw] = grouped.get(raw, 0) + 1
-        sequences = [list(raw) for raw in grouped]
-        weights = list(grouped.values())
-        all_unit = all(w == 1 for w in weights)
+            if raw:
+                grouped[raw] = grouped.get(raw, 0) + 1
+        if not grouped or target_base_vocab_size <= 256:
+            return cls([])
+
+        # Exact incremental doubly-linked BPE training: mathematically identical
+        # merge sequence and deterministic tie-breaking to full-rescan BPE,
+        # while scaling cleanly to 4,096+ vocabularies in seconds.
+        val: list[int] = []
+        nxt: list[int] = []
+        prv: list[int] = []
+        wt: list[int] = []
+        pair_counts: Counter[tuple[int, int]] = Counter()
+        pair_positions: dict[tuple[int, int], set[int]] = defaultdict(set)
+
+        for raw, w in grouped.items():
+            base = len(val)
+            n = len(raw)
+            val.extend(raw)
+            wt.extend([w] * n)
+            for j in range(n):
+                idx = base + j
+                prv.append(idx - 1 if j > 0 else -1)
+                nxt.append(idx + 1 if j + 1 < n else -1)
+            for j in range(n - 1):
+                idx = base + j
+                pair = (val[idx], val[idx + 1])
+                pair_counts[pair] += w
+                pair_positions[pair].add(idx)
+
+        heap: list[tuple[int, int, int]] = [
+            (-cnt, p[0], p[1]) for p, cnt in pair_counts.items() if cnt >= min_pair_frequency
+        ]
+        heapq.heapify(heap)
+
         merges: list[tuple[int, int]] = []
-        replace = cls._replace
-        while 256 + len(merges) < target_base_vocab_size:
-            counts: Counter[tuple[int, int]] = Counter()
-            if all_unit:
-                for seq in sequences:
-                    counts.update(zip(seq, seq[1:]))
-            else:
-                for seq, w in zip(sequences, weights):
-                    local = Counter(zip(seq, seq[1:]))
-                    for pair, cnt in local.items():
-                        counts[pair] += cnt * w
-            best_pair: tuple[int, int] | None = None
-            best_count = min_pair_frequency - 1
-            for pair, cnt in counts.items():
-                if cnt > best_count or (cnt == best_count and best_pair is not None and pair < best_pair):
-                    best_count = cnt
-                    best_pair = pair
-            if best_pair is None or best_count < min_pair_frequency:
-                break
+        while 256 + len(merges) < target_base_vocab_size and heap:
+            neg_cnt, a, b = heapq.heappop(heap)
+            best_pair = (a, b)
+            cur_cnt = pair_counts.get(best_pair, 0)
+            if cur_cnt < min_pair_frequency or -neg_cnt != cur_cnt:
+                continue
+
             new_id = 256 + len(merges)
-            sequences = [replace(seq, best_pair, new_id) for seq in sequences]
             merges.append(best_pair)
+            positions = sorted(pair_positions.pop(best_pair, ()))
+            touched: set[tuple[int, int]] = set()
+
+            for i in positions:
+                if val[i] != a:
+                    continue
+                j = nxt[i]
+                if j == -1 or val[j] != b:
+                    continue
+                w = wt[i]
+                p_idx = prv[i]
+                n_idx = nxt[j]
+
+                if p_idx != -1:
+                    old_left = (val[p_idx], a)
+                    pair_counts[old_left] -= w
+                    pair_positions[old_left].discard(p_idx)
+                    touched.add(old_left)
+                if n_idx != -1:
+                    old_right = (b, val[n_idx])
+                    pair_counts[old_right] -= w
+                    pair_positions[old_right].discard(j)
+                    touched.add(old_right)
+
+                val[i] = new_id
+                val[j] = -1
+                nxt[i] = n_idx
+                if n_idx != -1:
+                    prv[n_idx] = i
+
+                if p_idx != -1:
+                    new_left = (val[p_idx], new_id)
+                    pair_counts[new_left] += w
+                    pair_positions[new_left].add(p_idx)
+                    touched.add(new_left)
+                if n_idx != -1:
+                    new_right = (new_id, val[n_idx])
+                    pair_counts[new_right] += w
+                    pair_positions[new_right].add(i)
+                    touched.add(new_right)
+
+            pair_counts[best_pair] = 0
+            touched.discard(best_pair)
+            for p in touched:
+                c = pair_counts.get(p, 0)
+                if c >= min_pair_frequency:
+                    heapq.heappush(heap, (-c, p[0], p[1]))
+
         return cls(merges)
 
     def encode(self, text: str) -> list[int]:
         seq = list(text.encode("utf-8"))
-        if len(seq) < 2 or not self.merges:
+        n = len(seq)
+        if n < 2 or not self.merges:
             return seq
         self._ensure_caches()
         ranks = self._merge_rank
         get_rank = ranks.get
-        # Skipping merges absent from `seq` is mathematically identical to iterating
-        # through all merges in training order: any earlier merge not present is a no-op.
-        while len(seq) >= 2:
-            best_id = 1 << 60
-            best_pair: tuple[int, int] | None = None
-            prev = seq[0]
-            for i in range(1, len(seq)):
-                cur = seq[i]
-                pair = (prev, cur)
-                r = get_rank(pair)
-                if r is not None and r < best_id:
-                    best_id = r
-                    best_pair = pair
-                prev = cur
-            if best_pair is None:
-                break
-            seq = self._replace(seq, best_pair, best_id)
-        return seq
+
+        # Short sequences: compact inner loop avoids heap setup overhead.
+        if n <= 512:
+            while len(seq) >= 2:
+                best_id = 1 << 60
+                best_pair: tuple[int, int] | None = None
+                prev = seq[0]
+                for i in range(1, len(seq)):
+                    cur = seq[i]
+                    pair = (prev, cur)
+                    r = get_rank(pair)
+                    if r is not None and r < best_id:
+                        best_id = r
+                        best_pair = pair
+                    prev = cur
+                if best_pair is None:
+                    break
+                seq = self._replace(seq, best_pair, best_id)
+            return seq
+
+        # Long sequences (e.g., full books): O(N log N) doubly-linked min-heap keyed by
+        # (merge_rank, position) — strictly identical to applying the lowest-rank merge
+        # left-to-right at every step.
+        val = seq
+        prv = [i - 1 for i in range(n)]
+        nxt = [i + 1 for i in range(n)]
+        nxt[-1] = -1
+        heap: list[tuple[int, int]] = []
+        push = heapq.heappush
+        pop = heapq.heappop
+        for i in range(n - 1):
+            r = get_rank((val[i], val[i + 1]))
+            if r is not None:
+                heap.append((r, i))
+        heapq.heapify(heap)
+
+        while heap:
+            r, i = pop(heap)
+            a = val[i]
+            if a < 0:
+                continue
+            j = nxt[i]
+            if j == -1:
+                continue
+            b = val[j]
+            if b < 0 or get_rank((a, b)) != r:
+                continue
+            val[i] = r
+            val[j] = -1
+            n_idx = nxt[j]
+            nxt[i] = n_idx
+            if n_idx != -1:
+                prv[n_idx] = i
+            p_idx = prv[i]
+            if p_idx != -1:
+                pr = get_rank((val[p_idx], r))
+                if pr is not None:
+                    push(heap, (pr, p_idx))
+            if n_idx != -1:
+                nr = get_rank((r, val[n_idx]))
+                if nr is not None:
+                    push(heap, (nr, i))
+
+        out: list[int] = []
+        idx = 0
+        while idx != -1:
+            out.append(val[idx])
+            idx = nxt[idx]
+        return out
 
     def _expansions(self) -> list[bytes]:
         self._ensure_caches()
