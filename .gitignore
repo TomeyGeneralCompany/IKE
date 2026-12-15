@@ -5,6 +5,7 @@ __pycache__/
 data/
 runs/
 checkpoints/
+.ancestor-hub-data/
 *.pt
 *.pth
 *.safetensors
