@@ -199,7 +199,7 @@ def test_sequential_book_reading_walks_top_to_bottom_without_shuffling(tmp_path)
         resume=None,
         reading_mode="sequential",
         dropout=0.15,
-        block=256,
+        block=1024,
         width=24,
         layers=1,
         heads=4,
@@ -214,6 +214,7 @@ def test_sequential_book_reading_walks_top_to_bottom_without_shuffling(tmp_path)
         threads=1,
         seed=5,
     ))
+    windows_1024 = build_sequential_book_windows(corpus, tok, const, 1024)
     assert summary["reading_mode"] == "sequential"
     assert summary["completed_updates"] == 2
-    assert summary["learning_units"] == len(windows)
+    assert summary["learning_units"] == len(windows_1024)

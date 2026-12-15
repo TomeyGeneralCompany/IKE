@@ -114,6 +114,7 @@ def examine(path, tokenizer, constitution, *, device="auto", repetition_penalty:
     end = tokenizer.special_id("<|END|>")
     base_vocab = tokenizer.base_vocab_size
     rows = []
+    continuations = []
     with torch.inference_mode():
         for category, prompt, expected in QUESTIONS:
             ids = tokenizer.encode_structured([
@@ -145,12 +146,10 @@ def examine(path, tokenizer, constitution, *, device="auto", repetition_penalty:
                 repetition_penalty=repetition_penalty,
             )
             answer = tokenizer.decode(generated, errors="replace") if generated else ""
-            rows.append({
+            continuations.append({
                 "category": category,
                 "prompt": context_seed,
                 "answer": answer,
-                "expected": None,
-                "exact_pass": None,
             })
 
     return {
@@ -159,6 +158,7 @@ def examine(path, tokenizer, constitution, *, device="auto", repetition_penalty:
         "context": model.cfg.context_length,
         "vocab_size": tokenizer.vocab_size,
         "rows": rows,
+        "continuations": continuations,
     }
 
 
