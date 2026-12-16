@@ -1380,13 +1380,6 @@ def run_option_a_cloud_session(
         max_new_tokens=max_new_tokens,
         temperature=0.0,
     )
-    capability_report = run_capability_benchmark(
-        reloaded_model,
-        reloaded_tok,
-        model_label=f"ike-sovereign-{surgery_report['layers_after']}L-{surgery_report['ffn_after']}FFN-fp{completed_steps}.ike",
-        controller=controller,
-        output_json=out / "ike-capability-exam.json",
-    )
     exam_elapsed = round(time.monotonic() - exam_started, 1)
 
     exact_items = [r for r in exam_report["rows"] + exam_report["unseen"] if r.get("expected") is not None]
@@ -1439,7 +1432,6 @@ def run_option_a_cloud_session(
         "merged_layers": merged_layers,
         "exact_pass": exact_pass,
         "exact_total": len(exact_items),
-        "capability_scorecard": capability_report["scorecard"],
         "native_performance": exam_report["performance"],
         "int8_cpu_benchmark": int8_bench,
         "adapter_bundle_bytes": adapter_bundle_path.stat().st_size,
@@ -2225,6 +2217,13 @@ def run_structural_rewrite_session(
         max_new_tokens=max_new_tokens,
         temperature=0.0,
     )
+    capability_report = run_capability_benchmark(
+        reloaded_model,
+        reloaded_tok,
+        model_label=f"ike-sovereign-{surgery_report['layers_after']}L-{surgery_report['ffn_after']}FFN-fp{completed_steps}.ike",
+        controller=controller,
+        output_json=out / "ike-capability-exam.json",
+    )
     exam_elapsed = round(time.monotonic() - exam_started, 1)
 
     exact_items = [r for r in exam_report["rows"] + exam_report["unseen"] if r.get("expected") is not None]
@@ -2299,6 +2298,7 @@ def run_structural_rewrite_session(
         },
         "exact_pass": exact_pass,
         "exact_total": len(exact_items),
+        "capability_scorecard": capability_report["scorecard"],
         "native_performance": exam_report["performance"],
         "int8_cpu_benchmark": int8_bench,
         "train_elapsed_seconds": train_elapsed,
