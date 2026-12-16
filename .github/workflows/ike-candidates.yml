@@ -14,9 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {width: 6080, lr: 0.000004}
-          - {width: 6016, lr: 0.000006}
-          - {width: 5888, lr: 0.000009}
+          - {width: 6080, lr: 0.000009, accum: 4}
+          - {width: 6016, lr: 0.000008, accum: 3}
+          - {width: 6016, lr: 0.000012, accum: 4}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,18 +35,18 @@ jobs:
         run: |
           python -m ancestor.base_transfer rewrite --data corpus --governance inputs/governance.json \
             --out out --base-model Qwen/Qwen3-1.7B-Base --target-layers 28 \
-            --target-ffn ${{ matrix.width }} --steps 24 --lr ${{ matrix.lr }} --max-minutes 32
+            --target-ffn ${{ matrix.width }} --steps 24 --grad-accum ${{ matrix.accum }} --lr ${{ matrix.lr }} --max-minutes 32
           cd out
           sha256sum ike-sovereign.ike > ike-sovereign.ike.sha256
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: results-${{ matrix.width }}
+          name: results-${{ matrix.width }}-${{ matrix.accum }}
           path: out/*.json
           retention-days: 30
       - uses: actions/upload-artifact@v4
         with:
-          name: candidate-${{ matrix.width }}
+          name: candidate-${{ matrix.width }}-${{ matrix.accum }}
           path: out/ike-sovereign.ike*
           compression-level: 0
           retention-days: 2

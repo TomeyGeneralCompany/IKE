@@ -2041,16 +2041,18 @@ def run_structural_rewrite_session(
     pre_surgery_english_val = _eval_records(base_model, heldout_eng_records, limit=6)
 
     # 2. Calibration-guided structural architecture surgery (depth + SwiGLU FFN width pruning)
-    from .replay import public_records, schedule
+    from .replay import public_records, schedule, interleave
     public = public_records(out / "replay")
-    replay = schedule(non_core_records, core_records, public, seed, steps * grad_accum)
+    replay = schedule(non_core_records, core_records, public, seed, steps * 2)
+    calibration = replay[:12]
+    replay = interleave(replay, grad_accum - 2)
     exams = {p["prompt"].strip().casefold() for p in
              (*CAPABILITY_CODE_PROBES, *CAPABILITY_MATH_PROBES, *CAPABILITY_ENGLISH_PROBES)}
     if any(r.get("instruction", "").strip().casefold() in exams for r in replay):
         raise ValueError("Training record matches a held-out prompt")
     sources = [r["source_id"] for r in replay]
     print(json.dumps({"event": "training_mix", "sources": sources}), flush=True)
-    calib_pool = replay[:12] + fluency_records[:2] + core_records[:2]
+    calib_pool = calibration + fluency_records[:2] + core_records[:2]
     calib_seqs = [encode_sft_example(rec, tokenizer, max_length=128)[0] for rec in calib_pool]
     surgery_spec = SurgerySpec(
         target_layers=min(target_layers, base_model.config.num_hidden_layers),
@@ -2403,6 +2405,7 @@ def main(argv=None) -> int:
     rw.add_argument("--governance", required=True)
     rw.add_argument("--out", required=True)
     rw.add_argument("--recovery-dir", default=None)
+    rw.add_argument("--grad-accum", type=int, choices=(2, 3, 4), default=2)
     rw.add_argument("--target-layers", type=int, default=28)
     rw.add_argument("--target-ffn", type=int, default=6016)
     rw.add_argument("--steps", type=int, default=24)
@@ -2452,6 +2455,7 @@ def main(argv=None) -> int:
             recovery_dir=args.recovery_dir,
             base_model_id=args.base_model,
             target_layers=args.target_layers,
+            grad_accum=args.grad_accum,
             target_intermediate_size=args.target_ffn,
             steps=args.steps,
             lr=args.lr,

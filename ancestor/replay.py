@@ -86,3 +86,51 @@ def schedule(works, core, public, seed, count):
         rng.shuffle(batch)
         rows.extend(batch)
     return rows[:count]
+
+
+def short_answers():
+    """Distinct solved examples for response format and integer operations."""
+    records = []
+    def add(prompt, answer):
+        records.append(qa(f"SHORT:{len(records)}", prompt, str(answer)))
+
+    facts = [
+        ("Mara took the ferry to Dover. Where did Mara go?", "Dover"),
+        ("The potter shapes clay into a bowl. What did the potter make?", "bowl"),
+        ("The boy called his dog Rusty. What was the dog's name?", "Rusty"),
+        ("A tailor sews silk into a shirt. What did the tailor make?", "shirt"),
+        ("A storm knocked down a tree. What fell?", "tree"),
+        ("A painter uses a brush to paint a portrait. What did the painter create?", "portrait"),
+        ("We planted peas in March. When did we plant peas?", "March"),
+        ("The captain orders the crew to raise the anchor. What did they raise?", "anchor"),
+        ("Liam puts the map in a drawer. Where is the map?", "drawer"),
+        ("A carpenter turns cedar into a bench. What did the carpenter make?", "bench"),
+        ("The cook boils potatoes to make soup. What did the cook make?", "soup"),
+        ("Emma sailed past the lighthouse at noon. When did she sail past it?", "noon"),
+    ]
+    for i, (question, answer) in enumerate(facts):
+        a, b, x = (2 + i % 6, 2 + (i * 7) % 13, (8, 4, 7, 3, 9, 6, 2, 11, 12, 10, 13, 14)[i])
+        add(question, answer)
+        add(f"Solve for x and give only the number: {a}x + {b} = {a*x+b}", x)
+        left, right = 32 + 3*i, 17 + i
+        op, number = (("plus", left + right), ("minus", left - right),
+                      ("times", left * right))[i % 3]
+        add(f"Give only the number: {left} {op} {right} equals", number)
+        if i % 2:
+            add(f"A courier makes {a} trips carrying {x} parcels each. How many parcels in all? Give only the number.", a*x)
+        else:
+            add(f"Solve for x and give only the number: {a}x - {b} = {a*x-b}", x)
+    return records
+
+
+def interleave(rows, extra):
+    """Keep each original pair in the same optimizer step."""
+    if extra == 0:
+        return rows
+    examples = short_answers()
+    combined = []
+    for i in range(0, len(rows), 2):
+        combined.extend(rows[i:i+2])
+        for j in range(extra):
+            combined.append(examples[(i//2 * extra + j) % len(examples)])
+    return combined
