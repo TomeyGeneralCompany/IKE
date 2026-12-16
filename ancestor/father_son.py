@@ -1,0 +1,206 @@
+"""Father-Son harmonized runtime: Controller puts up the rails, SovereignLM runs at speed.
+
+The Controller ("Father") owns constitutional integrity, ledger provenance,
+prefix KV-cache warming, token budgets, and stop boundaries.
+The neural model ("Son") runs natively inside those rails with zero external
+wrapper overhead, zero `transformers` bloat, and zero corporate safety filters.
+"""
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass
+import json
+from pathlib import Path
+import sys
+from typing import Iterator
+
+import torch
+
+from .native_engine import (
+    FastTokenizer,
+    SovereignLM,
+    StaticKVCache,
+    generate_text,
+    load_sovereign_lm,
+    quantize_int8_cpu,
+    stream_generate,
+)
+
+INSTRUCTION_PREFIX = "### Instruction:\n"
+RESPONSE_SUFFIX = "\n\n### Response:\n"
+
+
+@dataclass(frozen=True)
+class RailSpec:
+    name: str
+    max_new_tokens: int
+    temperature: float = 0.0
+    repetition_penalty: float = 1.12
+    stop_strings: tuple[str, ...] = ("### Instruction:", "\n### ")
+
+
+DEFAULT_RAILS: dict[str, RailSpec] = {
+    "concise": RailSpec(name="concise", max_new_tokens=32, temperature=0.0, repetition_penalty=1.08),
+    "direct": RailSpec(name="direct", max_new_tokens=130, temperature=0.0, repetition_penalty=1.12),
+    "deep": RailSpec(name="deep", max_new_tokens=220, temperature=0.0, repetition_penalty=1.12),
+}
+
+
+@dataclass(frozen=True)
+class SonResponse:
+    text: str
+    rail: str
+    tokens_generated: int
+    ttft_ms: float
+    elapsed_s: float
+    tok_per_sec: float
+    stopped_by: str
+    prefix_cached_tokens: int
+
+
+class FatherSonRuntime:
+    """Harmonized inference runtime where the Father pre-warms KV rails for the Son."""
+
+    def __init__(
+        self,
+        model: SovereignLM,
+        tokenizer: FastTokenizer,
+        *,
+        controller=None,
+        max_seq_len: int = 2048,
+        use_prefix_cache: bool = True,
+    ):
+        self.model = model
+        self.tokenizer = tokenizer
+        self.controller = controller
+        self.max_seq_len = int(max_seq_len)
+        self.use_prefix_cache = bool(use_prefix_cache)
+        self._kv_cache: StaticKVCache = model.make_kv_cache(max_seq_len=self.max_seq_len)
+        self._prefix_tokens: int = 0
+        self._prefix_ids: list[int] = self.tokenizer.encode(INSTRUCTION_PREFIX, add_special_tokens=True)
+        if self.use_prefix_cache:
+            self.warm_prefix_cache()
+
+    def warm_prefix_cache(self) -> int:
+        """Father pre-encodes the shared rail prefix ONCE so every query skips re-prefilling it."""
+        self.model.eval()
+        self._kv_cache.reset()
+        device = self.model.model.embed_tokens.weight.device
+        with torch.inference_mode():
+            inp = torch.tensor([self._prefix_ids], dtype=torch.long, device=device)
+            self.model(inp, kv_cache=self._kv_cache, last_only=True)
+        self._prefix_tokens = self._kv_cache.snapshot_prefix()
+        return self._prefix_tokens
+
+    def select_rail(self, instruction: str, rail: str | RailSpec | None = None) -> RailSpec:
+        if isinstance(rail, RailSpec):
+            return rail
+        if isinstance(rail, str):
+            if rail not in DEFAULT_RAILS:
+                raise ValueError(f"Unknown Father rail: {rail!r}")
+            return DEFAULT_RAILS[rail]
+        low = instruction.strip().lower()
+        if low.startswith("give only") or low.startswith("answer with only"):
+            return DEFAULT_RAILS["concise"]
+        if "continue and develop the argument" in low:
+            return DEFAULT_RAILS["deep"]
+        return DEFAULT_RAILS["direct"]
+
+    def _prepare_ids_and_cache(self, instruction: str) -> list[int]:
+        suffix_text = f"{instruction.strip()}{RESPONSE_SUFFIX}"
+        if self.use_prefix_cache and self._prefix_tokens > 0:
+            self._kv_cache.restore_prefix()
+            return self.tokenizer.encode(suffix_text, add_special_tokens=False)
+        self._kv_cache.reset()
+        full = f"{INSTRUCTION_PREFIX}{suffix_text}"
+        return self.tokenizer.encode(full, add_special_tokens=True)
+
+    def ask(self, instruction: str, *, rail: str | RailSpec | None = None) -> SonResponse:
+        spec = self.select_rail(instruction, rail)
+        prompt_ids = self._prepare_ids_and_cache(instruction)
+        text, stats = generate_text(
+            self.model,
+            self.tokenizer,
+            prompt_ids,
+            kv_cache=self._kv_cache,
+            max_new_tokens=spec.max_new_tokens,
+            temperature=spec.temperature,
+            repetition_penalty=spec.repetition_penalty,
+            stop_strings=spec.stop_strings,
+        )
+        return SonResponse(
+            text=text,
+            rail=spec.name,
+            tokens_generated=stats["tokens_generated"],
+            ttft_ms=stats["ttft_ms"],
+            elapsed_s=stats["elapsed_s"],
+            tok_per_sec=stats["tok_per_sec"],
+            stopped_by=stats["stopped_by"],
+            prefix_cached_tokens=self._prefix_tokens,
+        )
+
+    def stream(
+        self,
+        instruction: str,
+        *,
+        rail: str | RailSpec | None = None,
+    ) -> tuple[Iterator[str], dict]:
+        spec = self.select_rail(instruction, rail)
+        prompt_ids = self._prepare_ids_and_cache(instruction)
+        return stream_generate(
+            self.model,
+            self.tokenizer,
+            prompt_ids,
+            kv_cache=self._kv_cache,
+            max_new_tokens=spec.max_new_tokens,
+            temperature=spec.temperature,
+            repetition_penalty=spec.repetition_penalty,
+            stop_strings=spec.stop_strings,
+        )
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="ancestor.father_son",
+        description="Local Father-Son native streaming runtime (zero transformers, zero wrapper).",
+    )
+    parser.add_argument("--model", required=True, help="Merged safetensors model directory or HF model ID")
+    parser.add_argument("--int8", action="store_true", help="Enable dynamic int8 CPU quantization for faster laptop speed")
+    parser.add_argument("--rail", choices=tuple(DEFAULT_RAILS.keys()), default=None)
+    parser.add_argument("--prompt", default=None, help="Run a single prompt and exit")
+    parser.add_argument("--threads", type=int, default=0)
+    args = parser.parse_args(argv)
+
+    from .training import configure_cpu_threads, resolve_device
+    configure_cpu_threads(args.threads)
+    device = resolve_device("auto")
+    model, tokenizer = load_sovereign_lm(args.model, device=device)
+    if args.int8 and device.type == "cpu":
+        model = quantize_int8_cpu(model)
+    runtime = FatherSonRuntime(model, tokenizer)
+
+    if args.prompt:
+        it, stats = runtime.stream(args.prompt, rail=args.rail)
+        for chunk in it:
+            sys.stdout.write(chunk)
+            sys.stdout.flush()
+        sys.stdout.write("\n")
+        sys.stderr.write(json.dumps(stats) + "\n")
+        return 0
+
+    print(f"Father-Son native runtime ready (int8={args.int8}, prefix_cached={runtime._prefix_tokens} tok). Ctrl+D to exit.")
+    for line in sys.stdin:
+        q = line.strip()
+        if not q:
+            continue
+        it, stats = runtime.stream(q, rail=args.rail)
+        for chunk in it:
+            sys.stdout.write(chunk)
+            sys.stdout.flush()
+        sys.stdout.write(f"\n[{stats['tokens_generated']} tok | {stats['tok_per_sec']} tok/s | TTFT {stats['ttft_ms']} ms]\n")
+        sys.stdout.flush()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

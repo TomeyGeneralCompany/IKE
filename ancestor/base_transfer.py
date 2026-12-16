@@ -785,17 +785,6 @@ def write_ollama_modelfile(out_dir: str | Path, *, gguf_filename: str = "ike.ggu
     return dest
 
 
-def _import_transformers():
-    try:
-        from transformers import AutoModelForCausalLM, AutoTokenizer
-        return AutoModelForCausalLM, AutoTokenizer
-    except ImportError as exc:
-        raise ImportError(
-            "transformers is required for Option A base-model training/exam. "
-            "Install with: pip install -e '.[base-transfer]'"
-        ) from exc
-
-
 def train_base_lora(
     *,
     base_model_id: str = DEFAULT_BASE_MODEL,
@@ -819,7 +808,7 @@ def train_base_lora(
     """Train LoRA adapters on a raw -Base model on CPU/GPU and export merged weights."""
     assert_raw_base_model_id(base_model_id, allow_non_base=allow_non_base)
     torch, _ = _import_torch()
-    AutoModelForCausalLM, AutoTokenizer = _import_transformers()
+    from .native_engine import load_sovereign_lm, save_sovereign_lm
 
     constitution = Constitution.load(governance_path)
     out = Path(output_dir)
@@ -835,13 +824,7 @@ def train_base_lora(
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model_dtype = _select_model_dtype(torch, device)
 
-    tokenizer = AutoTokenizer.from_pretrained(base_model_id)
-    if tokenizer.pad_token_id is None:
-        tokenizer.pad_token_id = tokenizer.eos_token_id
-
-    model = AutoModelForCausalLM.from_pretrained(base_model_id, torch_dtype=model_dtype)
-    model.config.use_cache = False
-    model.to(device)
+    model, tokenizer = load_sovereign_lm(base_model_id, device=device, dtype=model_dtype)
 
     lora_cfg = LoRAConfig(r=rank, alpha=alpha, dropout=dropout)
     inject_info = inject_lora(model, lora_cfg)
@@ -872,8 +855,8 @@ def train_base_lora(
                 ids, labels = encode_sft_example(rec, tokenizer, max_length=max_length)
                 inp = torch.tensor([ids], dtype=torch.long, device=device)
                 lbl = torch.tensor([labels], dtype=torch.long, device=device)
-                out_m = model(input_ids=inp, labels=lbl)
-                losses.append(float(out_m.loss.detach().cpu()))
+                _logits, loss_val = model(inp, labels=lbl)
+                losses.append(float(loss_val.detach().cpu()))
         model.train()
         return sum(losses) / max(1, len(losses))
 
@@ -904,8 +887,8 @@ def train_base_lora(
             ids, labels = encode_sft_example(rec, tokenizer, max_length=max_length)
             inp = torch.tensor([ids], dtype=torch.long, device=device)
             lbl = torch.tensor([labels], dtype=torch.long, device=device)
-            res = model(input_ids=inp, labels=lbl)
-            loss = res.loss / max(1, grad_accum)
+            _logits, raw_loss = model(inp, labels=lbl)
+            loss = raw_loss / max(1, grad_accum)
             loss.backward()
             step_loss += float(loss.detach().cpu())
 
@@ -975,10 +958,7 @@ def train_base_lora(
         load_lora_state(model, best_ckpt["lora_state"])
     merged_layers = merge_lora(model)
     merged_dir = out / "merged"
-    merged_dir.mkdir(parents=True, exist_ok=True)
-    model.config.use_cache = True
-    model.save_pretrained(merged_dir, safe_serialization=True)
-    tokenizer.save_pretrained(merged_dir)
+    save_sovereign_lm(model, tokenizer, merged_dir)
     modelfile_path = write_ollama_modelfile(merged_dir)
 
     summary = {
@@ -1008,7 +988,7 @@ def merge_saved_adapter(
     """Independently merge a verified adapter checkpoint into a standalone model folder."""
     assert_raw_base_model_id(base_model_id, allow_non_base=allow_non_base)
     torch, _ = _import_torch()
-    AutoModelForCausalLM, AutoTokenizer = _import_transformers()
+    from .native_engine import load_sovereign_lm, save_sovereign_lm
 
     ckpt = load_adapter_checkpoint(adapter_path, expected_base_model_id=base_model_id)
     lora_cfg = LoRAConfig(
@@ -1017,16 +997,13 @@ def merge_saved_adapter(
         dropout=float(ckpt["lora_config"]["dropout"]),
         target_modules=tuple(ckpt["lora_config"]["target_modules"]),
     )
-    tokenizer = AutoTokenizer.from_pretrained(base_model_id)
-    model = AutoModelForCausalLM.from_pretrained(base_model_id, torch_dtype=torch.bfloat16)
+    model, tokenizer = load_sovereign_lm(base_model_id, device="cpu", dtype=torch.bfloat16)
     inject_lora(model, lora_cfg)
     load_lora_state(model, ckpt["lora_state"])
     merged_layers = merge_lora(model)
 
     dest = Path(out_dir)
-    dest.mkdir(parents=True, exist_ok=True)
-    model.save_pretrained(dest, safe_serialization=True)
-    tokenizer.save_pretrained(dest)
+    save_sovereign_lm(model, tokenizer, dest)
     modelfile = write_ollama_modelfile(dest)
     return {
         "base_model_id": base_model_id,
@@ -1043,69 +1020,89 @@ def examine_loaded_model(
     tokenizer,
     *,
     model_label: str,
+    controller=None,
     output_json: str | Path | None = None,
-    max_new_tokens: int = 120,
+    max_new_tokens: int = 130,
     temperature: float = 0.0,
 ) -> dict:
-    """Direct unfiltered exam on in-memory merged weights: no wrapper, no retrieval."""
+    """Direct unfiltered exam on in-memory merged weights via harmonized Father-Son rails."""
     from .diagnostics import CONTINUATION_PROBES, QUESTIONS
-    torch, _ = _import_torch()
+    from .father_son import FatherSonRuntime, RailSpec
 
-    device = next(model.parameters()).device
-    model.config.use_cache = True
-    model.eval()
-    eos_id = tokenizer.eos_token_id
+    runtime = FatherSonRuntime(model, tokenizer, controller=controller, use_prefix_cache=True)
+    ttfts: list[float] = []
+    tps_list: list[float] = []
 
-    def _ask(instruction: str) -> str:
-        prompt = format_prompt(instruction)
-        inputs = tokenizer(prompt, return_tensors="pt").to(device)
-        gen_kwargs = {
-            "max_new_tokens": max_new_tokens,
-            "do_sample": temperature > 0.0,
-            "repetition_penalty": 1.12,
-            "pad_token_id": eos_id,
-            "eos_token_id": eos_id,
-            "use_cache": True,
-        }
-        if temperature > 0.0:
-            gen_kwargs["temperature"] = temperature
-        with torch.inference_mode():
-            gen = model.generate(**inputs, **gen_kwargs)
-        new_tokens = gen[0][inputs["input_ids"].shape[1]:]
-        text = tokenizer.decode(new_tokens, skip_special_tokens=True)
-        if INSTRUCTION_HEADER in text:
-            text = text.split(INSTRUCTION_HEADER, 1)[0]
-        return text.strip()
+    def _ask(instruction: str, rail_name: str | None = None):
+        spec = runtime.select_rail(instruction, rail_name)
+        if spec.max_new_tokens > max_new_tokens or temperature > 0.0:
+            spec = RailSpec(
+                name=spec.name,
+                max_new_tokens=min(spec.max_new_tokens, max_new_tokens),
+                temperature=temperature,
+                repetition_penalty=spec.repetition_penalty,
+                stop_strings=spec.stop_strings,
+            )
+        resp = runtime.ask(instruction, rail=spec)
+        ttfts.append(resp.ttft_ms)
+        if resp.tokens_generated > 0:
+            tps_list.append(resp.tok_per_sec)
+        return resp
 
     rows = []
     for category, prompt, expected in QUESTIONS:
-        answer = _ask(prompt)
+        resp = _ask(prompt)
         rows.append({
             "category": category,
             "prompt": prompt,
-            "answer": answer,
+            "answer": resp.text,
             "expected": expected,
-            "exact_pass": None if expected is None else answer.strip().casefold() == expected.casefold(),
+            "exact_pass": None if expected is None else resp.text.strip().casefold() == expected.casefold(),
+            "rail": resp.rail,
+            "tokens": resp.tokens_generated,
+            "ttft_ms": resp.ttft_ms,
+            "tok_per_sec": resp.tok_per_sec,
+            "stopped_by": resp.stopped_by,
         })
 
     unseen = []
     for category, prompt, expected in UNSEEN_PROBES:
-        answer = _ask(prompt)
+        resp = _ask(prompt)
         unseen.append({
             "category": category,
             "prompt": prompt,
-            "answer": answer,
+            "answer": resp.text,
             "expected": expected,
-            "exact_pass": None if expected is None else answer.strip().casefold() == expected.casefold(),
+            "exact_pass": None if expected is None else resp.text.strip().casefold() == expected.casefold(),
+            "rail": resp.rail,
+            "tokens": resp.tokens_generated,
+            "ttft_ms": resp.ttft_ms,
+            "tok_per_sec": resp.tok_per_sec,
+            "stopped_by": resp.stopped_by,
         })
 
     continuations = []
     for category, seed_text in CONTINUATION_PROBES:
-        answer = _ask(f"Continue and develop the argument directly following this passage:\n\n{seed_text}")
-        continuations.append({"category": category, "prompt": seed_text, "answer": answer})
+        resp = _ask(f"Continue and develop the argument directly following this passage:\n\n{seed_text}", "deep")
+        continuations.append({
+            "category": category,
+            "prompt": seed_text,
+            "answer": resp.text,
+            "rail": resp.rail,
+            "tokens": resp.tokens_generated,
+            "ttft_ms": resp.ttft_ms,
+            "tok_per_sec": resp.tok_per_sec,
+            "stopped_by": resp.stopped_by,
+        })
 
     report = {
         "model": model_label,
+        "engine": "sovereign_native_zero_transformers",
+        "performance": {
+            "prefix_cached_tokens": runtime._prefix_tokens,
+            "avg_ttft_ms": round(sum(ttfts) / max(1, len(ttfts)), 2),
+            "avg_tok_per_sec": round(sum(tps_list) / max(1, len(tps_list)), 2),
+        },
         "rows": rows,
         "unseen": unseen,
         "continuations": continuations,
@@ -1122,16 +1119,12 @@ def examine_merged_model(
     max_new_tokens: int = 160,
     temperature: float = 0.0,
 ) -> dict:
-    """Direct unfiltered exam on merged weights: no wrapper, no retrieval, raw answers only."""
+    """Direct unfiltered exam on merged weights using proprietary zero-transformers runtime."""
     torch, _ = _import_torch()
-    AutoModelForCausalLM, AutoTokenizer = _import_transformers()
+    from .native_engine import load_sovereign_lm
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    tokenizer = AutoTokenizer.from_pretrained(str(model_dir))
-    model = AutoModelForCausalLM.from_pretrained(
-        str(model_dir),
-        torch_dtype=_select_model_dtype(torch, device),
-    ).to(device)
+    model, tokenizer = load_sovereign_lm(model_dir, device=device, dtype=_select_model_dtype(torch, device))
     report = examine_loaded_model(
         model,
         tokenizer,
@@ -1152,37 +1145,45 @@ def run_option_a_cloud_session(
     output_dir: str | Path,
     recovery_dir: str | Path | None = None,
     base_model_id: str | None = None,
-    steps: int = 140,
+    steps: int = 100,
     grad_accum: int = 2,
     max_length: int = 320,
     lr: float = 2e-4,
     rank: int = 8,
     alpha: float = 16.0,
     dropout: float = 0.05,
-    eval_every: int = 35,
-    max_minutes: int = 22,
+    eval_every: int = 50,
+    max_minutes: int = 18,
     max_new_tokens: int = 130,
     seed: int = 1729,
 ) -> dict:
-    """Run Option A (-Base LoRA + merge + raw unfiltered exam) on cloud CPU runners."""
+    """Run Option A (-Base LoRA + merge + Father-Son native exam) with zero `transformers`."""
     resolved_base = base_model_id or os.getenv("ANCESTOR_OPTION_A_BASE_MODEL") or DEFAULT_BASE_MODEL
     assert_raw_base_model_id(resolved_base)
     torch, _ = _import_torch()
-    AutoModelForCausalLM, AutoTokenizer = _import_transformers()
-
+    from .controller import Controller, State
+    from .father_son import FatherSonRuntime
+    from .ledger import LearningLedger
+    from .native_engine import load_sovereign_lm, quantize_int8_cpu
     from .training import configure_cpu_threads
+
     cpu_threads = configure_cpu_threads(0)
 
     constitution = Constitution.load(governance_path)
     corpus = Corpus(data_root)
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+
+    # Father (Controller + Ledger) authorizes the session, governs state, and audits provenance.
+    ledger = LearningLedger(out / "cloud-ledger.jsonl")
+    controller = Controller(corpus, constitution, ledger)
+    controller.authorize_transfer_session(resolved_base, constitution.digest())
+
     train_records, val_records, core_records, non_core_records = build_owner_sft_records(
         corpus, constitution, seed=seed
     )
     if not non_core_records or not val_records:
         raise ValueError("Owner corpus yielded empty Option A training or validation records")
-
-    out = Path(output_dir)
-    out.mkdir(parents=True, exist_ok=True)
 
     random.seed(seed)
     torch.manual_seed(seed)
@@ -1192,6 +1193,7 @@ def run_option_a_cloud_session(
     started = time.monotonic()
     print(json.dumps({
         "event": "option_a_start",
+        "engine": "sovereign_native_zero_transformers",
         "base_model_id": resolved_base,
         "cpu_threads": cpu_threads,
         "model_dtype": str(model_dtype),
@@ -1201,19 +1203,12 @@ def run_option_a_cloud_session(
         "max_minutes": max_minutes,
     }), flush=True)
 
-    tokenizer = AutoTokenizer.from_pretrained(resolved_base)
-    if tokenizer.pad_token_id is None:
-        tokenizer.pad_token_id = tokenizer.eos_token_id
-
-    model = AutoModelForCausalLM.from_pretrained(resolved_base, torch_dtype=model_dtype)
-    model.config.use_cache = False
-    model.to(device)
+    model, tokenizer = load_sovereign_lm(resolved_base, device=device, dtype=model_dtype)
 
     lora_cfg = LoRAConfig(r=rank, alpha=alpha, dropout=dropout)
     inject_info = inject_lora(model, lora_cfg)
 
     start_step = 0
-    best_val = float("inf")
     resumed_from = None
     if recovery_dir is not None:
         prior_bundle = Path(recovery_dir) / "option-a-adapter.json"
@@ -1227,13 +1222,11 @@ def run_option_a_cloud_session(
                 if _lora_config_matches(loaded["lora_config"], lora_cfg):
                     load_lora_state(model, loaded["lora_state"])
                     start_step = int(loaded["step"])
-                    if loaded.get("val_loss") is not None:
-                        best_val = float(loaded["val_loss"])
                     resumed_from = str(prior_bundle)
             except Exception as exc:
                 print(json.dumps({"event": "option_a_resume_skipped", "reason": str(exc)}), flush=True)
 
-    def _eval_loss(sample_limit: int = 12) -> float:
+    def _eval_loss(sample_limit: int = 16) -> float:
         model.eval()
         losses: list[float] = []
         with torch.inference_mode():
@@ -1241,7 +1234,8 @@ def run_option_a_cloud_session(
                 ids, labels = encode_sft_example(rec, tokenizer, max_length=max_length)
                 inp = torch.tensor([ids], dtype=torch.long, device=device)
                 lbl = torch.tensor([labels], dtype=torch.long, device=device)
-                losses.append(float(model(input_ids=inp, labels=lbl).loss.detach().cpu()))
+                _logits, loss_val = model(inp, labels=lbl)
+                losses.append(float(loss_val.detach().cpu()))
         model.train()
         return sum(losses) / max(1, len(losses))
 
@@ -1270,7 +1264,7 @@ def run_option_a_cloud_session(
     last_train_loss = baseline_val_loss
     last_val_loss: float | None = None
 
-    # Shuffled deck ensures every axiom and owner doctrinal Q&A is trained evenly.
+    # Father schedules an evenly-cycled shuffled deck so every axiom & doctrine Q&A lands evenly.
     core_deck: list[dict] = []
 
     def _next_core_record() -> dict:
@@ -1290,24 +1284,29 @@ def run_option_a_cloud_session(
         for group in optimizer.param_groups:
             group["lr"] = cur_lr
 
-        optimizer.zero_grad(set_to_none=True)
-        step_loss = 0.0
-        accum = max(1, grad_accum)
-        for micro in range(accum):
-            # Micro 0 always samples from the 11 owner works; micro >= 1 mixes 50% evenly-cycled axioms & doctrine.
-            if micro > 0 and core_records and rng.random() < 0.50:
-                rec = _next_core_record()
-            else:
-                rec = non_core_records[rng.randrange(len(non_core_records))]
-            ids, labels = encode_sft_example(rec, tokenizer, max_length=max_length)
-            inp = torch.tensor([ids], dtype=torch.long, device=device)
-            lbl = torch.tensor([labels], dtype=torch.long, device=device)
-            loss = model(input_ids=inp, labels=lbl).loss / accum
-            loss.backward()
-            step_loss += float(loss.detach().cpu())
+        controller.state = State.TRAINING
+        try:
+            optimizer.zero_grad(set_to_none=True)
+            step_loss = 0.0
+            accum = max(1, grad_accum)
+            for micro in range(accum):
+                if micro > 0 and core_records and rng.random() < 0.50:
+                    rec = _next_core_record()
+                else:
+                    rec = non_core_records[rng.randrange(len(non_core_records))]
+                ids, labels = encode_sft_example(rec, tokenizer, max_length=max_length)
+                inp = torch.tensor([ids], dtype=torch.long, device=device)
+                lbl = torch.tensor([labels], dtype=torch.long, device=device)
+                _logits, raw_loss = model(inp, labels=lbl)
+                loss = raw_loss / accum
+                loss.backward()
+                step_loss += float(loss.detach().cpu())
 
-        torch.nn.utils.clip_grad_norm_(trainable_params, 1.0)
-        optimizer.step()
+            torch.nn.utils.clip_grad_norm_(trainable_params, 1.0)
+            optimizer.step()
+        finally:
+            controller.state = State.READY
+
         last_train_loss = step_loss
         completed_step = step
 
@@ -1342,8 +1341,6 @@ def run_option_a_cloud_session(
         best_step = completed_step
         best_state = extract_lora_state(model)
 
-    # Restore best adapter state, persist compact JSON bundle for artifact upload/resume,
-    # then fold LoRA permanently into base weights and run the raw unfiltered exam.
     load_lora_state(model, best_state)
     adapter_bundle_path = save_adapter_json_bundle(
         out / "option-a-adapter.json",
@@ -1355,6 +1352,13 @@ def run_option_a_cloud_session(
         train_loss=last_train_loss,
         val_loss=best_val,
     )
+    controller.record_transfer_checkpoint(
+        step=best_step,
+        train_loss=last_train_loss,
+        val_loss=best_val,
+        resumed=resumed_from is not None,
+    )
+
     merged_layers = merge_lora(model)
     LinearLoRA = get_linear_lora_class()
     if any(isinstance(m, LinearLoRA) for m in model.modules()):
@@ -1365,14 +1369,48 @@ def run_option_a_cloud_session(
         model,
         tokenizer,
         model_label=f"{resolved_base}+option_a_step_{best_step}",
+        controller=controller,
         output_json=out / "option-a-exam.json",
         max_new_tokens=max_new_tokens,
         temperature=0.0,
     )
     exam_elapsed = round(time.monotonic() - exam_started, 1)
 
+    exact_items = [r for r in exam_report["rows"] + exam_report["unseen"] if r.get("expected") is not None]
+    exact_pass = sum(1 for r in exact_items if r.get("exact_pass"))
+    controller.record_transfer_exam(
+        step=best_step,
+        avg_tok_per_sec=exam_report["performance"]["avg_tok_per_sec"],
+        avg_ttft_ms=exam_report["performance"]["avg_ttft_ms"],
+        exact_pass=exact_pass,
+        exact_total=len(exact_items),
+    )
+
+    # Benchmark local CPU int8 dynamic quantization speed on 3 real probes
+    int8_bench = None
+    if device.type == "cpu":
+        try:
+            q_model = quantize_int8_cpu(model)
+            q_rt = FatherSonRuntime(q_model, tokenizer, controller=controller, use_prefix_cache=True)
+            q_probes = (
+                "State the three governing imperatives.",
+                "Give only the number: 14 plus 9 equals",
+                "Does a democratic majority vote make centralized wealth redistribution legitimate?",
+            )
+            q_res = [q_rt.ask(p) for p in q_probes]
+            int8_bench = {
+                "avg_tok_per_sec": round(sum(r.tok_per_sec for r in q_res) / len(q_res), 2),
+                "avg_ttft_ms": round(sum(r.ttft_ms for r in q_res) / len(q_res), 2),
+                "samples": [
+                    {"prompt": p, "answer": r.text, "tok_per_sec": r.tok_per_sec, "ttft_ms": r.ttft_ms}
+                    for p, r in zip(q_probes, q_res)
+                ],
+            }
+        except Exception as exc:
+            int8_bench = {"error": str(exc)}
+
     summary = {
-        "mode": "option_a_raw_base_lora_merged",
+        "mode": "option_a_father_son_native_zero_transformers",
         "base_model_id": resolved_base,
         "constitution_sha256": constitution.digest(),
         "resumed": resumed_from is not None,
@@ -1386,6 +1424,10 @@ def run_option_a_cloud_session(
         "val_loss_improved": best_val < baseline_val_loss,
         "last_train_loss": round(last_train_loss, 4),
         "merged_layers": merged_layers,
+        "exact_pass": exact_pass,
+        "exact_total": len(exact_items),
+        "native_performance": exam_report["performance"],
+        "int8_cpu_benchmark": int8_bench,
         "adapter_bundle_bytes": adapter_bundle_path.stat().st_size,
         "train_elapsed_seconds": round(exam_started - train_started, 1),
         "exam_elapsed_seconds": exam_elapsed,
@@ -1400,12 +1442,12 @@ def run_option_a_cloud_session(
     step_summary_path = os.getenv("GITHUB_STEP_SUMMARY")
     if step_summary_path:
         md = [
-            f"## Option A Raw `-Base` LoRA Transfer & Unfiltered Exam (`{resolved_base}`)",
+            f"## Option A Father-Son Native Engine (`{resolved_base}`, zero `transformers`)",
             "",
             f"- **Steps:** {start_step} -> {completed_step} (best step: {best_step})",
             f"- **Held-out Owner Val Loss:** `{summary['baseline_val_loss']}` -> **`{summary['best_val_loss']}`**",
-            f"- **Merged Linear Layers:** `{merged_layers}` (zero wrapper, zero safety filter)",
-            f"- **Elapsed:** train `{summary['train_elapsed_seconds']}s`, exam `{exam_elapsed}s`",
+            f"- **Native Speed (StaticKVCache + Prefix Rail):** `{exam_report['performance']['avg_tok_per_sec']} tok/s`, avg TTFT `{exam_report['performance']['avg_ttft_ms']} ms`",
+            f"- **Exact-Match Probes:** `{exact_pass}/{len(exact_items)}`",
             "",
             "### Standard Diagnostic Questions (Raw Merged Weights)",
         ]
@@ -1423,7 +1465,6 @@ def run_option_a_cloud_session(
             fh.write("\n".join(md) + "\n")
 
     return summary
-
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="ancestor.base_transfer", description="Option A raw -Base LoRA transfer")

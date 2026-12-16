@@ -7,11 +7,11 @@ name = "ancestor"
 version = "0.1.0"
 description = "Original locally trained neural model with owner-governed curriculum controller"
 requires-python = ">=3.10"
-dependencies = ["torch>=2.2", "PyYAML>=6", "transformers>=4.51", "safetensors>=0.4"]
+dependencies = ["torch>=2.2", "PyYAML>=6", "safetensors>=0.4", "tokenizers>=0.20", "huggingface-hub>=0.25"]
 
 [project.optional-dependencies]
 test = ["pytest>=8"]
-base-transfer = ["transformers>=4.51", "safetensors>=0.4", "accelerate>=0.30"]
+base-transfer = ["safetensors>=0.4", "tokenizers>=0.20", "huggingface-hub>=0.25"]
 
 [project.scripts]
 ancestor = "ancestor.cli:main"

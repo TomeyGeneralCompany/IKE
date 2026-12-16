@@ -140,3 +140,39 @@ class Controller:
 
     def authorize_architecture_replacement(self, *args, **kwargs):
         raise PermissionError("Training cannot replace neural architecture")
+
+    def authorize_transfer_session(self, base_model_id: str, constitution_digest: str) -> None:
+        """Father gate: verify readiness, locked Constitution, and approved corpus before transfer."""
+        if self.state != State.READY:
+            raise RuntimeError("Controller must be ready to authorize Option A transfer")
+        self.constitution.assert_same(constitution_digest)
+        doc_count = len(self.corpus.db.execute("SELECT id FROM documents").fetchall())
+        if doc_count < 1:
+            raise ValueError("Controller refused transfer with empty approved corpus")
+        self.ledger.append({
+            "type": "OPTION_A_SESSION_AUTHORIZED",
+            "base_model_id": base_model_id,
+            "constitution_sha256": self.constitution.digest(),
+            "approved_documents": doc_count,
+        })
+
+    def record_transfer_checkpoint(self, *, step: int, train_loss: float, val_loss: float, resumed: bool) -> None:
+        self.ledger.append({
+            "type": "OPTION_A_CHECKPOINT",
+            "step": int(step),
+            "train_loss": round(float(train_loss), 6),
+            "val_loss": round(float(val_loss), 6),
+            "resumed": bool(resumed),
+            "constitution_sha256": self.constitution.digest(),
+        })
+
+    def record_transfer_exam(self, *, step: int, avg_tok_per_sec: float, avg_ttft_ms: float, exact_pass: int, exact_total: int) -> None:
+        self.ledger.append({
+            "type": "OPTION_A_EXAM_RECORDED",
+            "step": int(step),
+            "avg_tok_per_sec": round(float(avg_tok_per_sec), 2),
+            "avg_ttft_ms": round(float(avg_ttft_ms), 2),
+            "exact_pass": int(exact_pass),
+            "exact_total": int(exact_total),
+            "constitution_sha256": self.constitution.digest(),
+        })
