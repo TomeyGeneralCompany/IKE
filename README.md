@@ -5,6 +5,24 @@ Original, local-first neural intelligence with an owner-governed learning contro
 See [the binding architecture](docs/ARCHITECTURE.md) for the owner's six requirements
 and the replacement Section IX (Ancestor's intellectual constitution).
 
+## IKE desktop console
+
+With Python 3.10+ and Tk installed (on Ubuntu or Zorin, `sudo apt install python3-tk python3-venv`), run from the repository root:
+
+    python3 -m venv .venv
+    . .venv/bin/activate
+    python -m pip install -e .
+    ike
+
+Alternatively run `python -m ancestor.desktop` in the environment. Choose **Open .ike model** and select your local export, such as `ike-sovereign.ike` from the base transfer rewrite. Training checkpoints (.pt) cannot be opened here. The desktop does not download weights. To open straight into a CPU session:
+
+    ike --int8 --model /path/to/ike-sovereign.ike
+
+CPU INT8 applies when opening the model. Otherwise IKE selects the device automatically.
+Use Enter to send and Shift+Enter for a new line. Auto delegates mode choice to FatherSonRuntime. Direct, Concise, Deep and Code select a specific response mode. Stop takes effect on the next streamed chunk.
+
+Prompts are independent. The transcript stays in memory until cleared, a different model is loaded or the window closes. Export text saves a local copy. No training is started.
+
 ## From scratch
 
 - Custom byte-level BPE tokenizer; no third-party tokenizer.

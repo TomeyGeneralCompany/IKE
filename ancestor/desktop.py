@@ -1,0 +1,272 @@
+"""Local IKE desktop console. Torch is loaded only after a model is selected."""
+import argparse
+from pathlib import Path
+from queue import Empty, Queue
+from threading import Event, Thread
+import tkinter as tk
+from tkinter import filedialog, messagebox, ttk
+from tkinter.scrolledtext import ScrolledText
+
+
+def load_runtime(filename, int8):
+    path = Path(filename).expanduser()
+    if not path.is_file() or path.suffix.lower() != ".ike":
+        raise ValueError("Choose a local .ike model file.")
+    from .father_son import FatherSonRuntime
+    from .native_engine import load_ike_model, quantize_int8_cpu
+    from .training import configure_cpu_threads, resolve_device
+
+    configure_cpu_threads()
+    device = resolve_device("cpu" if int8 else "auto")
+    model, tokenizer, _ = load_ike_model(path, device=device)
+    if int8:
+        model = quantize_int8_cpu(model, inplace=True)
+    return FatherSonRuntime(model, tokenizer), str(device)
+
+
+def worker(jobs, results, stop, loader):
+    """Only this thread owns the model, including its mutable KV cache."""
+    runtime = None
+    while True:
+        kind, text, option = jobs.get()
+        if kind == "quit":
+            return
+        try:
+            if kind == "load":
+                runtime = None
+                runtime, device = loader(text, option)
+                results.put(("ready", f"{Path(text).name}   /   {device.upper()}" +
+                             (" INT8" if option else "")))
+                continue
+            stream, stats = runtime.stream(text, rail=option)
+            try:
+                for chunk in stream:
+                    if stop.is_set():
+                        break
+                    results.put(("chunk", chunk))
+            finally:
+                stream.close()
+                del stream
+            results.put(("done", None if stop.is_set() else stats))
+        except Exception as exc:
+            results.put(("error", str(exc) or type(exc).__name__))
+
+
+BG, PANEL, INK = "#0c2024", "#142f34", "#eff8f5"
+TEAL, GOLD, MUTED = "#6ce2cb", "#efc672", "#adc8c7"
+
+
+class Desktop:
+    def __init__(self, root, loader=load_runtime):
+        self.root = root
+        self.jobs, self.results, self.stop = Queue(), Queue(), Event()
+        self.busy = self.loaded = False
+        root.title("IKE  •  Tomey General Company")
+        root.geometry("900x660")
+        root.minsize(650, 480)
+        root.configure(bg=BG)
+        root.protocol("WM_DELETE_WINDOW", self.close)
+        root.option_add("*Font", "TkDefaultFont")
+
+        def row():
+            frame = tk.Frame(root, bg=BG)
+            frame.pack(fill="x", padx=22, pady=6)
+            return frame
+
+        def label(parent, text, color=MUTED, size=10):
+            return tk.Label(parent, bg=BG, fg=color, text=text,
+                            font=("Helvetica", size), anchor="w")
+
+        def button(parent, title, command, primary=False):
+            return tk.Button(parent, text=title, command=command, relief="flat",
+                             bg=TEAL if primary else PANEL, fg=BG if primary else INK,
+                             activebackground=GOLD, activeforeground=BG,
+                             disabledforeground="#688988", padx=12, pady=6,
+                             highlightthickness=0, cursor="hand2")
+
+        header = row()
+        label(header, "IKE", GOLD, 23).pack(side="left")
+        label(header, "   /   LOCAL CONSOLE").pack(side="left")
+        self.clear = button(header, "Clear", self.reset)
+        self.clear.pack(side="right")
+        button(header, "Export text", self.export).pack(side="right", padx=6)
+
+        models = row()
+        self.open = button(models, "Open .ike model", self.choose, True)
+        self.open.pack(side="left")
+        self.int8 = tk.BooleanVar(value=False)
+        self.quant = tk.Checkbutton(models, text="CPU INT8", variable=self.int8,
+                                    bg=BG, fg=INK, selectcolor=PANEL,
+                                    activebackground=BG, activeforeground=INK,
+                                    highlightthickness=0)
+        self.quant.pack(side="left", padx=8)
+        self.model = label(models, "No model loaded")
+        self.model.pack(side="left", fill="x", expand=True)
+
+        self.log = ScrolledText(root, wrap="word", bg=PANEL, fg=INK, relief="flat",
+                                padx=20, pady=14, font=("Helvetica", 12), spacing2=4,
+                                height=1, width=1, state="disabled", highlightthickness=0)
+        self.log.pack(fill="both", expand=True, padx=22, pady=8)
+        for name, color in (("YOU", GOLD), ("IKE", TEAL), ("note", MUTED)):
+            self.log.tag_configure(name, foreground=color, font=("Helvetica", 10, "bold"),
+                                   spacing1=10, spacing3=5)
+        controls = row()
+        label(controls, "Response mode").pack(side="left")
+        self.mode = ttk.Combobox(controls, state="readonly", width=10,
+                                 values=("Auto", "Direct", "Concise", "Deep", "Code"))
+        self.mode.current(0)
+        self.mode.pack(side="left", padx=10)
+        self.status = label(controls, "Choose a model to start", TEAL)
+        self.status.pack(side="right")
+        compose = row()
+        self.send = button(compose, "Send", self.submit, True)
+        self.send.pack(side="right", fill="y", padx=(10, 0))
+        self.entry = tk.Text(compose, height=3, width=1, wrap="word", bg=PANEL,
+                             fg=INK, insertbackground=TEAL, relief="flat", padx=12,
+                             pady=10, font=("Helvetica", 12), undo=True)
+        self.entry.pack(side="left", fill="x", expand=True)
+        self.entry.bind("<Return>", self.submit)
+        self.entry.bind("<Shift-Return>", self.newline)
+        label(row(), "Enter to send   ·   Shift+Enter for a new line   ·   Each prompt runs independently").pack(pady=(0, 6))
+        self.reset()
+        self.idle()
+        Thread(target=worker, args=(self.jobs, self.results, self.stop, loader),
+               daemon=True).start()
+        self.timer = root.after(30, self.poll)
+
+    def add(self, text, tag=None):
+        follow = self.log.yview()[1] >= .99
+        self.log.configure(state="normal")
+        self.log.insert("end", text, tag or ())
+        self.log.configure(state="disabled")
+        if follow:
+            self.log.see("end")
+
+    def reset(self):
+        self.log.configure(state="normal")
+        self.log.delete("1.0", "end")
+        self.log.configure(state="disabled")
+        if self.loaded:
+            self.add(self.model.cget("text") + "\n", "note")
+        else:
+            self.add("Test a local model\n", "IKE")
+            self.add("Open an exported .ike file to begin. For CPU quantization, select CPU INT8 before opening the file.\n")
+
+    def export(self):
+        path = filedialog.asksaveasfilename(defaultextension=".txt", initialfile="IKE-session.txt")
+        if path:
+            try:
+                Path(path).write_text(self.log.get("1.0", "end-1c"), encoding="utf-8")
+            except OSError as exc:
+                messagebox.showerror("Export failed", str(exc))
+
+    def choose(self):
+        path = filedialog.askopenfilename(title="Open local IKE weights",
+                                          filetypes=[("IKE model", "*.ike")])
+        if path:
+            if self.loaded and not messagebox.askokcancel(
+                    "Switch model", "Unload this model and clear the transcript? Export first to keep a copy."):
+                return
+            self.reset()
+            self.load(path)
+
+    def load(self, path):
+        self.loaded = False
+        self.model.config(text=Path(path).name)
+        self.start("load", path, self.int8.get())
+
+    def start(self, kind, text, option):
+        self.busy = True
+        self.stop.clear()
+        for widget in (self.open, self.quant, self.clear, self.mode):
+            widget.configure(state="disabled")
+        if kind == "load":
+            self.status.config(text="Loading model…")
+            self.send.config(state="disabled")
+        else:
+            self.status.config(text="Generating…")
+            self.send.config(text="Stop", command=self.cancel)
+        self.jobs.put((kind, text, option))
+
+    def cancel(self):
+        self.stop.set()
+        self.send.config(state="disabled")
+        self.status.config(text="Stopping…")
+
+    def idle(self):
+        self.busy = False
+        for widget in (self.open, self.quant, self.clear):
+            widget.configure(state="normal")
+        self.mode.configure(state="readonly")
+        self.send.config(text="Send", command=self.submit,
+                         state="normal" if self.loaded else "disabled")
+
+    def newline(self, event):
+        self.entry.insert("insert", "\n")
+        return "break"
+
+    def submit(self, event=None):
+        prompt = self.entry.get("1.0", "end-1c").strip()
+        if self.loaded and not self.busy and prompt:
+            mode = self.mode.get()
+            self.entry.delete("1.0", "end")
+            self.add("YOU\n", "YOU")
+            self.add(prompt + "\n")
+            self.add("IKE   /   " + mode.upper() + "\n", "IKE")
+            self.log.see("end")
+            self.start("ask", prompt, None if mode == "Auto" else mode.lower())
+        return "break"
+
+    def poll(self):
+        while True:
+            try:
+                kind, value = self.results.get_nowait()
+            except Empty:
+                break
+            if kind == "chunk":
+                self.add(value)
+                continue
+            if kind == "ready":
+                self.loaded = True
+                self.model.config(text=value)
+                self.reset()
+                self.status.config(text="Ready")
+                self.entry.focus_set()
+            elif kind == "error":
+                if not self.loaded:
+                    self.model.config(text="No model loaded")
+                self.status.config(text="Load failed" if not self.loaded else "Prompt failed")
+                self.add("\n" + value + "\n", "note")
+                self.log.see("end")
+            else:
+                self.add("\n")
+                metrics = ("Stopped" if value is None else
+                           f"{value['tokens_generated']} tokens   ·   {value['tok_per_sec']} tok/s"
+                           f"   ·   {value['ttft_ms']} ms to first token")
+                self.add(metrics + "\n", "note")
+                self.status.config(text="Ready")
+            self.idle()
+        self.timer = self.root.after(30, self.poll)
+
+    def close(self):
+        self.stop.set()
+        self.jobs.put(("quit", None, None))
+        self.root.after_cancel(self.timer)
+        self.root.destroy()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--model", help="Local .ike file to load on startup")
+    parser.add_argument("--int8", action="store_true", help="Use in-place CPU INT8 quantization")
+    args = parser.parse_args()
+    root = tk.Tk()
+    app = Desktop(root)
+    app.int8.set(args.int8)
+    if args.model:
+        app.load(args.model)
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()

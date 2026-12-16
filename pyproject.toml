@@ -13,6 +13,7 @@ dependencies = ["torch>=2.2", "PyYAML>=6"]
 test = ["pytest>=8"]
 
 [project.scripts]
+ike = "ancestor.desktop:main"
 ancestor = "ancestor.cli:main"
 
 [tool.setuptools.packages.find]

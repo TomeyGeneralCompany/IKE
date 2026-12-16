@@ -1,0 +1,79 @@
+import time
+import unittest
+from unittest.mock import patch
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+try:
+    import tkinter as tk
+except ImportError:
+    tk = None
+
+
+@unittest.skipIf(tk is None, "Tk unavailable")
+class DesktopTest(unittest.TestCase):
+    def setUp(self):
+        from ancestor.desktop import Desktop
+        try:
+            self.root = tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest(str(exc))
+        self.calls = []
+        self.app = Desktop(self.root, self.load)
+        self.addCleanup(self.app.close)
+
+    def load(self, path, int8):
+        self.calls.append((path, int8))
+        if path == "bad.ike":
+            raise ValueError("Invalid model")
+        return self, "cpu"
+
+    def stream(self, prompt, rail):
+        self.calls.append((prompt, rail))
+
+        def chunks():
+            yield "Hello "
+            if prompt == "slow":
+                time.sleep(.1)
+            yield "world"
+
+        return chunks(), dict(tokens_generated=2, tok_per_sec=10, ttft_ms=12)
+
+    def wait(self):
+        deadline = time.monotonic() + 3
+        while self.app.busy and time.monotonic() < deadline:
+            self.root.update()
+            time.sleep(.01)
+        self.assertFalse(self.app.busy)
+
+    def test_console(self):
+        app = self.app
+        self.assertEqual(str(app.send["state"]), "disabled")
+        app.load("bad.ike")
+        self.wait()
+        self.assertFalse(app.loaded)
+        self.assertIn("Invalid model", app.log.get("1.0", "end"))
+        app.int8.set(True)
+        app.load("local.ike")
+        self.wait()
+        self.assertTrue(app.loaded)
+        app.mode.set("Deep")
+        app.entry.insert("end", "test")
+        app.send.invoke()
+        self.wait()
+        self.assertEqual(self.calls[-2:], [("local.ike", True), ("test", "deep")])
+        transcript = app.log.get("1.0", "end-1c")
+        self.assertIn("Hello world", transcript)
+        self.assertIn("10 tok/s", transcript)
+        with TemporaryDirectory() as folder:
+            out = Path(folder) / "log.txt"
+            with patch("tkinter.filedialog.asksaveasfilename", return_value=str(out)):
+                app.export()
+            self.assertEqual(out.read_text(encoding="utf-8"), transcript)
+        app.entry.insert("end", "slow")
+        app.send.invoke()
+        app.send.invoke()
+        self.wait()
+        self.assertIn("Stopped", app.log.get("1.0", "end"))
+        app.clear.invoke()
+        self.assertNotIn("Hello world", app.log.get("1.0", "end-1c"))
