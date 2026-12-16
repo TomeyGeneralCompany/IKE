@@ -115,9 +115,71 @@ jobs:
 
           This preview uses all 28 layers and width 6080. It defaults to CPU INT8 and the Editor example profile. Select Raw to disable the examples. The included JSON files show the actual Editor results. Open-ended prose still requires review.
 
+          Both modes passed all 14 Python assertions, all six exact math prompts and the reading prompt with Editor examples. Raw weights alone did not pass. The open-ended writing tasks need human review. INT8 gave $105.13 instead of $105.12 for monthly compounding and used awkward wording. Native gave a correct annual example. For native mode, launch with --native or uncheck CPU INT8 and reopen the model.
+
           The model is a modified Qwen3-1.7B-Base derivative. See NOTICE.txt and Apache-2.0.txt. This is an experimental model. Check important answers independently.
           EOF
-          gh release create "$TAG" --prerelease --target "$GITHUB_SHA" --title "IKE Desktop v2-preview" --notes-file notes.md \
+          test "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          gh release create "$TAG" --prerelease --target main --title "IKE Desktop v2-preview" --notes-file notes.md \
             IKE-Windows.zip IKE-Linux.tar.gz ike-sovereign.ike.part00 ike-sovereign.ike.part01 \
             ike-sovereign.ike.manifest INT8.json Native.json SHA256SUMS.txt NOTICE.txt Apache-2.0.txt
           gh release view "$TAG" --json url,isDraft,assets --jq '{url,isDraft,files:[.assets[]|{name,size}]}'
+
+  first-launch:
+    needs: publish
+    permissions: {}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 32
+    steps:
+      - name: Download public Linux desktop without credentials
+        run: |
+          url=https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-preview
+          curl -fsSL --retry 3 "$url/IKE-Linux.tar.gz" -o IKE-Linux.tar.gz
+          curl -fsSL --retry 3 "$url/SHA256SUMS.txt" | grep '  IKE-Linux.tar.gz$' | sha256sum -c -
+          tar -xzf IKE-Linux.tar.gz
+          sudo apt-get update -qq
+          sudo apt-get install -y xdotool xclip
+      - name: Verify first launch and cached relaunch with a live prompt
+        run: |
+          export HOME="$RUNNER_TEMP/empty-home"
+          mkdir -p "$HOME"
+          xvfb-run -a bash -eu <<'SH'
+          read_window() {
+            xdotool key ctrl+Home ctrl+shift+End ctrl+c
+            sleep .25
+            xclip -o -selection clipboard 2>/dev/null || true
+          }
+          for attempt in first cached; do
+            echo "Testing $attempt startup"
+            ./IKE/IKE &
+            pid=$!
+            id=$(timeout 90 xdotool search --sync --onlyvisible --name 'IKE .*Tomey General' | head -1)
+            test -n "$id"
+            xdotool windowfocus "$id"
+            for i in {1..250}; do
+              sleep 3
+              kill -0 "$pid"
+              xdotool mousemove --window "$id" 200 210 click 1
+              text=$(read_window)
+              if [[ "$text" == *"ike-sovereign.ike"*"/   CPU"* ]]; then break; fi
+              if (( i % 10 == 0 )); then echo "${text:0:800}"; fi
+            done
+            echo "${text:0:800}"
+            test -s "$HOME/.ike/models/v2-preview/ike-sovereign.ike"
+            [[ "$text" == *"ike-sovereign.ike"*"/   CPU"* ]]
+            xdotool mousemove --window "$id" 180 575 click 1
+            xdotool type --delay 15 'Give only the number: what is 17 times 19?'
+            xdotool key Return
+            for i in {1..30}; do
+              sleep 2
+              xdotool mousemove --window "$id" 200 210 click 1
+              text=$(read_window)
+              if [[ "$text" == *"tok/s"* ]]; then break; fi
+            done
+            echo "${text:0:1200}"
+            [[ "$text" == *"tok/s"* ]]
+            kill "$pid"
+            wait "$pid" || true
+            export https_proxy=http://127.0.0.1:1
+          done
+          SH

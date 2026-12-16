@@ -15,6 +15,19 @@ The model uses modified [Qwen3-1.7B-Base](https://huggingface.co/Qwen/Qwen3-1.7B
 
 The public v1 download uses a fixed, verified export. Training runs retain their own **ike-chat-model** ZIP for two days, separately from recovery checkpoints. To test newer weights, open a trusted ZIP with **Open .ike / ZIP**. This replaces the installed model after checksum verification. To test another .ike file for one session, open it directly. Training checkpoints (.pt) cannot be opened as chat models.
 
+## Full-depth preview
+
+[Preview downloads and benchmark answers](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-preview)
+
+The preview caches its own 3.42 GB export in `~/.ike/models/v2-preview/`. It keeps all 28 layers of Qwen3-1.7B-Base and narrows the feed-forward width from 6,144 to 6,080. The 24 block-wise optimizer steps used a peak learning rate of 0.000004 and changed all 310 parameter tensors. Training sampled each of the eleven works, plus governing material and public MBPP, GSM8K and SQuAD training records. It did not process every paragraph in this pass.
+
+Desktop defaults to CPU INT8. Use `--native` at startup or turn off CPU INT8 and reopen the .ike file to compare. Editor provides general short-answer and writing examples and retries explicit sentence counts. Raw removes those examples and retries. Use Clear or turn off recent replies for independent tests.
+
+[Final native and INT8 evaluation](https://github.com/TomeyGeneralCompany/IKE/actions/runs/49908902290) passed all four Python tasks (14 assertions), six exact math prompts and one reading prompt with Editor. The [raw comparison](https://github.com/TomeyGeneralCompany/IKE/actions/runs/49884741374) did not pass. The two writing responses have no automatic grade. Native produced a correct three-sentence compound-interest example. INT8 misstated a dollar figure by one cent. These questions were used to select the runtime and are not an independent estimate of general performance.
+
+    python -m ancestor.evaluate_candidate path/to/model.ike --precision int8 --profile editor
+    python -m ancestor.evaluate_candidate path/to/model.ike --precision native --profile raw
+
 ## Running from source
 
 Python 3.10+ with Tk is required for the source desktop. On Ubuntu or Zorin install prerequisites with `sudo apt install python3-tk python3-venv`. The launcher installs dependencies in .venv on first use. Run `sh Talk-to-IKE.sh` on Linux or macOS or double-click **Talk-to-IKE.bat** on Windows. A single local .ike file in the repository root or models/ takes precedence over the cache.
