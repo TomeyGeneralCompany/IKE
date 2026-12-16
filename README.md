@@ -1,53 +1,32 @@
-# Ancestor
+# IKE
 
-Original, local-first neural intelligence with an owner-governed learning controller.
+## Start chatting
 
-See [the binding architecture](docs/ARCHITECTURE.md) for the owner's six requirements
-and the replacement Section IX (Ancestor's intellectual constitution).
+1. Sign in to GitHub and open the latest successful [Build IKE desktop](https://github.com/TomeyGeneralCompany/IKE/actions/workflows/ike-desktop.yml) run on main. Download **IKE-Windows** or **IKE-Linux** under Artifacts.
+2. Extract the entire archive. On Windows open **IKE.exe** next to the bundled files. On Linux also extract **IKE-Linux.tar.gz** and open **IKE** inside its folder. Keep the folder together. No Python installation is needed for these CPU builds.
+3. IKE looks for a verified model on first launch. With an authenticated GitHub CLI it downloads directly. Otherwise sign in to GitHub in the browser that opens and save the **ike-chat-model** ZIP in Downloads. Leave the ZIP intact. The app detects it there, verifies it, and installs the weights. If you save it elsewhere, cancel the wait and use **Open .ike / ZIP**.
+4. When the status reads **Ready**, type a message and press Enter. Shift+Enter adds a line. IKE includes recent turns by default. **Clear** starts a new conversation. Uncheck **Include recent replies** for independent tests.
 
-## Talk to IKE
+Allow about 7 GB of free disk space for the model download and installation, plus the desktop app. After setup IKE uses `~/.ike/models/ike-sovereign.ike` offline. You can remove the downloaded ZIP after the model loads. No chat text is sent to GitHub.
 
-Use Python 3.10+ with Tk. On Ubuntu or Zorin install prerequisites with `sudo apt install python3-tk python3-venv`. From a local checkout:
+### Model availability
 
-- **Windows** — double-click **Talk-to-IKE.bat**.
-- **Linux or macOS** — run `sh Talk-to-IKE.sh`.
-- **Any platform** — run `python talk_to_ike.py`.
+Each successful [main training run](https://github.com/TomeyGeneralCompany/IKE/actions/workflows/ancestor-cloud-training.yml) verifies the exported file by reloading it and publishes **ike-chat-model** separately from recovery checkpoints. The model artifact expires after two days. Installed copies continue to work. To update, open a newer trusted ZIP in the app. The loader checks the full model checksum before replacing the cached file. If no export is available, retry **Get IKE** after training completes. A .pt recovery checkpoint cannot substitute for this export.
 
-The first launch installs missing dependencies in the checkout's .venv and needs internet. Put a single exported .ike file in the repository root or models/ to load it automatically. Otherwise click **Open .ike model**. Wait for **Ready**, type a question and press Enter. Try “Remember the word maple.” and then “Which word did I give you?” with **Include recent replies** checked. Clear removes conversation history. Stop and failed prompts are excluded from follow-ups.
+## Running from source
 
-Other local test options:
+Python 3.10+ with Tk is required for the source desktop. On Ubuntu or Zorin install prerequisites with `sudo apt install python3-tk python3-venv`. The launcher installs dependencies in .venv on first use. Run `sh Talk-to-IKE.sh` on Linux or macOS or double-click **Talk-to-IKE.bat** on Windows. A single local .ike file in the repository root or models/ takes precedence over the cache.
 
-    python talk_to_ike.py --web --model models/ike-sovereign.ike
-    python talk_to_ike.py --model models/ike-sovereign.ike --prompt "What is 17 times 19?"
+    python talk_to_ike.py
+    python talk_to_ike.py --web
+    python talk_to_ike.py --prompt "What is 17 times 19?"
+    python talk_to_ike.py --int8 --model /path/to/ike-sovereign.ike
 
-Web Studio opens in your browser on localhost. Keep the terminal open and press Ctrl+C to stop the server.
+Web Studio opens on localhost. Keep the terminal open and press Ctrl+C to stop the server.
 
-### If you don't have an .ike file
+## Ancestor training engine
 
-The cloud training workflow's checkpoint artifact list omits the standalone .ike export. Renaming a .pt file won't convert it. If you already have the exported file, skip this section. To build a **new** model locally from the published corpus, activate the environment created by the launcher and run the following from the project root. This downloads base weights and performs resource-intensive training. Use fresh output directories.
-
-    python -m ancestor.public_library --source published_library --data data/chat-library
-    python -m ancestor.public_training_setup --data data/chat-library --out data/chat-inputs
-    python -m ancestor.base_transfer rewrite --data data/chat-library --governance data/chat-inputs/governance.json --out runs/chat
-    python talk_to_ike.py --model runs/chat/ike-sovereign.ike
-
-## IKE desktop console
-
-With Python 3.10+ and Tk installed (on Ubuntu or Zorin, `sudo apt install python3-tk python3-venv`), run from the repository root:
-
-    python3 -m venv .venv
-    . .venv/bin/activate
-    python -m pip install -e .
-    ike
-
-Alternatively run `python -m ancestor.desktop` in the environment. Choose **Open .ike model** and select your local export, such as `ike-sovereign.ike` from the base transfer rewrite. Training checkpoints (.pt) cannot be opened here. The desktop does not download weights. To open straight into a CPU session:
-
-    ike --int8 --model /path/to/ike-sovereign.ike
-
-CPU INT8 applies when opening the model. Otherwise IKE selects the device automatically.
-Use Enter to send and Shift+Enter for a new line. Auto delegates mode choice to FatherSonRuntime. Direct, Concise, Deep and Code select a specific response mode. Stop takes effect on the next streamed chunk.
-
-Prompts are independent by default. Enable **Include recent replies** to include complete prior exchanges that fit in the context window. The transcript stays in memory until cleared, a different model is loaded or the window closes. Export text saves a local copy. No training is started.
+The [architecture](docs/ARCHITECTURE.md) describes the learning controller. The standalone IKE rewrite uses a base model and owner-directed training. The separate original Ancestor training path below initializes a fresh transformer.
 
 ## From scratch
 
