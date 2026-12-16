@@ -2,8 +2,6 @@
 
 Original, local-first neural intelligence with an owner-governed learning controller.
 
-**Status: foundational implementation under review; NOT a fully trained or certified AI.**
-
 See [the binding architecture](docs/ARCHITECTURE.md) for the owner's six requirements
 and the replacement Section IX (Ancestor's intellectual constitution).
 
