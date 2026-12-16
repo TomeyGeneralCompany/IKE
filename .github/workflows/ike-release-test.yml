@@ -1,0 +1,64 @@
+name: Test public IKE v1 download and desktop chat
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/ike-release-test.yml]
+permissions: {}
+jobs:
+  first-launch:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 18
+    steps:
+      - name: Download public Linux desktop without credentials
+        run: |
+          url=https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v1
+          curl -fsSL --retry 3 "$url/IKE-Linux.tar.gz" -o IKE-Linux.tar.gz
+          curl -fsSL --retry 3 "$url/SHA256SUMS.txt" | grep '  IKE-Linux.tar.gz$' | sha256sum -c -
+          tar -xzf IKE-Linux.tar.gz
+          sudo apt-get update -qq
+          sudo apt-get install -y xdotool xclip
+      - name: Verify first launch and cached relaunch with a live prompt
+        run: |
+          export HOME="$RUNNER_TEMP/empty-home"
+          mkdir -p "$HOME"
+          xvfb-run -a bash -eu <<'SH'
+          read_window() {
+            xdotool key ctrl+Home ctrl+shift+End ctrl+c
+            sleep .25
+            xclip -o -selection clipboard 2>/dev/null || true
+          }
+          for attempt in first cached; do
+            echo "Testing $attempt startup"
+            ./IKE/IKE &
+            pid=$!
+            id=$(timeout 90 xdotool search --sync --onlyvisible --name 'IKE .*Tomey General' | head -1)
+            test -n "$id"
+            xdotool windowfocus "$id"
+            for i in {1..150}; do
+              sleep 3
+              kill -0 "$pid"
+              xdotool mousemove --window "$id" 200 210 click 1
+              text=$(read_window)
+              if [[ "$text" == *"ike-sovereign.ike"*"/   CPU"* ]]; then break; fi
+              if (( i % 10 == 0 )); then echo "${text:0:800}"; fi
+            done
+            echo "${text:0:800}"
+            test -s "$HOME/.ike/models/ike-sovereign.ike"
+            [[ "$text" == *"ike-sovereign.ike"*"/   CPU"* ]]
+            xdotool mousemove --window "$id" 180 575 click 1
+            xdotool type --delay 15 'Give only the number: what is 17 times 19?'
+            xdotool key Return
+            for i in {1..30}; do
+              sleep 2
+              xdotool mousemove --window "$id" 200 210 click 1
+              text=$(read_window)
+              if [[ "$text" == *"tok/s"* ]]; then break; fi
+            done
+            echo "${text:0:1200}"
+            [[ "$text" == *"tok/s"* ]]
+            kill "$pid"
+            wait "$pid" || true
+            export https_proxy=http://127.0.0.1:1
+          done
+          SH
