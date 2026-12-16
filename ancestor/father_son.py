@@ -114,8 +114,14 @@ class FatherSonRuntime:
             return DEFAULT_RAILS["deep"]
         return DEFAULT_RAILS["direct"]
 
-    def _prepare_ids_and_cache(self, instruction: str) -> list[int]:
+    def _prepare_ids_and_cache(self, instruction: str, mode: str = "direct") -> list[int]:
+        from .response_style import prefix
         suffix_text = f"{instruction.strip()}{RESPONSE_SUFFIX}"
+        examples = prefix(mode, getattr(self.model, "response_profile", "raw"))
+        if examples:
+            sample = self.tokenizer.encode(examples + suffix_text, add_special_tokens=False)
+            if len(self._prefix_ids) + len(sample) + DEFAULT_RAILS.get(mode, DEFAULT_RAILS["deep"]).max_new_tokens <= self.max_seq_len:
+                suffix_text = examples + suffix_text
         if self.use_prefix_cache and self._prefix_tokens > 0:
             self._kv_cache.restore_prefix()
             return self.tokenizer.encode(suffix_text, add_special_tokens=False)
@@ -129,7 +135,7 @@ class FatherSonRuntime:
 
     def ask(self, instruction: str, *, rail: str | RailSpec | None = None) -> SonResponse:
         spec = self.select_rail(instruction, rail)
-        prompt_ids = self._prepare_ids_and_cache(instruction)
+        prompt_ids = self._prepare_ids_and_cache(instruction, spec.name)
         budget = self._clamped_budget(spec.max_new_tokens, len(prompt_ids))
         text, stats = generate_text(
             self.model,
@@ -159,7 +165,7 @@ class FatherSonRuntime:
         rail: str | RailSpec | None = None,
     ) -> tuple[Iterator[str], dict]:
         spec = self.select_rail(instruction, rail)
-        prompt_ids = self._prepare_ids_and_cache(instruction)
+        prompt_ids = self._prepare_ids_and_cache(instruction, spec.name)
         budget = self._clamped_budget(spec.max_new_tokens, len(prompt_ids))
         return stream_generate(
             self.model,

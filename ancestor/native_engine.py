@@ -1192,7 +1192,8 @@ def stream_generate(
             kv_cache = model.make_kv_cache(max_seq_len=max(512, len(prompt_ids) + max_new_tokens + 64))
         t0 = time.perf_counter()
         generated: list[int] = []
-        decoded_so_far = ""
+        from .response_style import stable_part
+        decoded_so_far = full_text = ""
         with torch.inference_mode():
             inp = torch.tensor([prompt_ids], dtype=torch.long, device=device)
             logits, _ = model(inp, kv_cache=kv_cache, last_only=True)
@@ -1223,13 +1224,16 @@ def stream_generate(
                         break
                 if hit_stop:
                     break
-                delta = full_text[len(decoded_so_far):]
-                decoded_so_far = full_text
+                stable = stable_part(full_text, stop_strings)
+                delta = stable[len(decoded_so_far):]
+                decoded_so_far = stable
                 if delta:
                     yield delta
                 if step_i + 1 < max_new_tokens:
                     step_inp = torch.tensor([[next_id]], dtype=torch.long, device=device)
                     logits, _ = model(step_inp, kv_cache=kv_cache, last_only=True)
+        if not stats["stopped_by"].startswith("stop:") and len(full_text) > len(decoded_so_far):
+            yield full_text[len(decoded_so_far):]
         elapsed = max(1e-6, time.perf_counter() - t0)
         stats["tokens_generated"] = len(generated)
         stats["elapsed_s"] = round(elapsed, 4)

@@ -43,3 +43,28 @@ class TestReplay(unittest.TestCase):
         self.assertEqual([r["source_id"] for r in python], ["MBPP:520"])
         self.assertEqual(math[0]["response"], "1600")
         self.assertEqual(reading[0]["response"], "Rome")
+
+    def test_interleaving_preserves_coverage_and_heldout_boundary(self):
+        from ancestor.replay import interleave, short_answers
+        import ast
+        source = Path(__file__).resolve().parents[1] / "ancestor" / "base_transfer.py"
+        probes = [item for node in ast.parse(source.read_text(encoding="utf8")).body
+                  if isinstance(node, ast.AnnAssign) and node.target.id.startswith("CAPABILITY_")
+                  for item in ast.literal_eval(node.value)]
+        self.assertEqual(len(probes), 13)
+        examples = short_answers()
+        heldout = {p["prompt"].strip().casefold() for p in probes}
+        self.assertTrue(all(r["instruction"].casefold() not in heldout for r in examples))
+        rows = list(range(48))
+        for extra in range(3):
+            merged = interleave(rows, extra)
+            self.assertEqual(len(merged), 24 * (2 + extra))
+            self.assertEqual([v for v in merged if isinstance(v, int)], rows)
+
+    def test_partial_stop_is_buffered(self):
+        from ancestor.response_style import stable_part, prefix
+        stops = ("### Instruction:", "\n### ")
+        self.assertEqual(stable_part("Hello\n###", stops), "Hello")
+        self.assertEqual(stable_part("Hello\n## test", stops), "Hello\n## test")
+        self.assertEqual(prefix("concise", "raw"), "")
+        self.assertEqual(prefix("code", "plain"), "")

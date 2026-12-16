@@ -1,0 +1,44 @@
+name: IKE runtime comparison
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/ike-runtime-evaluation.yml]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        width: [6016, 6080]
+        precision: [native, int8]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Get reference candidate
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49884741374
+          name: candidate-${{ matrix.width }}
+      - name: Verify and install
+        run: |
+          sha256sum -c ike-sovereign.ike.sha256
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.2"
+          python -m pip install -e .
+      - name: Evaluate the general few-shot runtime separately
+        run: |
+          python -u -m ancestor.evaluate_candidate ike-sovereign.ike --precision ${{ matrix.precision }} --profile plain
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: runtime-${{ matrix.width }}-${{ matrix.precision }}
+          path: result.json

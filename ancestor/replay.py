@@ -14,6 +14,13 @@ SOURCES = {
 }
 
 
+EXPECTED = {
+    "mbpp": "ccf64ceae9c5403bf50a044cb6d505bfd2a2963ee58338ba268fd65beab92a9f",
+    "gsm8k": "17f347dc51477c50d4efb83959dbb7c56297aba886e5544ee2aaed3024813465",
+    "squad": "3527663986b8295af4f7fcdff1ba1ff3f72d07d61a20f487cb238a6ef92fd955"
+}
+
+
 def read_source(name, folder):
     path = folder / name
     if not path.exists():
@@ -21,9 +28,14 @@ def read_source(name, folder):
             data = response.read(48 * 1024**2)
         if not data or len(data) >= 48 * 1024**2:
             raise ValueError(f"Unexpected dataset size for {name}")
+    else:
+        data = path.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != EXPECTED[name]:
+        raise ValueError(f"Unrecognized {name} training snapshot: {digest}")
+    if not path.exists():
         path.write_bytes(data)
-    data = path.read_bytes()
-    print(json.dumps(dict(source=name, url=SOURCES[name], sha256=hashlib.sha256(data).hexdigest())), flush=True)
+    print(json.dumps(dict(source=name, url=SOURCES[name], sha256=digest)), flush=True)
     return data.decode("utf-8")
 
 
