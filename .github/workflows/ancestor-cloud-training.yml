@@ -156,3 +156,29 @@ jobs:
             ${{ runner.temp }}/ancestor-trained/*.json
           retention-days: 90
           if-no-files-found: error
+
+      - name: Verify standalone chat export
+        if: github.ref == 'refs/heads/main'
+        run: |
+          cd "$RUNNER_TEMP/ancestor-trained"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          model = Path("ike-sovereign.ike")
+          info = json.loads(Path("option-a-summary.json").read_text())["ike_binary"]
+          if info["roundtrip_verified"] is not True or model.stat().st_size != info["bytes"]:
+              raise SystemExit("Missing or unverified IKE export")
+          PY
+          sha256sum ike-sovereign.ike > ike-sovereign.ike.sha256
+
+      - name: Save the verified chat model separately from recovery checkpoints
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ike-chat-model
+          path: |
+            ${{ runner.temp }}/ancestor-trained/ike-sovereign.ike
+            ${{ runner.temp }}/ancestor-trained/ike-sovereign.ike.sha256
+          compression-level: 0
+          retention-days: 2
+          if-no-files-found: error
