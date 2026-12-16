@@ -1,0 +1,123 @@
+name: Publish IKE desktop v2-preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/ike-public-v2-preview.yml]
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency: ike-public-v2-preview
+
+jobs:
+  publish:
+    if: github.repository == 'TomeyGeneralCompany/IKE' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      TAG: ike-desktop-v2-preview
+    steps:
+      - name: Fetch only the approved desktop and model builds
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "A release already exists. Refusing to replace it."
+            exit 1
+          fi
+          fetch_build() {
+            local run="$1" sha="$2" name="$3" dest="$4" state id
+            for attempt in {1..50}; do
+              state=$(gh api "repos/$GH_REPO/actions/runs/$run" --jq '[.head_branch,.head_sha,.status,.conclusion] | join(" ")')
+              if [[ "$state" == "main $sha completed success" ]]; then break; fi
+              if [[ "$state" == *" completed "* ]]; then echo "$state"; exit 1; fi
+              sleep 20
+            done
+            [[ "$state" == "main $sha completed success" ]]
+            id=$(gh api "repos/$GH_REPO/actions/runs/$run/artifacts" --jq ".artifacts[] | select(.name == \"$name\" and .expired == false) | .id")
+            [[ "$id" =~ ^[0-9]+$ ]]
+            gh api "repos/$GH_REPO/actions/artifacts/$id/zip" > "$dest"
+          }
+          gh api "repos/$GH_REPO/actions/artifacts/17041494321/zip" > model.zip
+          echo "b8a2bcef5cd42339dabcb025379a8d92157562e9b2f89d50d521613d6db00bcb  model.zip" | sha256sum -c -
+          unzip -q model.zip ike-sovereign.ike ike-sovereign.ike.sha256
+          rm model.zip
+          sha256sum -c ike-sovereign.ike.sha256
+          desktop=3322416dc5f7d1b917033473037a314b2462cb31
+          fetch_build 49908902267 "$desktop" IKE-Windows IKE-Windows.zip
+          unzip -tq IKE-Windows.zip
+          fetch_build 49908902267 "$desktop" IKE-Linux linux.zip
+          unzip -q linux.zip IKE-Linux.tar.gz
+          tar -tzf IKE-Linux.tar.gz > linux-files.txt
+          grep -qx 'IKE/IKE' linux-files.txt
+          # The raw comparison run includes unsuccessful peers. Pin the precise
+          # candidate and require its independent runtime evaluation on both CPUs.
+          fetch_build 49908902290 "$desktop" runtime-6080-int8 int8.zip
+          fetch_build 49908902290 "$desktop" runtime-6080-native native.zip
+          unzip -p int8.zip result.json > INT8.json
+          unzip -p native.zip result.json > Native.json
+          python - <<'PY'
+          import json, struct
+          import re
+          with open('ike-sovereign.ike','rb') as fp:
+              assert fp.read(8) == b'IKE\x00MODL'
+              version, size = struct.unpack('<IQ', fp.read(12))
+              assert version == 1
+              digest = json.loads(fp.read(size))['payload_sha256']
+          for name in ('INT8', 'Native'):
+              data = json.load(open(name + '.json'))
+              assert data['model'] == digest + ' ' + name.lower() + ' profile=editor'
+              assert len(data['code']) == 4 and all(x['passed'] for x in data['code'])
+              assert len(data['math']) == 6 and all(x['exact_pass'] for x in data['math'])
+              assert len(data['english']) == 3 and data['english'][0]['exact_pass']
+              assert len(re.findall(r"[.!?]+(?=\s|$)", data["english"][1]["answer"].strip())) == 3
+          PY
+      - name: Prepare verified model parts and attribution
+        shell: bash
+        run: |
+          set -euo pipefail
+          model=ike-sovereign.ike
+          printf '%s %s\n' "$(sha256sum "$model")" "$(stat -c %s "$model")" > "$model.manifest"
+          split -n 2 -d "$model" "$model.part"
+          for file in "$model.part00" "$model.part01"; do
+            test "$(stat -c %s "$file")" -lt 2147483648
+          done
+          cat "$model.part00" "$model.part01" | cmp - "$model"
+          cp /usr/share/common-licenses/Apache-2.0 Apache-2.0.txt
+          cat > NOTICE.txt <<'EOF'
+          IKE desktop v2-preview, Tomey General Company, LLC
+          IKE uses modified weights derived from Qwen/Qwen3-1.7B-Base by the Qwen team.
+          https://huggingface.co/Qwen/Qwen3-1.7B-Base
+          The upstream model is licensed under Apache License 2.0 (included).
+          Changes include structural pruning, training on the published corpus and
+          conversion to a standalone IKE binary with embedded tokenizer.
+          Training sample sources:
+          Google Research MBPP (Austin et al.) https://github.com/google-research/google-research/tree/master/mbpp
+          OpenAI GSM8K (Cobbe et al.) https://github.com/openai/grade-school-math
+          Stanford SQuAD v1.1 (Rajpurkar et al.) https://rajpurkar.github.io/SQuAD-explorer/
+          Question/context pairs were reformatted for short-answer instruction tuning.
+          CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+          CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+          EOF
+          sha256sum IKE-Windows.zip IKE-Linux.tar.gz "$model".part* "$model.manifest" > SHA256SUMS.txt
+      - name: Publish only the approved assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'EOF'
+          Download **IKE-Windows.zip** or **IKE-Linux.tar.gz** below. Extract the whole archive, keep the folder together, and open **IKE.exe** on Windows or **IKE** on Linux.
+
+          The first launch downloads and verifies about 3.42 GB of model data. You can chat offline after setup. No GitHub account or Python installation is needed. Leave the two model parts to the app.
+
+          This preview uses all 28 layers and width 6080. It defaults to CPU INT8 and the Editor example profile. Select Raw to disable the examples. The included JSON files show the actual Editor results. Open-ended prose still requires review.
+
+          The model is a modified Qwen3-1.7B-Base derivative. See NOTICE.txt and Apache-2.0.txt. This is an experimental model. Check important answers independently.
+          EOF
+          gh release create "$TAG" --prerelease --target "$GITHUB_SHA" --title "IKE Desktop v2-preview" --notes-file notes.md \
+            IKE-Windows.zip IKE-Linux.tar.gz ike-sovereign.ike.part00 ike-sovereign.ike.part01 \
+            ike-sovereign.ike.manifest INT8.json Native.json SHA256SUMS.txt NOTICE.txt Apache-2.0.txt
+          gh release view "$TAG" --json url,isDraft,assets --jq '{url,isDraft,files:[.assets[]|{name,size}]}'
