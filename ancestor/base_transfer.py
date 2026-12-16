@@ -1495,8 +1495,8 @@ def _english_fluency_records() -> list[dict]:
         {
             "kind": "qa",
             "source_id": "ENGLISH:READ-01",
-            "instruction": "A baker mixes flour and water and bakes a loaf of bread. What did the baker make?",
-            "response": "A loaf of bread.",
+            "instruction": "A baker mixes flour and water and bakes bread. What did the baker make?",
+            "response": "bread",
         },
         {
             "kind": "qa",
@@ -1578,12 +1578,12 @@ def run_structural_rewrite_session(
     output_dir: str | Path,
     recovery_dir: str | Path | None = None,
     base_model_id: str | None = None,
-    target_layers: int = 24,
+    target_layers: int = 26,
     target_intermediate_size: int = 2560,
-    steps: int = 40,
+    steps: int = 80,
     grad_accum: int = 2,
     max_length: int = 256,
-    lr: float = 1.8e-5,
+    lr: float = 3.0e-5,
     max_minutes: int = 18,
     max_new_tokens: int = 130,
     seed: int = 1729,
@@ -1717,7 +1717,10 @@ def run_structural_rewrite_session(
         "post_surgery_english_val": round(post_surgery_english_val, 4),
     }), flush=True)
 
-    # 3. Unfreeze 100% of parameters & run full-parameter training with SovereignBF16AdamW
+    # 3. Promote to fp32 master weights, unfreeze 100% of parameters & train with SovereignBF16AdamW
+    # (prevents bfloat16 1-ULP rounding from swallowing 3e-5 updates on RMSNorm & projection weights)
+    if model.model.embed_tokens.weight.dtype != torch.float32:
+        model.to(dtype=torch.float32)
     for p in model.parameters():
         p.requires_grad = True
     before_fingerprints = snapshot_weight_fingerprints(model)
@@ -2008,10 +2011,10 @@ def main(argv=None) -> int:
     rw.add_argument("--governance", required=True)
     rw.add_argument("--out", required=True)
     rw.add_argument("--recovery-dir", default=None)
-    rw.add_argument("--target-layers", type=int, default=24)
+    rw.add_argument("--target-layers", type=int, default=26)
     rw.add_argument("--target-ffn", type=int, default=2560)
-    rw.add_argument("--steps", type=int, default=40)
-    rw.add_argument("--lr", type=float, default=1.8e-5)
+    rw.add_argument("--steps", type=int, default=80)
+    rw.add_argument("--lr", type=float, default=3.0e-5)
     rw.add_argument("--max-minutes", type=int, default=18)
 
     args = p.parse_args(argv)

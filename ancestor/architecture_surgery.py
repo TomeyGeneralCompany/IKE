@@ -22,8 +22,9 @@ from .native_engine import SovereignConfig, SovereignLM, _tensor_to_raw_bytes
 
 @dataclass(frozen=True)
 class SurgerySpec:
-    target_layers: int = 24
+    target_layers: int = 26
     target_intermediate_size: int = 2560
+    allow_adjacent_drop: bool = False
     protect_first_layers: int = 3
     protect_last_layers: int = 3
     calibration_samples: int = 16
@@ -110,7 +111,20 @@ def rewrite_architecture(
         for i in range(orig_layers)
     ]
     ranked_prunable = sorted(prunable_indices, key=lambda idx: (bi_scores[idx], idx))
-    dropped_layers = sorted(ranked_prunable[:n_drop])
+    picked: list[int] = []
+    for idx in ranked_prunable:
+        if len(picked) >= n_drop:
+            break
+        if not s.allow_adjacent_drop and any(abs(idx - p) <= 1 for p in picked):
+            continue
+        picked.append(idx)
+    if len(picked) < n_drop:
+        for idx in ranked_prunable:
+            if len(picked) >= n_drop:
+                break
+            if idx not in picked:
+                picked.append(idx)
+    dropped_layers = sorted(picked)
     dropped_set = set(dropped_layers)
     kept_layers = [i for i in range(orig_layers) if i not in dropped_set]
 
