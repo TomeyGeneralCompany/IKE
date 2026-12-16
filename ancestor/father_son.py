@@ -40,9 +40,10 @@ class RailSpec:
 
 
 DEFAULT_RAILS: dict[str, RailSpec] = {
-    "concise": RailSpec(name="concise", max_new_tokens=32, temperature=0.0, repetition_penalty=1.08),
-    "direct": RailSpec(name="direct", max_new_tokens=130, temperature=0.0, repetition_penalty=1.12),
-    "deep": RailSpec(name="deep", max_new_tokens=220, temperature=0.0, repetition_penalty=1.12),
+    "concise": RailSpec(name="concise", max_new_tokens=32, temperature=0.0, repetition_penalty=1.04),
+    "code": RailSpec(name="code", max_new_tokens=180, temperature=0.0, repetition_penalty=1.02),
+    "direct": RailSpec(name="direct", max_new_tokens=130, temperature=0.0, repetition_penalty=1.10),
+    "deep": RailSpec(name="deep", max_new_tokens=220, temperature=0.0, repetition_penalty=1.10),
 }
 
 
@@ -100,8 +101,15 @@ class FatherSonRuntime:
                 raise ValueError(f"Unknown Father rail: {rail!r}")
             return DEFAULT_RAILS[rail]
         low = instruction.strip().lower()
-        if low.startswith("give only") or low.startswith("answer with only"):
+        if (
+            low.startswith("give only")
+            or low.startswith("answer with only")
+            or "give only the number" in low
+            or "answer with one word" in low
+        ):
             return DEFAULT_RAILS["concise"]
+        if "write a python" in low or "return only the python code" in low:
+            return DEFAULT_RAILS["code"]
         if "continue and develop the argument" in low:
             return DEFAULT_RAILS["deep"]
         return DEFAULT_RAILS["direct"]

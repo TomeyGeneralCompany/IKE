@@ -760,7 +760,7 @@ def main(argv=None):
                 base_model_id=args.option_a_base_model,
                 target_layers=int(os.getenv("ANCESTOR_REWRITE_LAYERS", "26")),
                 target_intermediate_size=int(os.getenv("ANCESTOR_REWRITE_FFN", "2560")),
-                steps=args.option_a_steps if args.option_a_steps > 0 else int(os.getenv("ANCESTOR_REWRITE_STEPS", "80")),
+                steps=args.option_a_steps if args.option_a_steps > 0 else int(os.getenv("ANCESTOR_REWRITE_STEPS", "90")),
                 max_minutes=(
                     args.option_a_max_minutes
                     if args.option_a_steps > 0

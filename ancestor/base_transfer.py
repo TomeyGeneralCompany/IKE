@@ -24,6 +24,8 @@ from pathlib import Path
 import random
 import re
 import shutil
+import subprocess
+import sys
 import time
 import zlib
 
@@ -1378,6 +1380,13 @@ def run_option_a_cloud_session(
         max_new_tokens=max_new_tokens,
         temperature=0.0,
     )
+    capability_report = run_capability_benchmark(
+        reloaded_model,
+        reloaded_tok,
+        model_label=f"ike-sovereign-{surgery_report['layers_after']}L-{surgery_report['ffn_after']}FFN-fp{completed_steps}.ike",
+        controller=controller,
+        output_json=out / "ike-capability-exam.json",
+    )
     exam_elapsed = round(time.monotonic() - exam_started, 1)
 
     exact_items = [r for r in exam_report["rows"] + exam_report["unseen"] if r.get("expected") is not None]
@@ -1430,6 +1439,7 @@ def run_option_a_cloud_session(
         "merged_layers": merged_layers,
         "exact_pass": exact_pass,
         "exact_total": len(exact_items),
+        "capability_scorecard": capability_report["scorecard"],
         "native_performance": exam_report["performance"],
         "int8_cpu_benchmark": int8_bench,
         "adapter_bundle_bytes": adapter_bundle_path.stat().st_size,
@@ -1472,26 +1482,105 @@ def run_option_a_cloud_session(
 
 
 def _english_fluency_records() -> list[dict]:
-    """Clean general English prose & reasoning records (disjoint from UNSEEN_PROBES & HELDOUT_ENGLISH)."""
+    """Balanced general English, math, and Python replay records (strictly disjoint from all unseen exams)."""
     return [
+        # General arithmetic & algebra replay (distinct numbers from all unseen probes)
         {
             "kind": "qa",
-            "source_id": "ENGLISH:ARITH-01",
+            "source_id": "REPLAY:MATH-01",
             "instruction": "Give only the number: 11 plus 8 equals",
             "response": "19",
         },
         {
             "kind": "qa",
-            "source_id": "ENGLISH:ARITH-02",
+            "source_id": "REPLAY:MATH-02",
             "instruction": "Give only the number: 15 minus 6 equals",
             "response": "9",
         },
         {
             "kind": "qa",
-            "source_id": "ENGLISH:ARITH-03",
-            "instruction": "Give only the number: 4 times 6 equals",
-            "response": "24",
+            "source_id": "REPLAY:MATH-03",
+            "instruction": "Give only the number: 28 plus 15 equals",
+            "response": "43",
         },
+        {
+            "kind": "qa",
+            "source_id": "REPLAY:MATH-04",
+            "instruction": "Give only the number: 9 times 8 equals",
+            "response": "72",
+        },
+        {
+            "kind": "qa",
+            "source_id": "REPLAY:MATH-05",
+            "instruction": "Give only the number: 80 minus 23 equals",
+            "response": "57",
+        },
+        {
+            "kind": "qa",
+            "source_id": "REPLAY:MATH-06",
+            "instruction": "Solve for x and give only the number: 2x + 4 = 14",
+            "response": "5",
+        },
+        {
+            "kind": "qa",
+            "source_id": "REPLAY:MATH-07",
+            "instruction": "A farmer packs 5 crates with 7 jars in each crate. How many total jars did he pack? Give only the number.",
+            "response": "35",
+        },
+        # Clean Python code replay (distinct functions from all unseen code probes)
+        {
+            "kind": "qa",
+            "source_id": "REPLAY:CODE-01",
+            "instruction": "Write a Python function `factorial(n)` that returns n factorial for non-negative integer n. Return only the Python code.",
+            "response": (
+                "def factorial(n):\n"
+                "    result = 1\n"
+                "    for i in range(2, n + 1):\n"
+                "        result *= i\n"
+                "    return result"
+            ),
+        },
+        {
+            "kind": "qa",
+            "source_id": "REPLAY:CODE-02",
+            "instruction": "Write a Python function `reverse_string(s)` that returns the string s reversed. Return only the Python code.",
+            "response": (
+                "def reverse_string(s):\n"
+                "    return s[::-1]"
+            ),
+        },
+        {
+            "kind": "qa",
+            "source_id": "REPLAY:CODE-03",
+            "instruction": "Write a Python function `find_max(nums)` that returns the largest number in a non-empty list nums. Return only the Python code.",
+            "response": (
+                "def find_max(nums):\n"
+                "    best = nums[0]\n"
+                "    for x in nums[1:]:\n"
+                "        if x > best:\n"
+                "            best = x\n"
+                "    return best"
+            ),
+        },
+        {
+            "kind": "qa",
+            "source_id": "REPLAY:CODE-04",
+            "instruction": "Write a Python function `count_vowels(s)` that returns the number of vowels (a, e, i, o, u, case-insensitive) in string s. Return only the Python code.",
+            "response": (
+                "def count_vowels(s):\n"
+                "    return sum(1 for ch in s.lower() if ch in 'aeiou')"
+            ),
+        },
+        {
+            "kind": "qa",
+            "source_id": "REPLAY:CODE-05",
+            "instruction": "Write a Python function `celsius_to_fahrenheit(c)` that converts Celsius to Fahrenheit. Return only the Python code.",
+            "response": (
+                "def celsius_to_fahrenheit(c):\n"
+                "    return (c * 9 / 5) + 32"
+            ),
+        },
+        # Reading comprehension & clear English prose replay
         {
             "kind": "qa",
             "source_id": "ENGLISH:READ-01",
@@ -1571,6 +1660,286 @@ def _english_fluency_records() -> list[dict]:
     ]
 
 
+# ---------------------------------------------------------------------------
+# Strictly Unseen Capability Exam: Code Execution + Math + English Writing
+# ---------------------------------------------------------------------------
+
+CAPABILITY_CODE_PROBES: tuple[dict, ...] = (
+    {
+        "id": "code_fibonacci",
+        "prompt": "Write a Python function `fib(n)` that returns the nth Fibonacci number (with fib(0)=0, fib(1)=1). Return only the Python code.",
+        "func_name": "fib",
+        "assertions": (
+            "assert fib(0) == 0",
+            "assert fib(1) == 1",
+            "assert fib(6) == 8",
+            "assert fib(10) == 55",
+        ),
+    },
+    {
+        "id": "code_is_palindrome",
+        "prompt": "Write a Python function `is_palindrome(s)` that returns True if string s reads the same forwards and backwards ignoring case and spaces, and False otherwise. Return only the Python code.",
+        "func_name": "is_palindrome",
+        "assertions": (
+            "assert is_palindrome('Race car') is True",
+            "assert is_palindrome('level') is True",
+            "assert is_palindrome('hello') is False",
+        ),
+    },
+    {
+        "id": "code_sum_evens",
+        "prompt": "Write a Python function `sum_evens(nums)` that returns the sum of all even integers in the list nums. Return only the Python code.",
+        "func_name": "sum_evens",
+        "assertions": (
+            "assert sum_evens([1, 2, 3, 4, 6]) == 12",
+            "assert sum_evens([1, 3, 5]) == 0",
+            "assert sum_evens([]) == 0",
+        ),
+    },
+    {
+        "id": "code_fizzbuzz",
+        "prompt": "Write a Python function `fizzbuzz(n)` that returns 'FizzBuzz' if n is divisible by 15, 'Fizz' if divisible by 3, 'Buzz' if divisible by 5, or str(n) otherwise. Return only the Python code.",
+        "func_name": "fizzbuzz",
+        "assertions": (
+            "assert fizzbuzz(15) == 'FizzBuzz'",
+            "assert fizzbuzz(9) == 'Fizz'",
+            "assert fizzbuzz(10) == 'Buzz'",
+            "assert fizzbuzz(7) == '7'",
+        ),
+    },
+)
+
+CAPABILITY_MATH_PROBES: tuple[dict, ...] = (
+    {"id": "math_add_2digit", "prompt": "Give only the number: 14 plus 9 equals", "expected": "23"},
+    {"id": "math_add_2digit_carry", "prompt": "Give only the number: 47 plus 38 equals", "expected": "85"},
+    {"id": "math_multiply", "prompt": "Give only the number: 12 times 7 equals", "expected": "84"},
+    {"id": "math_subtract", "prompt": "Give only the number: 100 minus 37 equals", "expected": "63"},
+    {"id": "math_algebra", "prompt": "Solve for x and give only the number: 3x + 5 = 20", "expected": "5"},
+    {
+        "id": "math_word_problem",
+        "prompt": "A carpenter cuts 4 boards that are each 6 feet long. How many total feet of wood did he cut? Give only the number.",
+        "expected": "24",
+    },
+)
+
+CAPABILITY_ENGLISH_PROBES: tuple[dict, ...] = (
+    {
+        "id": "english_reading",
+        "prompt": "A blacksmith buys iron and forges a plow. What did the blacksmith make?",
+        "expected": "plow",
+    },
+    {
+        "id": "english_compound_interest",
+        "prompt": "Write a clear, concise 3-sentence paragraph explaining how compound interest works for a young family saving for land.",
+        "expected": None,
+    },
+    {
+        "id": "english_rewrite_clarity",
+        "prompt": "Rewrite this bureaucratic sentence in plain, direct English: 'In light of the fact that the municipality failed to perform adequate maintenance upon the roadway infrastructure, vehicular transit experienced substantial delays.'",
+        "expected": None,
+    },
+)
+
+
+def _extract_python_code(raw_answer: str, func_name: str) -> str:
+    """Extract Python source cleanly from fenced markdown or raw code output."""
+    text = raw_answer.strip()
+    fence = re.search(r"```(?:python|py)?\s*\n(.*?)```", text, flags=re.DOTALL | re.IGNORECASE)
+    if fence:
+        return fence.group(1).strip()
+    idx = text.find(f"def {func_name}")
+    if idx != -1:
+        text = text[idx:]
+    # Strip trailing non-code markdown fences if unclosed
+    if "```" in text:
+        text = text.split("```", 1)[0]
+    return text.strip()
+
+
+def _evaluate_python_code_probe(raw_answer: str, func_name: str, assertions: tuple[str, ...]) -> dict:
+    """Execute generated Python code in an isolated subprocess with a strict 5s timeout."""
+    code = _extract_python_code(raw_answer, func_name)
+    if not code:
+        return {
+            "extracted_code": "",
+            "syntax_ok": False,
+            "tests_passed": 0,
+            "tests_total": len(assertions),
+            "passed": False,
+            "error": "No Python code found in output",
+        }
+    try:
+        compile(code, "<ike_generated>", "exec")
+        syntax_ok = True
+    except SyntaxError as exc:
+        return {
+            "extracted_code": code,
+            "syntax_ok": False,
+            "tests_passed": 0,
+            "tests_total": len(assertions),
+            "passed": False,
+            "error": f"SyntaxError: {exc}",
+        }
+
+    harness = (
+        "import json, sys\n"
+        f"{code}\n"
+        f"assertions = {list(assertions)!r}\n"
+        "passed = 0\n"
+        "errors = []\n"
+        "for expr in assertions:\n"
+        "    try:\n"
+        "        exec(expr, globals())\n"
+        "        passed += 1\n"
+        "    except Exception as e:\n"
+        "        errors.append(f'{expr} -> {type(e).__name__}: {e}')\n"
+        "print(json.dumps({'passed': passed, 'total': len(assertions), 'errors': errors}))\n"
+    )
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-I", "-c", harness],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+    except subprocess.TimeoutExpired:
+        return {
+            "extracted_code": code,
+            "syntax_ok": syntax_ok,
+            "tests_passed": 0,
+            "tests_total": len(assertions),
+            "passed": False,
+            "error": "Execution timed out (>5s)",
+        }
+
+    if proc.returncode != 0:
+        err = (proc.stderr or proc.stdout).strip().splitlines()
+        return {
+            "extracted_code": code,
+            "syntax_ok": syntax_ok,
+            "tests_passed": 0,
+            "tests_total": len(assertions),
+            "passed": False,
+            "error": err[-1] if err else f"Exit code {proc.returncode}",
+        }
+
+    try:
+        res = json.loads(proc.stdout.strip().splitlines()[-1])
+        passed_n = int(res["passed"])
+        total_n = int(res["total"])
+        errs = res.get("errors", [])
+        return {
+            "extracted_code": code,
+            "syntax_ok": syntax_ok,
+            "tests_passed": passed_n,
+            "tests_total": total_n,
+            "passed": passed_n == total_n and total_n > 0,
+            "error": "; ".join(errs) if errs else None,
+        }
+    except Exception as exc:
+        return {
+            "extracted_code": code,
+            "syntax_ok": syntax_ok,
+            "tests_passed": 0,
+            "tests_total": len(assertions),
+            "passed": False,
+            "error": f"Harness parse error: {exc}",
+        }
+
+
+def run_capability_benchmark(
+    model,
+    tokenizer,
+    *,
+    model_label: str,
+    controller=None,
+    output_json: str | Path | None = None,
+) -> dict:
+    """Honest, strictly unseen benchmark across Python Code (executed!), Math, and English."""
+    from .father_son import FatherSonRuntime
+
+    runtime = FatherSonRuntime(model, tokenizer, controller=controller, use_prefix_cache=True)
+
+    code_results = []
+    for probe in CAPABILITY_CODE_PROBES:
+        resp = runtime.ask(probe["prompt"], rail="code")
+        ev = _evaluate_python_code_probe(resp.text, probe["func_name"], probe["assertions"])
+        code_results.append({
+            "id": probe["id"],
+            "prompt": probe["prompt"],
+            "raw_answer": resp.text,
+            "extracted_code": ev["extracted_code"],
+            "syntax_ok": ev["syntax_ok"],
+            "tests_passed": ev["tests_passed"],
+            "tests_total": ev["tests_total"],
+            "passed": ev["passed"],
+            "error": ev["error"],
+            "tokens": resp.tokens_generated,
+            "tok_per_sec": resp.tok_per_sec,
+            "ttft_ms": resp.ttft_ms,
+        })
+
+    math_results = []
+    for probe in CAPABILITY_MATH_PROBES:
+        resp = runtime.ask(probe["prompt"], rail="concise")
+        ans_clean = resp.text.strip()
+        # Check exact match AND whether first integer token matches (reported separately for honesty)
+        exact = ans_clean == probe["expected"]
+        m_num = re.search(r"-?\d+", ans_clean)
+        extracted_num = m_num.group(0) if m_num else ""
+        math_results.append({
+            "id": probe["id"],
+            "prompt": probe["prompt"],
+            "answer": ans_clean,
+            "expected": probe["expected"],
+            "exact_pass": exact,
+            "numeric_match": extracted_num == probe["expected"],
+            "tokens": resp.tokens_generated,
+            "tok_per_sec": resp.tok_per_sec,
+            "ttft_ms": resp.ttft_ms,
+        })
+
+    english_results = []
+    for probe in CAPABILITY_ENGLISH_PROBES:
+        rail = "concise" if probe["expected"] is not None else "direct"
+        resp = runtime.ask(probe["prompt"], rail=rail)
+        ans = resp.text.strip()
+        exp = probe["expected"]
+        english_results.append({
+            "id": probe["id"],
+            "prompt": probe["prompt"],
+            "answer": ans,
+            "expected": exp,
+            "exact_pass": None if exp is None else ans.casefold() == exp.casefold(),
+            "tokens": resp.tokens_generated,
+            "tok_per_sec": resp.tok_per_sec,
+            "ttft_ms": resp.ttft_ms,
+        })
+
+    code_pass = sum(1 for r in code_results if r["passed"])
+    code_syntax = sum(1 for r in code_results if r["syntax_ok"])
+    math_exact = sum(1 for r in math_results if r["exact_pass"])
+    math_num = sum(1 for r in math_results if r["numeric_match"])
+
+    report = {
+        "model": model_label,
+        "scorecard": {
+            "code_passed": code_pass,
+            "code_syntax_ok": code_syntax,
+            "code_total": len(code_results),
+            "math_exact_passed": math_exact,
+            "math_numeric_passed": math_num,
+            "math_total": len(math_results),
+            "english_probes": len(english_results),
+        },
+        "code": code_results,
+        "math": math_results,
+        "english": english_results,
+    }
+    if output_json is not None:
+        Path(output_json).write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    return report
+
 def run_structural_rewrite_session(
     *,
     data_root: str | Path,
@@ -1580,10 +1949,10 @@ def run_structural_rewrite_session(
     base_model_id: str | None = None,
     target_layers: int = 26,
     target_intermediate_size: int = 2560,
-    steps: int = 80,
+    steps: int = 90,
     grad_accum: int = 2,
     max_length: int = 256,
-    lr: float = 3.0e-5,
+    lr: float = 2.0e-5,
     max_minutes: int = 18,
     max_new_tokens: int = 130,
     seed: int = 1729,
@@ -1768,9 +2137,9 @@ def run_structural_rewrite_session(
             accum = max(1, grad_accum)
             for micro in range(accum):
                 roll = rng.random()
-                if micro == 0 and roll < 0.40:
+                if micro == 0 and roll < 0.30:
                     rec = _next_core()
-                elif roll < 0.65:
+                elif roll < 0.58:
                     rec = _next_fluency()
                 else:
                     rec = non_core_records[rng.randrange(len(non_core_records))]
@@ -1945,6 +2314,8 @@ def run_structural_rewrite_session(
     print(json.dumps({"event": "sovereign_rewrite_complete", **summary}), flush=True)
     print("=== SOVEREIGN .IKE RAW EXAM OUTPUT ===", flush=True)
     print(json.dumps(exam_report, indent=2, ensure_ascii=False), flush=True)
+    print("=== SOVEREIGN .IKE CODE + MATH + ENGLISH CAPABILITY EXAM ===", flush=True)
+    print(json.dumps(capability_report, indent=2, ensure_ascii=False), flush=True)
 
     step_summary_path = os.getenv("GITHUB_STEP_SUMMARY")
     if step_summary_path:

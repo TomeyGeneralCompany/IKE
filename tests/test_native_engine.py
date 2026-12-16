@@ -302,5 +302,56 @@ class TestNativeEngineIkeAndSurgery(unittest.TestCase):
                 load_ike_model(ike_path, verify_sha256=True)
 
 
+
+class TestCapabilityBenchmarkIntegrity(unittest.TestCase):
+    def test_zero_overlap_between_replay_and_unseen_capability_probes(self):
+        from ancestor.base_transfer import (
+            CAPABILITY_CODE_PROBES,
+            CAPABILITY_ENGLISH_PROBES,
+            CAPABILITY_MATH_PROBES,
+            UNSEEN_PROBES,
+            _english_fluency_records,
+        )
+
+        replay_prompts = {
+            r.get("instruction", "").strip().casefold()
+            for r in _english_fluency_records()
+            if r.get("instruction")
+        }
+        replay_text = " ".join(
+            (r.get("instruction", "") + " " + r.get("response", "") + " " + r.get("text", ""))
+            for r in _english_fluency_records()
+        ).casefold()
+
+        for probe in CAPABILITY_CODE_PROBES:
+            self.assertNotIn(probe["prompt"].strip().casefold(), replay_prompts)
+            self.assertNotIn(f"def {probe['func_name']}(", replay_text)
+        for probe in CAPABILITY_MATH_PROBES:
+            self.assertNotIn(probe["prompt"].strip().casefold(), replay_prompts)
+        for probe in CAPABILITY_ENGLISH_PROBES:
+            self.assertNotIn(probe["prompt"].strip().casefold(), replay_prompts)
+        for _cat, prompt, _exp in UNSEEN_PROBES:
+            self.assertNotIn(prompt.strip().casefold(), replay_prompts)
+
+    def test_python_code_probe_evaluator_passes_good_and_catches_bad(self):
+        from ancestor.base_transfer import _evaluate_python_code_probe
+
+        good = "```python\ndef fib(n):\n    a, b = 0, 1\n    for _ in range(n):\n        a, b = b, a + b\n    return a\n```"
+        res_good = _evaluate_python_code_probe(good, "fib", ("assert fib(0) == 0", "assert fib(6) == 8"))
+        self.assertTrue(res_good["syntax_ok"])
+        self.assertTrue(res_good["passed"])
+        self.assertEqual(res_good["tests_passed"], 2)
+
+        bad = "def fib(n):\n    return n + 1"
+        res_bad = _evaluate_python_code_probe(bad, "fib", ("assert fib(0) == 0", "assert fib(6) == 8"))
+        self.assertTrue(res_bad["syntax_ok"])
+        self.assertFalse(res_bad["passed"])
+        self.assertEqual(res_bad["tests_passed"], 0)
+
+        broken = "def fib(n\n    return n"
+        res_broken = _evaluate_python_code_probe(broken, "fib", ("assert fib(0) == 0",))
+        self.assertFalse(res_broken["syntax_ok"])
+        self.assertFalse(res_broken["passed"])
+
 if __name__ == "__main__":
     unittest.main()
