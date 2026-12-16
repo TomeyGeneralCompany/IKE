@@ -1161,10 +1161,12 @@ def run_option_a_cloud_session(
     resolved_base = base_model_id or os.getenv("ANCESTOR_OPTION_A_BASE_MODEL") or DEFAULT_BASE_MODEL
     assert_raw_base_model_id(resolved_base)
     torch, _ = _import_torch()
+    from .context import ContextBuilder
     from .controller import Controller, State
     from .father_son import FatherSonRuntime
     from .ledger import LearningLedger
     from .native_engine import load_sovereign_lm, quantize_int8_cpu
+    from .tokenizer import ByteBPE
     from .training import configure_cpu_threads
 
     cpu_threads = configure_cpu_threads(0)
@@ -1176,7 +1178,7 @@ def run_option_a_cloud_session(
 
     # Father (Controller + Ledger) authorizes the session, governs state, and audits provenance.
     ledger = LearningLedger(out / "cloud-ledger.jsonl")
-    controller = Controller(corpus, constitution, ledger)
+    controller = Controller(corpus, ContextBuilder(ByteBPE([]), constitution, 1024), ledger, constitution)
     controller.authorize_transfer_session(resolved_base, constitution.digest())
 
     train_records, val_records, core_records, non_core_records = build_owner_sft_records(

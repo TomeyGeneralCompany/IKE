@@ -91,6 +91,7 @@ class TestNativeEngineAndFatherSon(unittest.TestCase):
 
     def test_lora_train_merge_int8_and_father_son_controller_rails(self):
         from ancestor.base_transfer import LoRAConfig, inject_lora, merge_lora
+        from ancestor.context import ContextBuilder
         from ancestor.controller import Controller
         from ancestor.corpus import Corpus
         from ancestor.father_son import FatherSonRuntime
@@ -98,6 +99,7 @@ class TestNativeEngineAndFatherSon(unittest.TestCase):
         from ancestor.ledger import LearningLedger
         from ancestor.native_engine import SovereignLM, quantize_int8_cpu
         from ancestor.public_training_setup import OWNER_THREE_AXIOMS
+        from ancestor.tokenizer import ByteBPE
 
         torch.manual_seed(11)
         model = SovereignLM(self._tiny_cfg())
@@ -132,7 +134,7 @@ class TestNativeEngineAndFatherSon(unittest.TestCase):
             corpus.ingest_text(src, "WORK-001", "Test Work")
             constitution = Constitution(OWNER_THREE_AXIOMS)
             ledger = LearningLedger(td_path / "ledger.jsonl")
-            controller = Controller(corpus, constitution, ledger)
+            controller = Controller(corpus, ContextBuilder(ByteBPE([]), constitution, 1024), ledger, constitution)
             controller.authorize_transfer_session("Qwen/Qwen3-0.6B-Base", constitution.digest())
 
             tok = _ByteTokenizer()
