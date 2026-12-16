@@ -424,6 +424,31 @@ class LoRAConfig:
             raise ValueError("LoRA target_modules must be non-empty")
 
 
+def _lora_config_matches(loaded_cfg: dict, expected: LoRAConfig) -> bool:
+    """Compare JSON-decoded LoRA config dict (lists) against a LoRAConfig (tuples)."""
+    try:
+        return (
+            int(loaded_cfg["r"]) == expected.r
+            and math.isclose(float(loaded_cfg["alpha"]), expected.alpha, rel_tol=1e-6, abs_tol=1e-6)
+            and math.isclose(float(loaded_cfg["dropout"]), expected.dropout, rel_tol=1e-6, abs_tol=1e-6)
+            and tuple(loaded_cfg["target_modules"]) == tuple(expected.target_modules)
+        )
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def _select_model_dtype(torch, device):
+    """Use bfloat16 ONLY when hardware BF16 is present; avoid 100x slower CPU bf16 emulation."""
+    from .training import resolve_precision
+
+    prec = resolve_precision("auto", device)
+    if prec == "bf16" and hasattr(torch, "bfloat16"):
+        return torch.bfloat16
+    if prec == "fp16" and device.type == "cuda":
+        return torch.float16
+    return torch.float32
+
+
 def _import_torch():
     import torch
     import torch.nn as nn
@@ -808,8 +833,7 @@ def train_base_lora(
     random.seed(seed)
     torch.manual_seed(seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    use_bf16 = device.type == "cpu" and hasattr(torch, "bfloat16")
-    model_dtype = torch.bfloat16 if (use_bf16 or device.type == "cuda") else torch.float32
+    model_dtype = _select_model_dtype(torch, device)
 
     tokenizer = AutoTokenizer.from_pretrained(base_model_id)
     if tokenizer.pad_token_id is None:
@@ -1106,7 +1130,7 @@ def examine_merged_model(
     tokenizer = AutoTokenizer.from_pretrained(str(model_dir))
     model = AutoModelForCausalLM.from_pretrained(
         str(model_dir),
-        torch_dtype=torch.bfloat16 if hasattr(torch, "bfloat16") else torch.float32,
+        torch_dtype=_select_model_dtype(torch, device),
     ).to(device)
     report = examine_loaded_model(
         model,
@@ -1146,8 +1170,8 @@ def run_option_a_cloud_session(
     torch, _ = _import_torch()
     AutoModelForCausalLM, AutoTokenizer = _import_transformers()
 
-    cpu_threads = max(1, os.cpu_count() or 4)
-    torch.set_num_threads(cpu_threads)
+    from .training import configure_cpu_threads
+    cpu_threads = configure_cpu_threads(0)
 
     constitution = Constitution.load(governance_path)
     corpus = Corpus(data_root)
@@ -1163,7 +1187,7 @@ def run_option_a_cloud_session(
     random.seed(seed)
     torch.manual_seed(seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model_dtype = torch.bfloat16 if hasattr(torch, "bfloat16") else torch.float32
+    model_dtype = _select_model_dtype(torch, device)
 
     started = time.monotonic()
     print(json.dumps({
@@ -1200,7 +1224,7 @@ def run_option_a_cloud_session(
                     expected_base_model_id=resolved_base,
                     expected_constitution_hash=constitution.digest(),
                 )
-                if loaded["lora_config"] == asdict(lora_cfg):
+                if _lora_config_matches(loaded["lora_config"], lora_cfg):
                     load_lora_state(model, loaded["lora_state"])
                     start_step = int(loaded["step"])
                     if loaded.get("val_loss") is not None:

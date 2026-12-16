@@ -16,6 +16,7 @@ from ancestor.base_transfer import (
     get_linear_lora_class,
     inject_lora,
     UNSEEN_PROBES,
+    _lora_config_matches,
     load_adapter_checkpoint,
     load_adapter_json_bundle,
     load_lora_state,
@@ -203,6 +204,7 @@ class TestOriginalPyTorchLoRA(unittest.TestCase):
                 expected_constitution_hash=constitution.digest(),
             )
             self.assertEqual(loaded_bundle["step"], 15)
+            self.assertTrue(_lora_config_matches(loaded_bundle["lora_config"], cfg))
             self.assertEqual(len(loaded_bundle["lora_state"]), 6)
             with self.assertRaises(ValueError):
                 load_adapter_json_bundle(bundle_path, expected_constitution_hash="0" * 64)
