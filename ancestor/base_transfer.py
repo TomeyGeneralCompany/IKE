@@ -1940,6 +1940,7 @@ def run_structural_rewrite_session(
     output_dir: str | Path,
     recovery_dir: str | Path | None = None,
     base_model_id: str | None = None,
+    profile: str = "raw",
     target_layers: int = 28,
     target_intermediate_size: int = 6080,
     steps: int = 24,
@@ -2242,8 +2243,10 @@ def run_structural_rewrite_session(
         raise RuntimeError(".ike round-trip verification failed")
 
     # 6. Run unfiltered Father-Son English exam + executable Code + Math + English capability exam
+    reloaded_model.response_profile = profile
     exam_started = time.monotonic()
     model_tag = f"ike-sovereign-{surgery_report['layers_after']}L-{surgery_report['ffn_after']}FFN-fp{completed_steps}.ike"
+    model_tag += f" profile={profile}"
     exam_report = examine_loaded_model(
         reloaded_model,
         reloaded_tok,
@@ -2315,7 +2318,8 @@ def run_structural_rewrite_session(
             int8_bench = {"error": str(exc)}
 
     summary = {
-        "mode": "ike_sovereign_zero_hf_1_6b_badam_full_param",
+        "mode": "ike_sovereign_zero_hf_badam_full_param",
+        "profile": profile,
         "zero_hf_dependencies": True,
         "base_model_id": resolved_base,
         "constitution_sha256": constitution.digest(),
@@ -2405,6 +2409,7 @@ def main(argv=None) -> int:
     rw.add_argument("--governance", required=True)
     rw.add_argument("--out", required=True)
     rw.add_argument("--recovery-dir", default=None)
+    rw.add_argument("--profile", choices=("editor", "plain", "brief", "raw"), default="raw")
     rw.add_argument("--grad-accum", type=int, choices=(2, 3, 4), default=2)
     rw.add_argument("--target-layers", type=int, default=28)
     rw.add_argument("--target-ffn", type=int, default=6080)
@@ -2454,6 +2459,7 @@ def main(argv=None) -> int:
             output_dir=args.out,
             recovery_dir=args.recovery_dir,
             base_model_id=args.base_model,
+            profile=args.profile,
             target_layers=args.target_layers,
             grad_accum=args.grad_accum,
             target_intermediate_size=args.target_ffn,

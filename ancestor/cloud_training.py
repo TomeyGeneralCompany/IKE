@@ -758,13 +758,14 @@ def main(argv=None):
                 output_dir=args.output,
                 recovery_dir=recovery_dir,
                 base_model_id=args.option_a_base_model,
-                target_layers=int(os.getenv("ANCESTOR_REWRITE_LAYERS", "27")),
-                target_intermediate_size=int(os.getenv("ANCESTOR_REWRITE_FFN", "5888")),
+                profile="editor",
+                target_layers=int(os.getenv("ANCESTOR_REWRITE_LAYERS", "28")),
+                target_intermediate_size=int(os.getenv("ANCESTOR_REWRITE_FFN", "6080")),
                 steps=args.option_a_steps if args.option_a_steps > 0 else int(os.getenv("ANCESTOR_REWRITE_STEPS", "24")),
                 max_minutes=(
                     args.option_a_max_minutes
                     if args.option_a_steps > 0
-                    else int(os.getenv("ANCESTOR_REWRITE_MAX_MINUTES", "14"))
+                    else int(os.getenv("ANCESTOR_REWRITE_MAX_MINUTES", "32"))
                 ),
             )
 

@@ -174,7 +174,7 @@ jobs:
             --data "$RUNNER_TEMP/ancestor-library" \
             --governance "$RUNNER_TEMP/ancestor-inputs/governance.json" \
             --out "$RUNNER_TEMP/ancestor-trained" \
-            --steps 24 --lr 0.000018 --max-minutes 14
+            --target-layers 28 --target-ffn 6080 --profile editor --steps 24 --lr 0.000004 --max-minutes 32
           python -m ancestor.father_son --model "$RUNNER_TEMP/ancestor-trained/ike-sovereign.ike" \
             --rail concise --prompt "Give only the number: what is 17 times 19?" > "$RUNNER_TEMP/ike-answer.txt"
           grep -q '[^[:space:]]' "$RUNNER_TEMP/ike-answer.txt"
