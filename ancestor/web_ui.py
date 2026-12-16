@@ -1,0 +1,1069 @@
+"""Tomey General Company, LLC — IKE Sovereign Web Studio (White Edition).
+
+Zero-dependency local HTTP + Server-Sent Events streaming server built on Python stdlib
+and FatherSonRuntime. Matches the WALT / MAVIS / LOTUS / Book Studio geometry and brand
+identity (Crimson #c9031e + Teal #00beb6) on a crisp white (#FFFFFF) canvas.
+
+Launch locally:
+    python -m ancestor.web_ui --model ike-sovereign.ike [--int8] [--port 8770]
+"""
+
+from __future__ import annotations
+
+import argparse
+from dataclasses import asdict, is_dataclass
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import threading
+import time
+from urllib.parse import urlparse
+
+from .governance import Constitution
+from .public_library import PUBLISHED_SOURCES
+from .public_training_setup import OWNER_THREE_AXIOMS
+
+BRAND_DIR = Path(__file__).resolve().parent / "brand"
+
+IKE_STUDIO_HTML = r"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IKE — Tomey General Company, LLC</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f8fafc;
+      --surface-elevated: #ffffff;
+      --ink: #0f172a;
+      --ink-muted: #475569;
+      --ink-subtle: #64748b;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --crimson: #c9031e;
+      --crimson-dark: #a20218;
+      --teal: #00beb6;
+      --teal-hover: #009f99;
+      --teal-active: #008a84;
+      --teal-tint: #f0fdfa;
+      --border-aqua: #00c4bf;
+      --green: #16a34a;
+      --amber: #d97706;
+      --red: #dc2626;
+      --white: #ffffff;
+      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .shell {
+      display: grid;
+      grid-template-columns: 233px minmax(0, 1fr);
+      gap: 24px;
+      max-width: 1462px;
+      margin: 0 auto;
+      padding: 18px 22px 44px;
+      min-height: 100vh;
+    }
+
+    /* Sidebar — exact WALT / MAVIS / LOTUS geometry on white canvas */
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .brand-card {
+      background: var(--crimson);
+      border: 3px solid var(--border-aqua);
+      border-radius: 15px;
+      height: 145px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      overflow: hidden;
+    }
+
+    .brand-card img {
+      max-width: 100%;
+      max-height: 118px;
+      object-fit: contain;
+      display: block;
+    }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .nav-btn {
+      width: 100%;
+      text-align: left;
+      background: var(--teal);
+      color: var(--white);
+      border: none;
+      border-radius: 13px;
+      font-family: var(--font-sans);
+      font-size: 16px;
+      font-weight: 700;
+      padding: 15px 18px;
+      cursor: pointer;
+      transition: background 0.14s ease, box-shadow 0.14s ease;
+      letter-spacing: 0.15px;
+      white-space: nowrap;
+    }
+
+    .nav-btn:hover { background: var(--teal-hover); }
+    .nav-btn.active {
+      background: var(--teal-active);
+      box-shadow: 0 0 0 2px var(--ink) inset;
+    }
+
+    .rail-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .rail-box-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .rail-select {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--white);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+
+    .sidebar-meta {
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sidebar-meta strong {
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    /* Main Workspace */
+    .workspace {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      min-width: 0;
+    }
+
+    .hero-header {
+      min-height: 145px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 4px 6px 14px;
+      border-bottom: 2px solid var(--border);
+    }
+
+    .hero-left {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      min-width: 0;
+    }
+
+    .separator {
+      height: 92px;
+      border-left: 3px solid var(--crimson);
+      flex-shrink: 0;
+    }
+
+    .hero-titles {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .hero-titles strong {
+      font-size: 56px;
+      font-weight: 800;
+      line-height: 0.96;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .hero-titles span {
+      font-size: 14.5px;
+      font-weight: 500;
+      color: var(--ink-muted);
+    }
+
+    .seal-box {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .seal-box img {
+      width: 92px;
+      height: 92px;
+      object-fit: contain;
+      display: block;
+    }
+
+    .tab-pane {
+      display: none;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .tab-pane.active { display: flex; }
+
+    .panel {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+
+    .panel-head h2 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .panel-meta {
+      font-size: 13px;
+      color: var(--ink-subtle);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Chat Studio */
+    .chat-log {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-height: 380px;
+      max-height: 58vh;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .msg {
+      border-radius: 10px;
+      padding: 14px 16px;
+      line-height: 1.62;
+      font-size: 15px;
+      border: 1px solid var(--border);
+    }
+
+    .msg.user {
+      background: var(--teal-tint);
+      border-color: rgba(0, 190, 182, 0.35);
+      align-self: flex-end;
+      max-width: 82%;
+    }
+
+    .msg.son {
+      background: var(--surface);
+      align-self: stretch;
+    }
+
+    .msg-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 6px;
+      font-size: 12.5px;
+      color: var(--ink-subtle);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .msg-head strong {
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    .msg-body {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      color: var(--ink);
+    }
+
+    .msg-body pre {
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 12px 14px;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      line-height: 1.5;
+      margin: 8px 0 4px;
+    }
+
+    .composer {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+    }
+
+    .composer textarea {
+      width: 100%;
+      min-height: 82px;
+      resize: vertical;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border-strong);
+      background: var(--white);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    .composer textarea:focus {
+      outline: none;
+      border-color: var(--teal);
+      box-shadow: 0 0 0 3px rgba(0, 190, 182, 0.16);
+    }
+
+    .composer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .quick-prompts {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      font-weight: 700;
+      padding: 9px 16px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: var(--crimson);
+      color: var(--white);
+    }
+    .btn-primary:hover { background: var(--crimson-dark); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-teal {
+      background: var(--teal);
+      color: var(--white);
+    }
+    .btn-teal:hover { background: var(--teal-hover); }
+
+    .btn-ghost {
+      background: var(--white);
+      color: var(--ink);
+      border-color: var(--border-strong);
+    }
+    .btn-ghost:hover {
+      background: var(--surface);
+      border-color: var(--ink-subtle);
+    }
+
+    /* Tables & Metrics */
+    .stat-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .stat-cell {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+
+    .stat-label {
+      font-size: 12.5px;
+      color: var(--ink-subtle);
+      margin-bottom: 4px;
+    }
+
+    .stat-val {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink-subtle);
+      background: var(--surface);
+    }
+
+    .pass-txt { color: var(--green); font-weight: 700; }
+    .fail-txt { color: var(--red); font-weight: 700; }
+    .mono { font-family: var(--font-mono); font-size: 13px; }
+
+    .empty-state {
+      padding: 28px 16px;
+      text-align: center;
+      color: var(--ink-muted);
+      font-size: 14.5px;
+    }
+
+    @media (max-width: 900px) {
+      .shell { grid-template-columns: 1fr; }
+      .stat-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .hero-titles strong { font-size: 40px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand-card">
+        <img src="/brand/logo.png" alt="Tomey General Company, LLC" />
+      </div>
+
+      <nav class="nav-list" aria-label="Primary navigation">
+        <button class="nav-btn active" data-tab="chat">Chat Studio</button>
+        <button class="nav-btn" data-tab="exam">Capability Exam</button>
+        <button class="nav-btn" data-tab="constitution">Constitution &amp; Library</button>
+        <button class="nav-btn" data-tab="engine">Model &amp; Engine</button>
+      </nav>
+
+      <div class="rail-box">
+        <label class="rail-box-title" for="rail-select">Father Rail</label>
+        <select id="rail-select" class="rail-select">
+          <option value="">Auto (Father selects)</option>
+          <option value="direct">Direct (130 tok)</option>
+          <option value="code">Code (180 tok)</option>
+          <option value="concise">Concise (24 tok)</option>
+          <option value="deep">Deep (220 tok)</option>
+        </select>
+        <div class="sidebar-meta" id="sidebar-model-meta">
+          Loading engine info...
+        </div>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <header class="hero-header">
+        <div class="hero-left">
+          <span class="separator" aria-hidden="true"></span>
+          <div class="hero-titles">
+            <strong>IKE</strong>
+            <span>Sovereign Local Neural Intelligence · Tomey General Company, LLC</span>
+          </div>
+        </div>
+        <div class="seal-box">
+          <img src="/brand/seal.png" alt="Official Seal of Quality — Tomey General Company, LLC" />
+        </div>
+      </header>
+
+      <!-- TAB 1: CHAT STUDIO -->
+      <section class="tab-pane active" id="tab-chat">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Father-Son Streaming Console</h2>
+            <div class="row">
+              <span class="panel-meta" id="chat-meta">Ready</span>
+              <button class="btn btn-ghost" id="clear-chat-btn" type="button">Clear</button>
+            </div>
+          </div>
+
+          <div class="chat-log" id="chat-log">
+            <div class="empty-state" id="chat-empty">
+              Ask IKE in plain English, test Python code, or verify math directly against your local <code>.ike</code> weights.
+            </div>
+          </div>
+
+          <form class="composer" id="chat-form">
+            <textarea id="prompt-input" placeholder="Enter an instruction, math problem, or Python coding task... (Ctrl+Enter to send)"></textarea>
+            <div class="composer-bar">
+              <div class="quick-prompts">
+                <button class="btn btn-ghost quick-btn" type="button" data-prompt="State the three governing imperatives.">Three Imperatives</button>
+                <button class="btn btn-ghost quick-btn" type="button" data-prompt="Write a Python function `fib(n)` that returns the nth Fibonacci number (with fib(0)=0, fib(1)=1). Return only the Python code.">Test Python Code</button>
+                <button class="btn btn-ghost quick-btn" type="button" data-prompt="Give only the number: 47 plus 38 equals">Test Math</button>
+                <button class="btn btn-ghost quick-btn" type="button" data-prompt="Why can no central planner replace a free system of voluntary exchange after the Fall?">Voluntary Exchange</button>
+              </div>
+              <button class="btn btn-primary" id="send-btn" type="submit">Send to IKE</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB 2: CAPABILITY EXAM -->
+      <section class="tab-pane" id="tab-exam">
+        <div class="stat-strip" id="exam-stats"></div>
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Unseen Code, Math &amp; English Verification</h2>
+            <button class="btn btn-teal" id="run-live-exam-btn" type="button">Run Live Exam</button>
+          </div>
+          <div id="exam-tables">
+            <div class="empty-state">Loading verified exam artifacts...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: CONSTITUTION & LIBRARY -->
+      <section class="tab-pane" id="tab-constitution">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Locked Owner Constitution</h2>
+            <span class="panel-meta mono" id="const-hash"></span>
+          </div>
+          <div id="const-body"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Verified Owner Works (11 Manuscripts)</h2>
+            <span class="panel-meta" id="lib-count"></span>
+          </div>
+          <div id="lib-body"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: MODEL & ENGINE -->
+      <section class="tab-pane" id="tab-engine">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Proprietary Zero-HuggingFace Engine &amp; .ike Container</h2>
+            <span class="panel-meta">Pure PyTorch + Python Stdlib</span>
+          </div>
+          <div id="engine-body"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const navBtns = document.querySelectorAll(".nav-btn");
+    const panes = document.querySelectorAll(".tab-pane");
+    navBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        navBtns.forEach((b) => b.classList.remove("active"));
+        panes.forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    function esc(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    const chatLog = document.getElementById("chat-log");
+    const promptInput = document.getElementById("prompt-input");
+    const sendBtn = document.getElementById("send-btn");
+    const railSelect = document.getElementById("rail-select");
+    const chatMeta = document.getElementById("chat-meta");
+
+    document.querySelectorAll(".quick-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        promptInput.value = b.dataset.prompt;
+        promptInput.focus();
+      });
+    });
+
+    document.getElementById("clear-chat-btn").addEventListener("click", () => {
+      chatLog.innerHTML = '<div class="empty-state" id="chat-empty">Conversation cleared. Enter a prompt below.</div>';
+      chatMeta.textContent = "Ready";
+    });
+
+    promptInput.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        document.getElementById("chat-form").requestSubmit();
+      }
+    });
+
+    function appendMessage(role, label, metaText, content) {
+      const empty = document.getElementById("chat-empty");
+      if (empty) empty.remove();
+      const div = document.createElement("div");
+      div.className = "msg " + role;
+      div.innerHTML =
+        '<div class="msg-head"><strong>' + esc(label) + '</strong><span>' + esc(metaText) + '</span></div>' +
+        '<div class="msg-body"></div>';
+      const body = div.querySelector(".msg-body");
+      body.textContent = content;
+      chatLog.appendChild(div);
+      chatLog.scrollTop = chatLog.scrollHeight;
+      return { div, body, metaEl: div.querySelector(".msg-head span") };
+    }
+
+    document.getElementById("chat-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const prompt = promptInput.value.trim();
+      if (!prompt) return;
+      promptInput.value = "";
+      appendMessage("user", "Owner", new Date().toLocaleTimeString(), prompt);
+      const son = appendMessage("son", "IKE", "Generating...", "");
+      sendBtn.disabled = true;
+      chatMeta.textContent = "Streaming...";
+
+      try {
+        const resp = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt, rail: railSelect.value || null }),
+        });
+        if (!resp.ok) {
+          const err = await resp.json().catch(() => ({ error: resp.statusText }));
+          son.body.textContent = err.error || "Model not loaded.";
+          son.metaEl.textContent = "Error";
+          chatMeta.textContent = "Model unavailable";
+          return;
+        }
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = "";
+        let fullText = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          const lines = buf.split("\n");
+          buf = lines.pop();
+          for (const line of lines) {
+            if (!line.startsWith("data: ")) continue;
+            const payload = JSON.parse(line.slice(6));
+            if (payload.chunk) {
+              fullText += payload.chunk;
+              son.body.textContent = fullText;
+              chatLog.scrollTop = chatLog.scrollHeight;
+            }
+            if (payload.done && payload.stats) {
+              const st = payload.stats;
+              const statLine = `${st.tokens_generated} tok · ${st.tok_per_sec} tok/s · TTFT ${st.ttft_ms} ms`;
+              son.metaEl.textContent = statLine;
+              chatMeta.textContent = statLine;
+            }
+            if (payload.error) {
+              son.body.textContent = payload.error;
+              son.metaEl.textContent = "Error";
+            }
+          }
+        }
+      } catch (err) {
+        son.body.textContent = "Connection error: " + err.message;
+        son.metaEl.textContent = "Error";
+      } finally {
+        sendBtn.disabled = false;
+      }
+    });
+
+    async function loadInfo() {
+      const res = await fetch("/api/info");
+      const data = await res.json();
+      const sb = document.getElementById("sidebar-model-meta");
+      if (data.model_loaded) {
+        sb.innerHTML =
+          `<strong>Model:</strong> ${esc(data.model_label)}<br>` +
+          `<strong>Arch:</strong> ${data.config.num_hidden_layers}L / ${data.config.intermediate_size} FFN<br>` +
+          `<strong>Mode:</strong> ${data.int8 ? "CPU int8" : "Native"}`;
+      } else {
+        sb.innerHTML =
+          `<strong>Model:</strong> Not loaded<br>` +
+          `Launch with <span class="mono">--model ike-sovereign.ike</span>`;
+      }
+
+      document.getElementById("const-hash").textContent = "SHA-256: " + data.constitution.sha256.slice(0, 24) + "...";
+      document.getElementById("const-body").innerHTML =
+        "<ol>" + data.constitution.axioms.map((a) => `<li style="margin:6px 0;font-weight:700">${esc(a)}</li>`).join("") + "</ol>" +
+        "<ul style='color:var(--ink-muted);line-height:1.6'>" + data.constitution.requirements.map((r) => `<li style="margin:4px 0">${esc(r)}</li>`).join("") + "</ul>";
+
+      document.getElementById("lib-count").textContent = data.library.length + " verified works";
+      document.getElementById("lib-body").innerHTML =
+        "<table><thead><tr><th>ID</th><th>Title</th><th>File</th></tr></thead><tbody>" +
+        data.library.map((w) => `<tr><td class="mono">${esc(w.id)}</td><td>${esc(w.title)}</td><td class="mono">${esc(w.filename)}</td></tr>`).join("") +
+        "</tbody></table>";
+
+      document.getElementById("engine-body").innerHTML =
+        "<table><tbody>" +
+        `<tr><th>Runtime Dependencies</th><td class="mono">torch, PyYAML (0 HuggingFace packages)</td></tr>` +
+        `<tr><th>Container Format</th><td class="mono">IKE\\x00MODL v1 (.ike single-file binary + SHA-256)</td></tr>` +
+        `<tr><th>Model Loaded</th><td class="mono">${esc(data.model_label || "None")}</td></tr>` +
+        (data.config ? `<tr><th>Architecture</th><td class="mono">${data.config.num_hidden_layers} layers · hidden ${data.config.hidden_size} · FFN ${data.config.intermediate_size} · ${data.config.num_attention_heads}Q/${data.config.num_key_value_heads}KV</td></tr>` : "") +
+        `<tr><th>Prefix KV-Cache</th><td class="mono">${data.prefix_cached_tokens || 0} tokens warmed by Father</td></tr>` +
+        "</tbody></table>";
+
+      document.getElementById("run-live-exam-btn").disabled = !data.model_loaded;
+    }
+
+    function renderExams(data) {
+      const cap = data.capability;
+      const sum = data.summary;
+      const statsEl = document.getElementById("exam-stats");
+      const tablesEl = document.getElementById("exam-tables");
+
+      if (!cap && !sum) {
+        statsEl.innerHTML = "";
+        tablesEl.innerHTML = '<div class="empty-state">No exam report found yet. Pass <code>--artifacts-dir</code> or click Run Live Exam with a loaded <code>.ike</code> model.</div>';
+        return;
+      }
+
+      const sc = cap ? cap.scorecard : null;
+      statsEl.innerHTML =
+        `<div class="stat-cell"><div class="stat-label">Python Code Tests</div><div class="stat-val">${sc ? sc.code_passed + "/" + sc.code_total : "—"}</div></div>` +
+        `<div class="stat-cell"><div class="stat-label">Unseen Math</div><div class="stat-val">${sc ? sc.math_numeric_passed + "/" + sc.math_total : "—"}</div></div>` +
+        `<div class="stat-cell"><div class="stat-label">Rewritten Tensors</div><div class="stat-val">${sum && sum.weight_rewrite_audit ? sum.weight_rewrite_audit.mutated_tensors + "/" + sum.weight_rewrite_audit.total_tensors : "—"}</div></div>` +
+        `<div class="stat-cell"><div class="stat-label">Architecture</div><div class="stat-val">${sum && sum.surgery ? sum.surgery.layers_after + "L / " + sum.surgery.ffn_after : "—"}</div></div>`;
+
+      let html = "";
+      if (cap) {
+        html += "<h3>Python Code Execution (Isolated Subprocess Tests)</h3><table><thead><tr><th>Probe</th><th>Status</th><th>Generated Code</th></tr></thead><tbody>";
+        for (const row of cap.code) {
+          const cls = row.passed ? "pass-txt" : "fail-txt";
+          const status = row.passed ? `PASS (${row.tests_passed}/${row.tests_total})` : `FAIL (${row.tests_passed}/${row.tests_total})`;
+          html += `<tr><td class="mono">${esc(row.id)}</td><td class="${cls}">${esc(status)}</td><td><pre class="mono" style="margin:0;white-space:pre-wrap">${esc(row.extracted_code || row.raw_answer)}</pre></td></tr>`;
+        }
+        html += "</tbody></table>";
+
+        html += "<h3 style='margin-top:18px'>Unseen Math</h3><table><thead><tr><th>Prompt</th><th>Answer</th><th>Expected</th><th>Result</th></tr></thead><tbody>";
+        for (const row of cap.math) {
+          const ok = row.exact_pass || row.numeric_match;
+          html += `<tr><td>${esc(row.prompt)}</td><td class="mono">${esc(row.answer)}</td><td class="mono">${esc(row.expected)}</td><td class="${ok ? "pass-txt" : "fail-txt"}">${ok ? "PASS" : "FAIL"}</td></tr>`;
+        }
+        html += "</tbody></table>";
+
+        html += "<h3 style='margin-top:18px'>Unseen English</h3><table><thead><tr><th>Prompt</th><th>Raw Answer</th></tr></thead><tbody>";
+        for (const row of cap.english) {
+          html += `<tr><td>${esc(row.prompt)}</td><td>${esc(row.answer)}</td></tr>`;
+        }
+        html += "</tbody></table>";
+      }
+      tablesEl.innerHTML = html;
+    }
+
+    async function loadExams() {
+      const res = await fetch("/api/exams");
+      renderExams(await res.json());
+    }
+
+    document.getElementById("run-live-exam-btn").addEventListener("click", async () => {
+      const btn = document.getElementById("run-live-exam-btn");
+      btn.disabled = true;
+      btn.textContent = "Running Exam...";
+      try {
+        const res = await fetch("/api/exam/run", { method: "POST" });
+        const data = await res.json();
+        if (data.capability) {
+          renderExams(data);
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Run Live Exam";
+      }
+    });
+
+    loadInfo();
+    loadExams();
+  </script>
+</body>
+</html>
+"""
+
+
+class IkeWebState:
+    """Thread-safe container holding the optional FatherSonRuntime and verified reports."""
+
+    def __init__(
+        self,
+        *,
+        runtime=None,
+        model_label: str = "",
+        int8: bool = False,
+        artifacts_dir: str | Path | None = None,
+        constitution: Constitution | None = None,
+    ):
+        self.runtime = runtime
+        self.model_label = model_label
+        self.int8 = int8
+        self.artifacts_dir = Path(artifacts_dir) if artifacts_dir else None
+        self.constitution = constitution or Constitution(OWNER_THREE_AXIOMS)
+        self.lock = threading.Lock()
+        self.latest_capability: dict | None = None
+
+    def info_payload(self) -> dict:
+        cfg = None
+        if self.runtime is not None:
+            raw_cfg = self.runtime.model.config
+            cfg = asdict(raw_cfg) if is_dataclass(raw_cfg) else {
+                k: getattr(raw_cfg, k)
+                for k in ("num_hidden_layers", "hidden_size", "intermediate_size", "num_attention_heads", "num_key_value_heads")
+                if hasattr(raw_cfg, k)
+            }
+        return {
+            "model_loaded": self.runtime is not None,
+            "model_label": self.model_label,
+            "int8": self.int8,
+            "config": cfg,
+            "prefix_cached_tokens": getattr(self.runtime, "_prefix_tokens", 0) if self.runtime else 0,
+            "constitution": {
+                "sha256": self.constitution.digest(),
+                "axioms": list(self.constitution.axioms),
+                "requirements": list(self.constitution.requirements),
+            },
+            "library": [
+                {"id": entry[0], "title": entry[1], "filename": ", ".join(entry[2]) if isinstance(entry[2], (tuple, list)) else str(entry[2])}
+                for entry in PUBLISHED_SOURCES
+            ],
+        }
+
+    def exams_payload(self) -> dict:
+        summary = None
+        exam = None
+        capability = self.latest_capability
+        if self.artifacts_dir and self.artifacts_dir.is_dir():
+            for fname, target in (
+                ("option-a-summary.json", "summary"),
+                ("option-a-exam.json", "exam"),
+                ("ike-capability-exam.json", "capability"),
+            ):
+                p = self.artifacts_dir / fname
+                if p.is_file():
+                    try:
+                        parsed = json.loads(p.read_text(encoding="utf-8"))
+                        if target == "summary":
+                            summary = parsed
+                        elif target == "exam":
+                            exam = parsed
+                        elif target == "capability" and capability is None:
+                            capability = parsed
+                    except Exception:
+                        pass
+        return {"summary": summary, "exam": exam, "capability": capability}
+
+
+def make_handler(state: IkeWebState):
+    class IkeRequestHandler(BaseHTTPRequestHandler):
+        def log_message(self, format, *args):
+            return
+
+        def _send_bytes(self, status: int, content_type: str, payload: bytes) -> None:
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(payload)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def _send_json(self, status: int, data: dict) -> None:
+            self._send_bytes(status, "application/json; charset=utf-8", json.dumps(data, ensure_ascii=False).encode("utf-8"))
+
+        def do_GET(self):
+            path = urlparse(self.path).path
+            if path in ("/", "/index.html"):
+                self._send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", IKE_STUDIO_HTML.encode("utf-8"))
+                return
+            if path in ("/brand/logo.png", "/brand/seal.png"):
+                asset = BRAND_DIR / Path(path).name
+                if asset.is_file():
+                    self._send_bytes(HTTPStatus.OK, "image/png", asset.read_bytes())
+                else:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"error": "Brand asset not found"})
+                return
+            if path == "/api/info":
+                self._send_json(HTTPStatus.OK, state.info_payload())
+                return
+            if path == "/api/exams":
+                self._send_json(HTTPStatus.OK, state.exams_payload())
+                return
+            if path == "/health":
+                self._send_json(HTTPStatus.OK, {"ok": True, "model_loaded": state.runtime is not None})
+                return
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
+
+        def do_POST(self):
+            path = urlparse(self.path).path
+            if path == "/api/chat":
+                length = int(self.headers.get("Content-Length", "0"))
+                raw = self.rfile.read(max(0, min(length, 256 * 1024)))
+                try:
+                    body = json.loads(raw.decode("utf-8"))
+                except Exception:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid JSON body"})
+                    return
+                prompt = str(body.get("prompt", "")).strip()
+                rail = body.get("rail") or None
+                if not prompt:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Prompt cannot be empty"})
+                    return
+                if state.runtime is None:
+                    self._send_json(
+                        HTTPStatus.SERVICE_UNAVAILABLE,
+                        {"error": "No .ike model loaded. Start server with: python -m ancestor.web_ui --model ike-sovereign.ike"},
+                    )
+                    return
+
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                self.send_header("Cache-Control", "no-cache")
+                self.send_header("Connection", "close")
+                self.end_headers()
+                try:
+                    with state.lock:
+                        stream, stats = state.runtime.stream(prompt, rail=rail)
+                        for chunk in stream:
+                            evt = f"data: {json.dumps({'chunk': chunk}, ensure_ascii=False)}\n\n"
+                            self.wfile.write(evt.encode("utf-8"))
+                            self.wfile.flush()
+                        done_evt = f"data: {json.dumps({'done': True, 'stats': stats}, ensure_ascii=False)}\n\n"
+                        self.wfile.write(done_evt.encode("utf-8"))
+                        self.wfile.flush()
+                except Exception as exc:
+                    err_evt = f"data: {json.dumps({'error': str(exc)}, ensure_ascii=False)}\n\n"
+                    self.wfile.write(err_evt.encode("utf-8"))
+                    self.wfile.flush()
+                return
+
+            if path == "/api/exam/run":
+                if state.runtime is None:
+                    self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "No .ike model loaded"})
+                    return
+                from .base_transfer import run_capability_benchmark
+
+                with state.lock:
+                    cap = run_capability_benchmark(
+                        state.runtime.model,
+                        state.runtime.tokenizer,
+                        model_label=state.model_label or "loaded.ike",
+                    )
+                    state.latest_capability = cap
+                self._send_json(HTTPStatus.OK, state.exams_payload())
+                return
+
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
+
+    return IkeRequestHandler
+
+
+def create_server(state: IkeWebState, host: str = "127.0.0.1", port: int = 8770) -> ThreadingHTTPServer:
+    return ThreadingHTTPServer((host, int(port)), make_handler(state))
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="ancestor.web_ui",
+        description="Tomey General Company — IKE Sovereign Web Studio (White Edition, zero-HF).",
+    )
+    parser.add_argument("--model", default=None, help="Path to standalone .ike binary file (optional)")
+    parser.add_argument("--int8", action="store_true", help="Enable dynamic int8 CPU quantization")
+    parser.add_argument("--artifacts-dir", default=None, help="Directory with option-a-summary.json & ike-capability-exam.json")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8770)
+    parser.add_argument("--threads", type=int, default=0)
+    args = parser.parse_args(argv)
+
+    runtime = None
+    model_label = ""
+    if args.model:
+        from .father_son import FatherSonRuntime
+        from .native_engine import load_sovereign_lm, quantize_int8_cpu
+        from .training import configure_cpu_threads, resolve_device
+
+        configure_cpu_threads(args.threads)
+        device = resolve_device("auto")
+        model, tokenizer = load_sovereign_lm(args.model, device=device)
+        if args.int8 and device.type == "cpu":
+            model = quantize_int8_cpu(model)
+        runtime = FatherSonRuntime(model, tokenizer)
+        model_label = Path(args.model).name
+
+    state = IkeWebState(
+        runtime=runtime,
+        model_label=model_label,
+        int8=bool(args.int8),
+        artifacts_dir=args.artifacts_dir,
+    )
+    server = create_server(state, host=args.host, port=args.port)
+    print(f"IKE Sovereign Web Studio (White Edition) running at http://{args.host}:{args.port} (model={model_label or 'none'})", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
