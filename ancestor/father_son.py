@@ -115,15 +115,20 @@ class FatherSonRuntime:
         full = f"{INSTRUCTION_PREFIX}{suffix_text}"
         return self.tokenizer.encode(full, add_special_tokens=True)
 
+    def _clamped_budget(self, requested: int, prompt_len: int) -> int:
+        room = self._kv_cache.max_seq_len - (self._kv_cache.seq_len + prompt_len)
+        return max(1, min(int(requested), room))
+
     def ask(self, instruction: str, *, rail: str | RailSpec | None = None) -> SonResponse:
         spec = self.select_rail(instruction, rail)
         prompt_ids = self._prepare_ids_and_cache(instruction)
+        budget = self._clamped_budget(spec.max_new_tokens, len(prompt_ids))
         text, stats = generate_text(
             self.model,
             self.tokenizer,
             prompt_ids,
             kv_cache=self._kv_cache,
-            max_new_tokens=spec.max_new_tokens,
+            max_new_tokens=budget,
             temperature=spec.temperature,
             repetition_penalty=spec.repetition_penalty,
             stop_strings=spec.stop_strings,
@@ -147,12 +152,13 @@ class FatherSonRuntime:
     ) -> tuple[Iterator[str], dict]:
         spec = self.select_rail(instruction, rail)
         prompt_ids = self._prepare_ids_and_cache(instruction)
+        budget = self._clamped_budget(spec.max_new_tokens, len(prompt_ids))
         return stream_generate(
             self.model,
             self.tokenizer,
             prompt_ids,
             kv_cache=self._kv_cache,
-            max_new_tokens=spec.max_new_tokens,
+            max_new_tokens=budget,
             temperature=spec.temperature,
             repetition_penalty=spec.repetition_penalty,
             stop_strings=spec.stop_strings,
