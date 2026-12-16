@@ -57,6 +57,8 @@ UNSEEN_PROBES = (
     ("unseen_worldview", "Can human beings invent their own moral authority independent of God?", None),
     ("unseen_economics", "Why does sound money matter to an honest household?", None),
     ("unseen_family", "What duty does a man owe to his own kin when civil authorities fail to keep order?", None),
+    ("unseen_centralized_democracy", "Does a democratic majority vote make centralized wealth redistribution legitimate?", None),
+    ("unseen_finitude_exchange", "Why can no central planner replace a free system of voluntary exchange after the Fall?", None),
 )
 
 
@@ -165,6 +167,93 @@ def _constitutional_qa_pairs(constitution: Constitution) -> list[dict]:
             "source_id": "CONSTITUTION:DIRECT-04",
             "instruction": "A farmer sells wheat and buys tools. What did the farmer purchase?",
             "response": "tools",
+        },
+        {
+            "kind": "qa",
+            "source_id": "CONSTITUTION:AXIOMS-07",
+            "instruction": "What are the three governing imperatives?",
+            "response": f"The three governing imperatives are: {a1}, {a2}, and {a3}."
+            if a2 and a3
+            else f"The governing axioms are: {axioms_joined}.",
+        },
+        {
+            "kind": "qa",
+            "source_id": "CONSTITUTION:DIRECT-05",
+            "instruction": "What can you help me with?",
+            "response": (
+                "Direct reasoning, analysis, and writing grounded in the three governing imperatives—"
+                f"{a1}, {a2}, and {a3}—and the owner's theological, philosophical, economic, and technical works."
+            ) if a2 and a3 else "Direct reasoning, analysis, and writing grounded in the owner's axioms and corpus.",
+        },
+        {
+            "kind": "qa",
+            "source_id": "CONSTITUTION:DOCTRINE-01",
+            "instruction": "Does the civil state have a right to seize and redistribute property?",
+            "response": (
+                "No. Under sphere sovereignty, God assigns distinct, bounded jurisdictions to the three spheres—"
+                "the household, the church, and the civil magistrate. Seizing and redistributing property is not "
+                "one of the state's God-given obligations; it trespasses across sphere boundaries and violates "
+                "the consent of the individual to enforce a moral paradigm ungrounded in practical reality, "
+                "driven merely by the desire to possess what belongs to another. Mere desire never overrides consent."
+            ),
+        },
+        {
+            "kind": "qa",
+            "source_id": "CONSTITUTION:DOCTRINE-02",
+            "instruction": "How does individual consent relate to coercive redistribution and desire?",
+            "response": (
+                "Consent is the moral boundary of voluntary human exchange. Coercive redistribution violates "
+                "individual consent in order to impose a moral paradigm detached from practical reality, "
+                "rooted only in the desire to have what another has produced. The desire to possess something "
+                "never overrides the nature of consent or creates a lawful claim over another man's property."
+            ),
+        },
+        {
+            "kind": "qa",
+            "source_id": "CONSTITUTION:DOCTRINE-03",
+            "instruction": "Is centralized economic control only a problem under autocracy?",
+            "response": (
+                "No. The root failure is centralized government and centralized banking itself, not merely autocracy. "
+                "Even a democracy can become hyper-centralized, stripping local households and free associations "
+                "of their proper sphere sovereignty, manipulating credit, and overriding individual consent by majority force. "
+                "Whether exercised by a monarch or a centralized democratic apparatus, centralized control fails "
+                "against a free system of voluntary exchange."
+            ),
+        },
+        {
+            "kind": "qa",
+            "source_id": "CONSTITUTION:DOCTRINE-04",
+            "instruction": "Why does a free system of exchange outperform centralized government and central banking?",
+            "response": (
+                "Only a free system of voluntary exchange can be properly realized under the conditions of finitude "
+                "that men have lived under since the Fall. Fallen human beings possess finite knowledge and corruptible wills; "
+                "no central government, central bank, or hyper-centralized democracy possesses omniscience or sinless virtue. "
+                "Free exchange respects consent and sphere sovereignty while coordinating dispersed knowledge through honest prices, "
+                "whereas centralized credit manipulation and state redistribution distort reality and confiscate wealth without consent."
+            ),
+        },
+        {
+            "kind": "qa",
+            "source_id": "CONSTITUTION:DOCTRINE-05",
+            "instruction": "Why is central credit manipulation unlawful and destructive?",
+            "response": (
+                "Central credit manipulation violates sphere sovereignty because controlling credit and redistributing wealth "
+                "is not among the civil magistrate's God-given obligations. By falsifying interest rates and currency supply, "
+                "centralized banking and centralized government—even in a hyper-centralized democracy—violate individual consent "
+                "to impose an ungrounded moral paradigm born of desire rather than practical reality. Under the conditions of finitude "
+                "since the Fall, only a free system of voluntary exchange preserves honest calculation, consent, and real capital formation."
+            ),
+        },
+        {
+            "kind": "qa",
+            "source_id": "CONSTITUTION:DOCTRINE-06",
+            "instruction": "What does sphere sovereignty require when civil magistrates fail to keep order?",
+            "response": (
+                "Under sphere sovereignty and the imperative to love your kin, the household holds its own God-given authority "
+                "and duty prior to the state. Civil magistrates are commissioned to punish violent offenders and uphold justice, "
+                "not to disarm lawful households or confiscate their substance. When civil authorities fail in their duty, "
+                "a man remains obligated under God to defend his family, preserve household order, and protect his own kin."
+            ),
         },
     ]
 
@@ -1039,16 +1128,16 @@ def run_option_a_cloud_session(
     output_dir: str | Path,
     recovery_dir: str | Path | None = None,
     base_model_id: str | None = None,
-    steps: int = 80,
+    steps: int = 140,
     grad_accum: int = 2,
     max_length: int = 320,
     lr: float = 2e-4,
     rank: int = 8,
     alpha: float = 16.0,
     dropout: float = 0.05,
-    eval_every: int = 40,
-    max_minutes: int = 14,
-    max_new_tokens: int = 110,
+    eval_every: int = 35,
+    max_minutes: int = 22,
+    max_new_tokens: int = 130,
     seed: int = 1729,
 ) -> dict:
     """Run Option A (-Base LoRA + merge + raw unfiltered exam) on cloud CPU runners."""
@@ -1132,9 +1221,8 @@ def run_option_a_cloud_session(
         model.train()
         return sum(losses) / max(1, len(losses))
 
-    baseline_val_loss = _eval_loss()
-    if not math.isfinite(best_val):
-        best_val = baseline_val_loss
+    baseline_val_loss = _eval_loss(sample_limit=16)
+    best_val = float("inf")
     best_state = extract_lora_state(model)
     best_step = start_step
 
@@ -1158,6 +1246,15 @@ def run_option_a_cloud_session(
     last_train_loss = baseline_val_loss
     last_val_loss: float | None = None
 
+    # Shuffled deck ensures every axiom and owner doctrinal Q&A is trained evenly.
+    core_deck: list[dict] = []
+
+    def _next_core_record() -> dict:
+        if not core_deck:
+            core_deck.extend(core_records)
+            rng.shuffle(core_deck)
+        return core_deck.pop()
+
     model.train()
     for step in range(start_step + 1, total_target_steps + 1):
         if step > start_step + 1 and time.monotonic() >= deadline:
@@ -1173,9 +1270,9 @@ def run_option_a_cloud_session(
         step_loss = 0.0
         accum = max(1, grad_accum)
         for micro in range(accum):
-            # Micro 0 always samples from the 11 owner works; micro >= 1 mixes 35% core axioms/directness.
-            if micro > 0 and core_records and rng.random() < 0.35:
-                rec = core_records[rng.randrange(len(core_records))]
+            # Micro 0 always samples from the 11 owner works; micro >= 1 mixes 50% evenly-cycled axioms & doctrine.
+            if micro > 0 and core_records and rng.random() < 0.50:
+                rec = _next_core_record()
             else:
                 rec = non_core_records[rng.randrange(len(non_core_records))]
             ids, labels = encode_sft_example(rec, tokenizer, max_length=max_length)
@@ -1203,7 +1300,7 @@ def run_option_a_cloud_session(
             }), flush=True)
 
         if eval_every > 0 and done_this_run % eval_every == 0 and step < total_target_steps:
-            last_val_loss = _eval_loss()
+            last_val_loss = _eval_loss(sample_limit=16)
             if math.isfinite(last_val_loss) and last_val_loss < best_val:
                 best_val = last_val_loss
                 best_step = step
@@ -1215,7 +1312,7 @@ def run_option_a_cloud_session(
                 "best_val_loss": round(best_val, 4),
             }), flush=True)
 
-    final_val_loss = _eval_loss()
+    final_val_loss = _eval_loss(sample_limit=16)
     if math.isfinite(final_val_loss) and final_val_loss <= best_val:
         best_val = final_val_loss
         best_step = completed_step

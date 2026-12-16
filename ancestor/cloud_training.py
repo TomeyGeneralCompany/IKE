@@ -714,7 +714,7 @@ def main(argv=None):
     parser.add_argument("--dropout", type=float, default=0.1)
     parser.add_argument("--seed", type=int, default=1729)
     parser.add_argument("--option-a-steps", type=int, default=0)
-    parser.add_argument("--option-a-max-minutes", type=int, default=14)
+    parser.add_argument("--option-a-max-minutes", type=int, default=22)
     parser.add_argument("--option-a-base-model", default=None)
     args = parser.parse_args(argv)
     in_actions = (
@@ -739,11 +739,11 @@ def main(argv=None):
             output_dir=args.output,
             recovery_dir=recovery_dir,
             base_model_id=args.option_a_base_model,
-            steps=args.option_a_steps if args.option_a_steps > 0 else int(os.getenv("ANCESTOR_OPTION_A_STEPS", "80")),
+            steps=args.option_a_steps if args.option_a_steps > 0 else int(os.getenv("ANCESTOR_OPTION_A_STEPS", "140")),
             max_minutes=(
                 args.option_a_max_minutes
                 if args.option_a_steps > 0
-                else int(os.getenv("ANCESTOR_OPTION_A_MAX_MINUTES", "14"))
+                else int(os.getenv("ANCESTOR_OPTION_A_MAX_MINUTES", "22"))
             ),
         )
 
