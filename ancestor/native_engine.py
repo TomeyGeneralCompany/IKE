@@ -1013,21 +1013,29 @@ def load_ike_model(
         raw_state: dict[str, torch.Tensor] = {}
         with mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ) as mm:
             for name, meta in header["tensors"].items():
-                raw_state[name] = _tensor_from_buffer_view(
+                if cfg.tie_word_embeddings and name == "lm_head.weight":
+                    continue
+                t = _tensor_from_buffer_view(
                     mm,
                     _STR_TO_DTYPE[str(meta["dtype"])],
                     [int(d) for d in meta["shape"]],
                     payload_base + int(meta["offset"]),
                     int(meta["nbytes"]),
                 )
+                target_dt = torch.float32 if (t.ndim == 1 and t.is_floating_point()) else dtype
+                if t.dtype != target_dt or t.device != dev:
+                    t = t.to(device=dev, dtype=target_dt)
+                raw_state[name] = t
 
-    model = SovereignLM(cfg)
-    if cfg.tie_word_embeddings and "lm_head.weight" in raw_state:
-        raw_state.pop("lm_head.weight", None)
-    missing, unexpected = model.load_state_dict(raw_state, strict=False)
+    with torch.device("meta"):
+        model = SovereignLM(cfg)
+    missing, unexpected = model.load_state_dict(raw_state, strict=False, assign=True)
+    raw_state.clear()
     if missing or unexpected:
         raise RuntimeError(f".ike weight layout mismatch: missing={missing[:5]}, unexpected={unexpected[:5]}")
-    model.to(device=dev, dtype=dtype)
+    model.rotary = RotaryCache(cfg.head_dim, theta=cfg.rope_theta)
+    for p in model.parameters():
+        p.requires_grad_(True)
     for mod in model.modules():
         if isinstance(mod, RMSNorm):
             mod.weight.data = mod.weight.data.to(device=dev, dtype=torch.float32)
@@ -1061,14 +1069,23 @@ def load_sovereign_lm(
         prec = resolve_precision("auto", dev)
         dtype = torch.bfloat16 if (prec == "bf16" and hasattr(torch, "bfloat16")) else torch.float32
 
-    model = SovereignLM(cfg)
     raw_state = _load_safetensors_state(model_dir)
     if cfg.tie_word_embeddings and "lm_head.weight" in raw_state:
         raw_state.pop("lm_head.weight", None)
-    missing, unexpected = model.load_state_dict(raw_state, strict=False)
+    for k in list(raw_state.keys()):
+        t = raw_state[k]
+        target_dt = torch.float32 if (t.ndim == 1 and t.is_floating_point()) else dtype
+        if t.dtype != target_dt or t.device != dev:
+            raw_state[k] = t.to(device=dev, dtype=target_dt)
+    with torch.device("meta"):
+        model = SovereignLM(cfg)
+    missing, unexpected = model.load_state_dict(raw_state, strict=False, assign=True)
+    raw_state.clear()
     if missing or unexpected:
         raise RuntimeError(f"Weight layout mismatch: missing={missing[:5]}, unexpected={unexpected[:5]}")
-    model.to(device=dev, dtype=dtype)
+    model.rotary = RotaryCache(cfg.head_dim, theta=cfg.rope_theta)
+    for p in model.parameters():
+        p.requires_grad_(True)
     for mod in model.modules():
         if isinstance(mod, RMSNorm):
             mod.weight.data = mod.weight.data.to(device=dev, dtype=torch.float32)
@@ -1095,15 +1112,36 @@ def save_sovereign_lm(
     return ike_file
 
 
-def quantize_int8_cpu(model: SovereignLM) -> SovereignLM:
-    """Return a dynamic int8-quantized CPU copy of merged linear layers for fast local inference."""
-    cpu_copy = SovereignLM(model.config)
-    cpu_copy.load_state_dict({k: v.detach().cpu().float() for k, v in model.state_dict().items()})
-    cpu_copy.eval()
+def quantize_int8_cpu(model: SovereignLM, *, inplace: bool = False) -> SovereignLM:
+    """Return a dynamic int8-quantized CPU model of merged linear layers for fast local inference.
+
+    When inplace=True, converts weights in place so 1B-3B models never spike 2x-3x RAM.
+    """
+    import gc
+
     quant_fn = getattr(getattr(torch, "ao", None), "quantization", None)
     if quant_fn is None:
         quant_fn = torch.quantization
-    return quant_fn.quantize_dynamic(cpu_copy, {nn.Linear}, dtype=torch.qint8)
+    if inplace:
+        model.eval()
+        with torch.no_grad():
+            for p in model.parameters():
+                if p.device.type != "cpu" or p.dtype != torch.float32:
+                    p.data = p.data.detach().cpu().float()
+        model.rotary = RotaryCache(model.config.head_dim, theta=model.config.rope_theta)
+        gc.collect()
+        return quant_fn.quantize_dynamic(model, {nn.Linear}, dtype=torch.qint8, inplace=True)
+    with torch.device("meta"):
+        cpu_copy = SovereignLM(model.config)
+    state_fp32 = {}
+    for k, v in model.state_dict().items():
+        state_fp32[k] = v.detach().cpu().float().clone()
+    cpu_copy.load_state_dict(state_fp32, strict=False, assign=True)
+    state_fp32.clear()
+    cpu_copy.rotary = RotaryCache(model.config.head_dim, theta=model.config.rope_theta)
+    cpu_copy.eval()
+    gc.collect()
+    return quant_fn.quantize_dynamic(cpu_copy, {nn.Linear}, dtype=torch.qint8, inplace=True)
 
 
 def _sample_next_token(

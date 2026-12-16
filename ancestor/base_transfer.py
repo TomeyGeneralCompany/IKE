@@ -1942,13 +1942,13 @@ def run_structural_rewrite_session(
     base_model_id: str | None = None,
     target_layers: int = 27,
     target_intermediate_size: int = 5888,
-    steps: int = 32,
-    num_blocks: int = 4,
+    steps: int = 24,
+    num_blocks: int = 6,
     grad_accum: int = 2,
-    max_length: int = 224,
-    lr: float = 2.0e-5,
-    max_minutes: int = 18,
-    max_new_tokens: int = 130,
+    max_length: int = 160,
+    lr: float = 1.8e-5,
+    max_minutes: int = 14,
+    max_new_tokens: int = 96,
     seed: int = 1729,
 ) -> dict:
     """Zero-HF structural architecture rewrite + BAdam 100% full-parameter training + .ike export & exam."""
@@ -2061,7 +2061,7 @@ def run_structural_rewrite_session(
         "dtype": str(model_dtype),
     }), flush=True)
 
-    model, surgery_report = rewrite_architecture(base_model, calib_seqs, spec=surgery_spec)
+    model, surgery_report = rewrite_architecture(base_model, calib_seqs, spec=surgery_spec, in_place=True)
     del base_model
     gc.collect()
 
@@ -2294,7 +2294,7 @@ def run_structural_rewrite_session(
     int8_bench = None
     if device.type == "cpu":
         try:
-            q_model = quantize_int8_cpu(reloaded_model)
+            q_model = quantize_int8_cpu(reloaded_model, inplace=True)
             q_rt = FatherSonRuntime(q_model, reloaded_tok, controller=controller, use_prefix_cache=True)
             q_probes = (
                 "State the three governing imperatives.",
@@ -2407,7 +2407,7 @@ def main(argv=None) -> int:
     rw.add_argument("--recovery-dir", default=None)
     rw.add_argument("--target-layers", type=int, default=27)
     rw.add_argument("--target-ffn", type=int, default=5888)
-    rw.add_argument("--steps", type=int, default=32)
+    rw.add_argument("--steps", type=int, default=24)
     rw.add_argument("--lr", type=float, default=2.0e-5)
     rw.add_argument("--max-minutes", type=int, default=18)
 

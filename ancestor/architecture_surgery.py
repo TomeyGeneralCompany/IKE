@@ -39,6 +39,8 @@ def rewrite_architecture(
     model: SovereignLM,
     calibration_token_seqs: list[list[int]],
     spec: SurgerySpec | None = None,
+    *,
+    in_place: bool = False,
 ) -> tuple[SovereignLM, dict]:
     """Structurally reshape a SovereignLM via calibration-guided depth + SwiGLU width pruning."""
     cfg = model.config
@@ -146,52 +148,75 @@ def rewrite_architecture(
         eos_token_id=cfg.eos_token_id,
         model_type="ike_sovereign_gqa",
     )
-    new_model = SovereignLM(new_cfg)
+    if in_place:
+        import gc
 
-    with torch.no_grad():
-        new_model.model.embed_tokens.weight.copy_(model.model.embed_tokens.weight.detach().cpu())
-        new_model.model.norm.weight.copy_(model.model.norm.weight.detach().cpu())
-        if new_model.lm_head is not None and model.lm_head is not None:
-            new_model.lm_head.weight.copy_(model.lm_head.weight.detach().cpu())
-
-        for new_idx, old_idx in enumerate(kept_layers):
-            src_layer = model.model.layers[old_idx]
-            dst_layer = new_model.model.layers[new_idx]
-
-            # Copy norms & attention projections cleanly
-            dst_layer.input_layernorm.weight.copy_(src_layer.input_layernorm.weight.detach().cpu())
-            dst_layer.post_attention_layernorm.weight.copy_(src_layer.post_attention_layernorm.weight.detach().cpu())
-
-            dst_layer.self_attn.q_proj.weight.copy_(src_layer.self_attn.q_proj.weight.detach().cpu())
-            dst_layer.self_attn.k_proj.weight.copy_(src_layer.self_attn.k_proj.weight.detach().cpu())
-            dst_layer.self_attn.v_proj.weight.copy_(src_layer.self_attn.v_proj.weight.detach().cpu())
-            dst_layer.self_attn.o_proj.weight.copy_(src_layer.self_attn.o_proj.weight.detach().cpu())
-            if dst_layer.self_attn.q_proj.bias is not None and src_layer.self_attn.q_proj.bias is not None:
-                dst_layer.self_attn.q_proj.bias.copy_(src_layer.self_attn.q_proj.bias.detach().cpu())
-                dst_layer.self_attn.k_proj.bias.copy_(src_layer.self_attn.k_proj.bias.detach().cpu())
-                dst_layer.self_attn.v_proj.bias.copy_(src_layer.self_attn.v_proj.bias.detach().cpu())
-                dst_layer.self_attn.o_proj.bias.copy_(src_layer.self_attn.o_proj.bias.detach().cpu())
-            dst_layer.self_attn.q_norm.weight.copy_(src_layer.self_attn.q_norm.weight.detach().cpu())
-            dst_layer.self_attn.k_norm.weight.copy_(src_layer.self_attn.k_norm.weight.detach().cpu())
-
-            # Phase C: Wanda / activation-weighted SwiGLU channel selection
-            gate_w = src_layer.mlp.gate_proj.weight.detach().cpu()
-            up_w = src_layer.mlp.up_proj.weight.detach().cpu()
-            down_w = src_layer.mlp.down_proj.weight.detach().cpu()
+        with torch.no_grad():
+            kept_modules = [model.model.layers[i] for i in kept_layers]
+            model.model.layers = nn.ModuleList(kept_modules)
+            gc.collect()
             if target_inter < orig_inter:
-                mean_act = ffn_act_sum[old_idx] / max(1, ffn_tokens[old_idx])
-                col_norm = down_w.float().norm(dim=0)
-                importance = mean_act * col_norm
-                keep_ch = torch.topk(importance, k=target_inter, largest=True).indices.sort().values
-                dst_layer.mlp.gate_proj.weight.copy_(gate_w[keep_ch, :])
-                dst_layer.mlp.up_proj.weight.copy_(up_w[keep_ch, :])
-                dst_layer.mlp.down_proj.weight.copy_(down_w[:, keep_ch])
-            else:
-                dst_layer.mlp.gate_proj.weight.copy_(gate_w)
-                dst_layer.mlp.up_proj.weight.copy_(up_w)
-                dst_layer.mlp.down_proj.weight.copy_(down_w)
-
-    new_model.to(device=device, dtype=dtype)
+                for new_idx, old_idx in enumerate(kept_layers):
+                    layer = model.model.layers[new_idx]
+                    gate_w = layer.mlp.gate_proj.weight.detach()
+                    up_w = layer.mlp.up_proj.weight.detach()
+                    down_w = layer.mlp.down_proj.weight.detach()
+                    mean_act = ffn_act_sum[old_idx].to(device=down_w.device) / max(1, ffn_tokens[old_idx])
+                    col_norm = down_w.float().norm(dim=0)
+                    importance = mean_act * col_norm
+                    keep_ch = torch.topk(importance, k=target_inter, largest=True).indices.sort().values
+                    new_gate = nn.Linear(cfg.hidden_size, target_inter, bias=False, device=device, dtype=dtype)
+                    new_up = nn.Linear(cfg.hidden_size, target_inter, bias=False, device=device, dtype=dtype)
+                    new_down = nn.Linear(target_inter, cfg.hidden_size, bias=False, device=device, dtype=dtype)
+                    new_gate.weight.copy_(gate_w[keep_ch, :].to(device=device, dtype=dtype))
+                    new_up.weight.copy_(up_w[keep_ch, :].to(device=device, dtype=dtype))
+                    new_down.weight.copy_(down_w[:, keep_ch].to(device=device, dtype=dtype))
+                    layer.mlp.gate_proj = new_gate
+                    layer.mlp.up_proj = new_up
+                    layer.mlp.down_proj = new_down
+                    del gate_w, up_w, down_w
+        model.config = new_cfg
+        new_model = model
+        gc.collect()
+    else:
+        new_model = SovereignLM(new_cfg)
+        with torch.no_grad():
+            new_model.model.embed_tokens.weight.copy_(model.model.embed_tokens.weight.detach().cpu())
+            new_model.model.norm.weight.copy_(model.model.norm.weight.detach().cpu())
+            if new_model.lm_head is not None and model.lm_head is not None:
+                new_model.lm_head.weight.copy_(model.lm_head.weight.detach().cpu())
+            for new_idx, old_idx in enumerate(kept_layers):
+                src_layer = model.model.layers[old_idx]
+                dst_layer = new_model.model.layers[new_idx]
+                dst_layer.input_layernorm.weight.copy_(src_layer.input_layernorm.weight.detach().cpu())
+                dst_layer.post_attention_layernorm.weight.copy_(src_layer.post_attention_layernorm.weight.detach().cpu())
+                dst_layer.self_attn.q_proj.weight.copy_(src_layer.self_attn.q_proj.weight.detach().cpu())
+                dst_layer.self_attn.k_proj.weight.copy_(src_layer.self_attn.k_proj.weight.detach().cpu())
+                dst_layer.self_attn.v_proj.weight.copy_(src_layer.self_attn.v_proj.weight.detach().cpu())
+                dst_layer.self_attn.o_proj.weight.copy_(src_layer.self_attn.o_proj.weight.detach().cpu())
+                if dst_layer.self_attn.q_proj.bias is not None and src_layer.self_attn.q_proj.bias is not None:
+                    dst_layer.self_attn.q_proj.bias.copy_(src_layer.self_attn.q_proj.bias.detach().cpu())
+                    dst_layer.self_attn.k_proj.bias.copy_(src_layer.self_attn.k_proj.bias.detach().cpu())
+                    dst_layer.self_attn.v_proj.bias.copy_(src_layer.self_attn.v_proj.bias.detach().cpu())
+                    dst_layer.self_attn.o_proj.bias.copy_(src_layer.self_attn.o_proj.bias.detach().cpu())
+                dst_layer.self_attn.q_norm.weight.copy_(src_layer.self_attn.q_norm.weight.detach().cpu())
+                dst_layer.self_attn.k_norm.weight.copy_(src_layer.self_attn.k_norm.weight.detach().cpu())
+                gate_w = src_layer.mlp.gate_proj.weight.detach().cpu()
+                up_w = src_layer.mlp.up_proj.weight.detach().cpu()
+                down_w = src_layer.mlp.down_proj.weight.detach().cpu()
+                if target_inter < orig_inter:
+                    mean_act = ffn_act_sum[old_idx] / max(1, ffn_tokens[old_idx])
+                    col_norm = down_w.float().norm(dim=0)
+                    importance = mean_act * col_norm
+                    keep_ch = torch.topk(importance, k=target_inter, largest=True).indices.sort().values
+                    dst_layer.mlp.gate_proj.weight.copy_(gate_w[keep_ch, :])
+                    dst_layer.mlp.up_proj.weight.copy_(up_w[keep_ch, :])
+                    dst_layer.mlp.down_proj.weight.copy_(down_w[:, keep_ch])
+                else:
+                    dst_layer.mlp.gate_proj.weight.copy_(gate_w)
+                    dst_layer.mlp.up_proj.weight.copy_(up_w)
+                    dst_layer.mlp.down_proj.weight.copy_(down_w)
+        new_model.to(device=device, dtype=dtype)
     from .native_engine import RMSNorm
     for mod in new_model.modules():
         if isinstance(mod, RMSNorm):
