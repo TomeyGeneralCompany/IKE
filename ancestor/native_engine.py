@@ -389,8 +389,14 @@ class FastTokenizer:
         stops = {self.eos_token_id}
         for sid in stop_token_ids:
             stops.add(int(sid))
+        vocab = None
+        if not hasattr(self._tok, "token_to_id") and hasattr(self._tok, "get_vocab"):
+            try:
+                vocab = self._tok.get_vocab(True)
+            except TypeError:
+                vocab = self._tok.get_vocab()
         for tok_str in ("<|endoftext|>", "<|im_end|>"):
-            tid = self._tok.token_to_id(tok_str)
+            tid = self._tok.token_to_id(tok_str) if hasattr(self._tok, "token_to_id") else (vocab.get(tok_str) if vocab else None)
             if tid is not None:
                 stops.add(int(tid))
         self.stop_token_ids = frozenset(stops)
