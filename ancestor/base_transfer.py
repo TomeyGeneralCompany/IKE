@@ -1940,13 +1940,13 @@ def run_structural_rewrite_session(
     output_dir: str | Path,
     recovery_dir: str | Path | None = None,
     base_model_id: str | None = None,
-    target_layers: int = 27,
-    target_intermediate_size: int = 5888,
+    target_layers: int = 28,
+    target_intermediate_size: int = 6016,
     steps: int = 24,
     num_blocks: int = 6,
     grad_accum: int = 2,
     max_length: int = 160,
-    lr: float = 1.8e-5,
+    lr: float = 6e-6,
     max_minutes: int = 14,
     max_new_tokens: int = 96,
     seed: int = 1729,
@@ -2041,7 +2041,16 @@ def run_structural_rewrite_session(
     pre_surgery_english_val = _eval_records(base_model, heldout_eng_records, limit=6)
 
     # 2. Calibration-guided structural architecture surgery (depth + SwiGLU FFN width pruning)
-    calib_pool = fluency_records[:4] + core_records[:4] + non_core_records[:4]
+    from .replay import public_records, schedule
+    public = public_records(out / "replay")
+    replay = schedule(non_core_records, core_records, public, seed, steps * grad_accum)
+    exams = {p["prompt"].strip().casefold() for p in
+             (*CAPABILITY_CODE_PROBES, *CAPABILITY_MATH_PROBES, *CAPABILITY_ENGLISH_PROBES)}
+    if any(r.get("instruction", "").strip().casefold() in exams for r in replay):
+        raise ValueError("Training record matches a held-out prompt")
+    sources = [r["source_id"] for r in replay]
+    print(json.dumps({"event": "training_mix", "sources": sources}), flush=True)
+    calib_pool = replay[:12] + fluency_records[:2] + core_records[:2]
     calib_seqs = [encode_sft_example(rec, tokenizer, max_length=128)[0] for rec in calib_pool]
     surgery_spec = SurgerySpec(
         target_layers=min(target_layers, base_model.config.num_hidden_layers),
@@ -2087,23 +2096,9 @@ def run_structural_rewrite_session(
 
     train_started = time.monotonic()
     deadline = train_started + max(1, int(max_minutes)) * 60.0
-    rng = random.Random(seed + 101)
-
-    core_deck: list[dict] = []
-    fluency_deck: list[dict] = []
-
-    def _next_core() -> dict:
-        if not core_deck:
-            core_deck.extend(core_records)
-            rng.shuffle(core_deck)
-        return core_deck.pop()
-
-    def _next_fluency() -> dict:
-        if not fluency_deck:
-            fluency_deck.extend(fluency_records)
-            rng.shuffle(fluency_deck)
-        return fluency_deck.pop()
-
+    if steps % len(blocks) or len({id(p) for block in blocks for _, p in block}) != len(list(model.parameters())):
+        raise ValueError("Use a whole number of steps per block and cover every parameter")
+    examples = iter(replay)
     completed_steps = 0
     last_train_loss = post_surgery_owner_val
     model.train()
@@ -2150,13 +2145,7 @@ def run_structural_rewrite_session(
                 step_loss = 0.0
                 accum = max(1, grad_accum)
                 for micro in range(accum):
-                    roll = rng.random()
-                    if micro == 0 and roll < 0.28:
-                        rec = _next_core()
-                    elif roll < 0.42:
-                        rec = _next_fluency()
-                    else:
-                        rec = non_core_records[rng.randrange(len(non_core_records))]
+                    rec = next(examples)
                     ids, labels = encode_sft_example(rec, tokenizer, max_length=max_length)
                     inp = torch.tensor([ids], dtype=torch.long, device=device)
                     lbl = torch.tensor([labels], dtype=torch.long, device=device)
@@ -2203,6 +2192,10 @@ def run_structural_rewrite_session(
     for p in model.parameters():
         p.requires_grad = True
 
+    if completed_steps != steps:
+        raise RuntimeError("Training budget exhausted before curriculum completion")
+    del blocks, active_params, block_items, _logits, raw_loss, loss
+    gc.collect()
     train_elapsed = round(time.monotonic() - train_started, 1)
     post_train_owner_val = _eval_records(model, val_records, limit=10)
     post_train_english_val = _eval_records(model, heldout_eng_records, limit=6)
@@ -2214,7 +2207,7 @@ def run_structural_rewrite_session(
         "owner": "Tomey General Company, LLC",
         "constitution_sha256": constitution.digest(),
         "training_method": "badam_block_wise_full_parameter",
-        "blocks": len(blocks),
+        "blocks": num_blocks,
         "surgery": {
             "layers_before": surgery_report["layers_before"],
             "layers_after": surgery_report["layers_after"],
@@ -2265,6 +2258,7 @@ def run_structural_rewrite_session(
         controller=controller,
         output_json=out / "ike-capability-exam.json",
     )
+    print("NATIVE_REPORT " + json.dumps(capability_report), flush=True)
     exam_elapsed = round(time.monotonic() - exam_started, 1)
 
     exact_items = [r for r in exam_report["rows"] + exam_report["unseen"] if r.get("expected") is not None]
@@ -2309,6 +2303,10 @@ def run_structural_rewrite_session(
                     for p, r in zip(q_probes, q_res)
                 ],
             }
+            q_report = run_capability_benchmark(
+                q_model, reloaded_tok, model_label=model_tag + " CPU INT8",
+                controller=controller, output_json=out / "ike-capability-int8.json")
+            print("INT8_REPORT " + json.dumps(q_report), flush=True)
             del q_model, q_rt
             gc.collect()
         except Exception as exc:
@@ -2322,7 +2320,7 @@ def run_structural_rewrite_session(
         "folded_prior_step": folded_prior_step,
         "surgery": surgery_report,
         "full_param_steps": completed_steps,
-        "badam_blocks": len(blocks),
+        "badam_blocks": num_blocks, "training_sources": sources,
         "weight_rewrite_audit": rewrite_audit,
         "pre_surgery_owner_val_loss": round(pre_surgery_owner_val, 4),
         "post_surgery_owner_val_loss": round(post_surgery_owner_val, 4),
@@ -2405,10 +2403,10 @@ def main(argv=None) -> int:
     rw.add_argument("--governance", required=True)
     rw.add_argument("--out", required=True)
     rw.add_argument("--recovery-dir", default=None)
-    rw.add_argument("--target-layers", type=int, default=27)
-    rw.add_argument("--target-ffn", type=int, default=5888)
+    rw.add_argument("--target-layers", type=int, default=28)
+    rw.add_argument("--target-ffn", type=int, default=6016)
     rw.add_argument("--steps", type=int, default=24)
-    rw.add_argument("--lr", type=float, default=2.0e-5)
+    rw.add_argument("--lr", type=float, default=6e-6)
     rw.add_argument("--max-minutes", type=int, default=18)
 
     args = p.parse_args(argv)

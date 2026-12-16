@@ -1,0 +1,64 @@
+name: IKE full-depth candidates
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/ike-candidates.yml]
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {width: 6080, lr: 0.000004}
+          - {width: 6016, lr: 0.000006}
+          - {width: 5888, lr: 0.000009}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Prepare CPU runtime and training sets
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.2"
+          python -m pip install -e .
+          python -c 'from ancestor.replay import public_records; print(list(map(len, public_records("out/replay"))))'
+          python -m ancestor.public_library --source published_library --data corpus
+          python -m ancestor.public_training_setup --data corpus --out inputs
+      - name: Train, reload and run unchanged exams
+        run: |
+          python -m ancestor.base_transfer rewrite --data corpus --governance inputs/governance.json \
+            --out out --base-model Qwen/Qwen3-1.7B-Base --target-layers 28 \
+            --target-ffn ${{ matrix.width }} --steps 24 --lr ${{ matrix.lr }} --max-minutes 32
+          cd out
+          sha256sum ike-sovereign.ike > ike-sovereign.ike.sha256
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-${{ matrix.width }}
+          path: out/*.json
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidate-${{ matrix.width }}
+          path: out/ike-sovereign.ike*
+          compression-level: 0
+          retention-days: 2
+          if-no-files-found: error
+      - name: Check every objective task in native and INT8 modes
+        run: |
+          python - <<'PY'
+          import json
+          for name in ("exam", "int8"):
+              r = json.load(open("out/ike-capability-" + name + ".json"))
+              assert len(r["code"]) == 4 and all(x["passed"] for x in r["code"])
+              assert len(r["math"]) == 6 and all(x["exact_pass"] for x in r["math"])
+              assert len(r["english"]) == 3 and all(x["exact_pass"] is not False and x["answer"] for x in r["english"])
+          print("Objective checks passed. Review both writing samples separately.")
+          PY
