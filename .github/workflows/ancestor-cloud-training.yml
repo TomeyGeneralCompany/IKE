@@ -4,6 +4,11 @@ name: Ancestor off-laptop training
 # Run on trusted main only; never give training artifacts to untrusted PR code.
 on:
   workflow_dispatch:
+    inputs:
+      chat_only:
+        description: Build a standalone chat model without touching recovery checkpoints
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -23,7 +28,7 @@ on:
     - cron: '17 */6 * * *'
 
 concurrency:
-  group: ancestor-cloud-training
+  group: ${{ (inputs.chat_only || startsWith(github.event.head_commit.message, '[chat-only]')) && 'ike-chat-export' || 'ancestor-cloud-training' }}
   cancel-in-progress: false
 
 permissions:
@@ -38,6 +43,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       PYTHONUNBUFFERED: '1'
       ANCESTOR_RESUME: ''
+      CHAT_ONLY: ${{ inputs.chat_only || startsWith(github.event.head_commit.message, '[chat-only]') }}
     steps:
       - name: Checkout original model and all eleven published book texts
         uses: actions/checkout@v4
@@ -70,6 +76,7 @@ jobs:
             --out "$RUNNER_TEMP/ancestor-inputs"
 
       - name: Restore latest SHA-256 verified Actions checkpoint
+        if: env.CHAT_ONLY != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -107,13 +114,14 @@ jobs:
           exit 1
 
       - name: Examine recovered neural weights before training
-        if: env.ANCESTOR_RESUME != ''
+        if: env.CHAT_ONLY != 'true' && env.ANCESTOR_RESUME != ''
         continue-on-error: true
         run: |
           mkdir -p "$RUNNER_TEMP/ancestor-trained"
           python -m ancestor.diagnostics --checkpoint "$ANCESTOR_RESUME" --tokenizer "$RUNNER_TEMP/ancestor-inputs/tokenizer.json" --governance "$RUNNER_TEMP/ancestor-inputs/governance.json" --output "$RUNNER_TEMP/ancestor-trained/baseline.json"
 
       - name: Train original Ancestor sequentially from all eleven works
+        if: env.CHAT_ONLY != 'true'
         id: train
         shell: bash
         run: |
@@ -136,6 +144,7 @@ jobs:
           python -m ancestor.cloud_training "${args[@]}"
 
       - name: Examine trained and retained neural weights
+        if: env.CHAT_ONLY != 'true'
         continue-on-error: true
         run: |
           for slot in latest best; do
@@ -143,6 +152,7 @@ jobs:
           done
 
       - name: Retain trained neural weights and full recovery state
+        if: env.CHAT_ONLY != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: ancestor-neural-checkpoint
@@ -156,6 +166,19 @@ jobs:
             ${{ runner.temp }}/ancestor-trained/*.json
           retention-days: 90
           if-no-files-found: error
+
+      - name: Build standalone IKE from the approved corpus without checkpoint writes
+        if: env.CHAT_ONLY == 'true' && github.ref == 'refs/heads/main'
+        run: |
+          python -m ancestor.base_transfer rewrite \
+            --data "$RUNNER_TEMP/ancestor-library" \
+            --governance "$RUNNER_TEMP/ancestor-inputs/governance.json" \
+            --out "$RUNNER_TEMP/ancestor-trained" \
+            --steps 24 --lr 0.000018 --max-minutes 14
+          python -m ancestor.father_son --model "$RUNNER_TEMP/ancestor-trained/ike-sovereign.ike" \
+            --rail concise --prompt "Give only the number: what is 17 times 19?" > "$RUNNER_TEMP/ike-answer.txt"
+          grep -q '[^[:space:]]' "$RUNNER_TEMP/ike-answer.txt"
+          cat "$RUNNER_TEMP/ike-answer.txt"
 
       - name: Verify standalone chat export
         if: github.ref == 'refs/heads/main'
