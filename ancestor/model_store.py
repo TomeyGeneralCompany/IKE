@@ -1,46 +1,22 @@
 """Install a trusted main-branch IKE export once, then stay offline."""
 import hashlib
-import json
 import os
 from pathlib import Path
 import shutil
-import subprocess
 import tempfile
+import urllib.error
 import time
 import urllib.request
-import webbrowser
 import zipfile
 
 REPO = "TomeyGeneralCompany/IKE"
-API = f"https://api.github.com/repos/{REPO}/actions"
-WORKFLOW = "ancestor-cloud-training.yml"
-ARTIFACT = "ike-chat-model"
+RELEASE = f"https://github.com/{REPO}/releases/download/ike-desktop-v1"
 NAME = "ike-sovereign.ike"
 LIMIT = 8 * 1024 ** 3
 
 
 def cache_path():
     return Path.home() / ".ike" / "models" / NAME
-
-
-def metadata(route):
-    req = urllib.request.Request(f"{API}/{route}", headers={"User-Agent": "IKE-launcher"})
-    with urllib.request.urlopen(req, timeout=25) as response:
-        return json.load(response)
-
-
-def latest():
-    runs = metadata(f"workflows/{WORKFLOW}/runs?branch=main&status=success&per_page=12")
-    for run in runs["workflow_runs"]:
-        if run["event"] not in ("schedule", "push", "workflow_dispatch"):
-            continue
-        if run["head_branch"] != "main" or run["head_repository"]["full_name"] != REPO:
-            continue
-        run_id = int(run["id"])
-        for item in metadata(f"runs/{run_id}/artifacts")["artifacts"]:
-            if item["name"] == ARTIFACT and not item["expired"]:
-                return run_id, item
-    raise ValueError("No completed IKE model export is available yet. Retry after training finishes.")
 
 
 def digest(path):
@@ -82,56 +58,80 @@ def install(archive, target, expected=None):
     return target
 
 
-def browser_download(run_id, item, report, stop):
-    downloads = Path.home() / "Downloads"
-    link = f"https://github.com/{REPO}/actions/runs/{run_id}/artifacts/{int(item['id'])}"
-    report("Sign in to GitHub in your browser and save the ZIP in Downloads. IKE will open it automatically.")
-    report(link)
-    if not webbrowser.open(link):
-        raise ValueError("Open the displayed link and choose Open .ike / ZIP in the desktop window.")
-    rejected = set()
-    for _ in range(900):
-        for path in downloads.glob(ARTIFACT + "*.zip"):
-            if path.is_file() and path.stat().st_size == item["size_in_bytes"] and zipfile.is_zipfile(path):
-                if (path, path.stat().st_mtime_ns) in rejected:
-                    continue
-                if item.get("digest") and "sha256:" + digest(path) != item["digest"]:
-                    rejected.add((path, path.stat().st_mtime_ns))
-                    continue
-                return path
-        if stop is None:
-            time.sleep(2)
-        elif stop.wait(2):
-            raise ValueError("Setup cancelled.")
-    raise ValueError("Download timed out. Choose Open .ike / ZIP when your download finishes.")
+def asset(name):
+    return urllib.request.urlopen(f"{RELEASE}/{name}", timeout=90)
+
+
+def check_stop(stop):
+    if stop and stop.is_set():
+        raise ValueError("Setup cancelled.")
 
 
 def fetch(report=print, stop=None):
     target = cache_path()
     if target.is_file():
         return target
-    report("Looking for a verified IKE model on GitHub…")
-    run_id, item = latest()
-    if stop and stop.is_set():
-        raise ValueError("Setup cancelled.")
-    size = int(item["size_in_bytes"])
-    if not 0 < size <= LIMIT + 1048576:
-        raise ValueError("Unexpected model download size.")
+    report("Checking the public IKE release…")
+    check_stop(stop)
+    try:
+        with asset(NAME + ".manifest") as response:
+            manifest = response.read(512).decode("ascii").split()
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            raise ValueError("The public IKE model is not available yet. Try Get IKE again later.") from exc
+        raise
+    if len(manifest) != 3 or manifest[1] != NAME or len(manifest[0]) != 64:
+        raise ValueError("Invalid model manifest.")
+    expected, _, size = manifest
+    size = int(size)
+    if not 8 < size <= LIMIT:
+        raise ValueError("Unexpected model size.")
     target.parent.mkdir(parents=True, exist_ok=True)
+    if shutil.disk_usage(target.parent).free < size:
+        raise OSError(f"Make {size / 1e9:.1f} GB available for IKE.")
     with tempfile.TemporaryDirectory(dir=target.parent) as folder:
-        archive = Path(folder) / "model.zip"
-        gh = shutil.which("gh")
-        if gh and subprocess.run([gh, "auth", "status", "--hostname", "github.com"],
-                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
-            report(f"Downloading IKE ({size / 1e9:.1f} GB)…")
-            route = f"repos/{REPO}/actions/artifacts/{int(item['id'])}/zip"
-            with archive.open("wb") as out:
-                result = subprocess.run([gh, "api", "--hostname", "github.com", route], stdout=out)
-            if result.returncode:
-                archive.unlink()
-        if not archive.exists():
-            archive = browser_download(run_id, item, report, stop)
-        if stop and stop.is_set():
-            raise ValueError("Setup cancelled.")
-        report("Checking and installing IKE…")
-        return install(archive, target, item.get("digest"))
+        tmp = Path(folder) / NAME
+        received = 0
+        percent = -1
+        h = hashlib.sha256()
+        with tmp.open("wb") as out:
+            for part in ("00", "01"):
+                start = received
+                before = h.copy()
+                for attempt in range(3):
+                    check_stop(stop)
+                    try:
+                        with asset(NAME + ".part" + part) as response:
+                            while True:
+                                check_stop(stop)
+                                block = response.read(2 ** 20)
+                                if not block:
+                                    break
+                                received += len(block)
+                                if received > size:
+                                    raise ValueError("Model download exceeds its declared size.")
+                                out.write(block)
+                                h.update(block)
+                                current = 100 * received // size
+                                if current // 10 != percent // 10:
+                                    report(f"Downloading IKE… {current}% of {size / 1e9:.2f} GB")
+                                    percent = current
+                        if received == start or (part == "01" and received != size):
+                            raise OSError("Incomplete model download.")
+                        break
+                    except OSError:
+                        if attempt == 2:
+                            raise
+                        report("Connection interrupted. Retrying this part…")
+                        received = start
+                        h = before.copy()
+                        out.seek(start)
+                        out.truncate()
+                        time.sleep(2 ** attempt)
+        check_stop(stop)
+        with tmp.open("rb") as model:
+            if model.read(8) != b"IKE\x00MODL" or h.hexdigest() != expected:
+                raise ValueError("Model checksum mismatch. Retry Get IKE.")
+        os.replace(tmp, target)
+    report("Verified. Loading your local model…")
+    return target

@@ -1,4 +1,5 @@
 import hashlib
+import io
 from pathlib import Path
 import tempfile
 import unittest
@@ -23,22 +24,25 @@ class ModelStoreTests(unittest.TestCase):
             z.writestr(store.NAME, data)
             z.writestr(store.NAME + ".sha256", hashlib.sha256(self.data).hexdigest() + "  " + store.NAME)
 
-    def test_browser_install_and_offline_relaunch(self):
-        item = dict(id=12, name=store.ARTIFACT, expired=False,
-                    digest="sha256:" + store.digest(self.archive),
-                    size_in_bytes=self.archive.stat().st_size)
-        run = dict(event="push", head_branch="main", head_repository=dict(full_name=store.REPO), id=1)
+    def test_public_install_and_offline_relaunch(self):
+        checksum = hashlib.sha256(self.data).hexdigest()
+        manifest = f"{checksum}  {store.NAME} {len(self.data)}".encode()
         with patch.object(store, "cache_path", return_value=self.target), \
-                patch.object(store, "metadata", side_effect=[
-                    dict(workflow_runs=[dict(run, event="pull_request"), run]),
-                    dict(artifacts=[dict(item, expired=True), item])]) as api, \
-                patch.object(store.shutil, "which", return_value=None), \
-                patch.object(store, "browser_download", return_value=self.archive) as browser:
+                patch.object(store, "asset", side_effect=[
+                    io.BytesIO(manifest), io.BytesIO(self.data[:7]), io.BytesIO(self.data[7:])]) as get:
             self.assertEqual(store.fetch(lambda msg: None), self.target)
             self.assertEqual(store.fetch(), self.target)
-            browser.assert_called_once()
-            self.assertEqual(api.call_count, 2)
+            self.assertEqual(get.call_count, 3)
             self.assertEqual(self.target.read_bytes(), self.data)
+
+    def test_public_bad_digest_never_installed(self):
+        manifest = f"{'0'*64}  {store.NAME} {len(self.data)}".encode()
+        with patch.object(store, "cache_path", return_value=self.target), \
+                patch.object(store, "asset", side_effect=[
+                    io.BytesIO(manifest), io.BytesIO(self.data[:7]), io.BytesIO(self.data[7:])]):
+            with self.assertRaises(ValueError):
+                store.fetch(lambda msg: None)
+        self.assertFalse(self.target.exists())
 
     def test_corrupt_archive_preserves_old_model(self):
         store.install(self.archive, self.target)
