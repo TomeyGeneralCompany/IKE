@@ -69,7 +69,9 @@ def worker(jobs, results, stop, loader):
                 results.put(("ready", f"{Path(text).name}   /   {device.upper()}" +
                              (" INT8" if option else "")))
                 continue
-            question, turns = text
+            question, turns, profile = text
+            if hasattr(runtime, "model"):
+                runtime.model.response_profile = profile
             if turns:
                 question, option = conversation_prompt(runtime, question, turns, option)
             stream, stats = runtime.stream(question, rail=option)
@@ -154,6 +156,11 @@ class Desktop:
                                  values=("Auto", "Direct", "Concise", "Deep", "Code"))
         self.mode.current(0)
         self.mode.pack(side="left", padx=10)
+        label(controls, "Examples").pack(side="left")
+        self.profile = ttk.Combobox(controls, state="readonly", width=8,
+                                    values=("Editor", "Plain", "Brief", "Raw"))
+        self.profile.current(0)
+        self.profile.pack(side="left", padx=8)
         self.status = label(controls, "Choose a model to start", TEAL)
         self.status.pack(side="right")
         compose = row()
@@ -223,7 +230,7 @@ class Desktop:
     def start(self, kind, text, option):
         self.busy = True
         self.stop.clear()
-        for widget in (self.get_model, self.open, self.quant, self.clear, self.memory, self.mode):
+        for widget in (self.get_model, self.open, self.quant, self.clear, self.memory, self.mode, self.profile):
             widget.configure(state="disabled")
         if kind == "load":
             self.status.config(text="Loading model…")
@@ -247,6 +254,7 @@ class Desktop:
             widget.configure(state="normal")
         self.get_model.config(state="disabled" if self.loaded else "normal")
         self.mode.configure(state="readonly")
+        self.profile.configure(state="readonly")
         self.send.config(text="Send", command=self.submit, bg=TEAL, fg=BG,
                          state="normal" if self.loaded else "disabled")
 
@@ -261,11 +269,11 @@ class Desktop:
             self.entry.delete("1.0", "end")
             self.add("YOU\n", "YOU")
             self.add(prompt + "\n")
-            self.add("IKE   /   " + mode.upper() + "\n", "IKE")
+            self.add("IKE   /   " + mode.upper() + "   /   " + self.profile.get().upper() + "\n", "IKE")
             self.log.see("end")
             self.question, self.answer = prompt, ""
             turns = tuple(self.turns) if self.chat.get() else ()
-            self.start("ask", (prompt, turns), None if mode == "Auto" else mode.lower())
+            self.start("ask", (prompt, turns, self.profile.get().lower()), None if mode == "Auto" else mode.lower())
         return "break"
 
     def poll(self):
@@ -316,11 +324,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--choose", action="store_true", help="Start with the local file picker")
     parser.add_argument("--model", help="Local .ike file to load on startup")
-    parser.add_argument("--int8", action="store_true", help="Use in-place CPU INT8 quantization")
+    precision = parser.add_mutually_exclusive_group()
+    precision.add_argument("--int8", action="store_true", default=True)
+    precision.add_argument("--native", action="store_false", dest="int8")
+    parser.add_argument("--profile", choices=("editor", "plain", "brief", "raw"), default="editor")
     args = parser.parse_args()
     root = tk.Tk()
     app = Desktop(root)
     app.int8.set(args.int8)
+    app.profile.set(args.profile.title())
     if args.model:
         app.load(args.model)
     elif not args.choose:

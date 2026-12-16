@@ -1941,12 +1941,12 @@ def run_structural_rewrite_session(
     recovery_dir: str | Path | None = None,
     base_model_id: str | None = None,
     target_layers: int = 28,
-    target_intermediate_size: int = 6016,
+    target_intermediate_size: int = 6080,
     steps: int = 24,
     num_blocks: int = 6,
     grad_accum: int = 2,
     max_length: int = 160,
-    lr: float = 6e-6,
+    lr: float = 4e-6,
     max_minutes: int = 14,
     max_new_tokens: int = 96,
     seed: int = 1729,
@@ -2407,9 +2407,9 @@ def main(argv=None) -> int:
     rw.add_argument("--recovery-dir", default=None)
     rw.add_argument("--grad-accum", type=int, choices=(2, 3, 4), default=2)
     rw.add_argument("--target-layers", type=int, default=28)
-    rw.add_argument("--target-ffn", type=int, default=6016)
+    rw.add_argument("--target-ffn", type=int, default=6080)
     rw.add_argument("--steps", type=int, default=24)
-    rw.add_argument("--lr", type=float, default=6e-6)
+    rw.add_argument("--lr", type=float, default=4e-6)
     rw.add_argument("--max-minutes", type=int, default=18)
 
     args = p.parse_args(argv)

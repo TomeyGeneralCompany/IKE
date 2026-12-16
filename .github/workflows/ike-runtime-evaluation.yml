@@ -14,8 +14,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        width: [6016, 6080]
-        precision: [native, int8]
+        width: [6080]
+        precision: [int8, native]
     steps:
       - uses: actions/checkout@v4
         with:

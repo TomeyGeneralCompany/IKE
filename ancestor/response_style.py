@@ -61,3 +61,15 @@ def stable_part(text, stops):
         if any(stop.startswith(text[-n:]) for stop in stops):
             return text[:-n]
     return text
+
+
+def requested_sentences(text):
+    """Recognize explicit short prose length requests only."""
+    import re
+    found = re.search(r"\b([1-9])(?:[- ]sentence\b| sentences\b)", text, re.I)
+    return int(found.group(1)) if found else None
+
+
+def sentence_count(text):
+    import re
+    return len(re.findall(r'[.!?]+(?=\s|$)', text.strip()))

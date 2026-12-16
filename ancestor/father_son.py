@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 import sys
 from typing import Iterator
+import time
 
 import torch
 
@@ -20,7 +21,6 @@ from .native_engine import (
     FastTokenizer,
     SovereignLM,
     StaticKVCache,
-    generate_text,
     load_sovereign_lm,
     quantize_int8_cpu,
     stream_generate,
@@ -135,18 +135,8 @@ class FatherSonRuntime:
 
     def ask(self, instruction: str, *, rail: str | RailSpec | None = None) -> SonResponse:
         spec = self.select_rail(instruction, rail)
-        prompt_ids = self._prepare_ids_and_cache(instruction, spec.name)
-        budget = self._clamped_budget(spec.max_new_tokens, len(prompt_ids))
-        text, stats = generate_text(
-            self.model,
-            self.tokenizer,
-            prompt_ids,
-            kv_cache=self._kv_cache,
-            max_new_tokens=budget,
-            temperature=spec.temperature,
-            repetition_penalty=spec.repetition_penalty,
-            stop_strings=spec.stop_strings,
-        )
+        chunks, stats = self.stream(instruction, rail=spec)
+        text = "".join(chunks).strip()
         return SonResponse(
             text=text,
             rail=spec.name,
@@ -165,6 +155,48 @@ class FatherSonRuntime:
         rail: str | RailSpec | None = None,
     ) -> tuple[Iterator[str], dict]:
         spec = self.select_rail(instruction, rail)
+        from .response_style import requested_sentences, sentence_count
+        count = requested_sentences(instruction) if (
+            spec.name == "direct" and getattr(self.model, "response_profile", "raw") == "editor"
+        ) else None
+        if not count:
+            return self._stream_once(instruction, spec)
+
+        # Keep an explicit length request local to the generator. A complete
+        # draft is required to count sentences. Never edit a draft or use a key.
+        stats = {}
+
+        def drafts():
+            start = time.perf_counter()
+            best = ""
+            distance = count + 1
+            for attempt, prompt in enumerate((
+                instruction,
+                f"{instruction} Use exactly {count} complete sentences. Keep the original subject and include a concrete example when helpful.",
+                f"Respond in exactly {count} short sentences in a single paragraph. {instruction}",
+                f"{instruction} Write exactly {count} sentences in plain English. Make every sentence count.",
+            ), 1):
+                if attempt > 1 and len(self.tokenizer.encode(prompt, add_special_tokens=False)) + self._prefix_tokens + 16 >= self.max_seq_len:
+                    break
+                chunks, metrics = self._stream_once(prompt, spec)
+                draft = "".join(chunks).strip()
+                error = abs(sentence_count(draft) - count)
+                if draft and draft[-1] in ".!?" and error < distance:
+                    best, distance = draft, error
+                    stats.update(metrics)
+                if not best:
+                    best = draft
+                    stats.update(metrics)
+                if distance == 0:
+                    break
+            elapsed = max(1e-6, time.perf_counter() - start)
+            stats.update(attempts=attempt, elapsed_s=elapsed, ttft_ms=round(1000 * elapsed, 2),
+                         tok_per_sec=round(stats["tokens_generated"] / elapsed, 2))
+            yield best
+
+        return drafts(), stats
+
+    def _stream_once(self, instruction, spec):
         prompt_ids = self._prepare_ids_and_cache(instruction, spec.name)
         budget = self._clamped_budget(spec.max_new_tokens, len(prompt_ids))
         return stream_generate(
@@ -185,6 +217,7 @@ def main(argv=None) -> int:
         description="Local Father-Son native streaming runtime (zero transformers, zero wrapper).",
     )
     parser.add_argument("--model", required=True, help="Standalone .ike binary file, model directory, or bootstrap model ID")
+    parser.add_argument("--profile", choices=("editor", "plain", "brief", "raw"), default="editor")
     parser.add_argument("--int8", action="store_true", help="Enable dynamic int8 CPU quantization for faster laptop speed")
     parser.add_argument("--rail", choices=tuple(DEFAULT_RAILS.keys()), default=None)
     parser.add_argument("--prompt", default=None, help="Run a single prompt and exit")
@@ -193,10 +226,11 @@ def main(argv=None) -> int:
 
     from .training import configure_cpu_threads, resolve_device
     configure_cpu_threads(args.threads)
-    device = resolve_device("auto")
+    device = resolve_device("cpu" if args.int8 else "auto")
     model, tokenizer = load_sovereign_lm(args.model, device=device)
     if args.int8 and device.type == "cpu":
-        model = quantize_int8_cpu(model)
+        model = quantize_int8_cpu(model, inplace=True)
+    model.response_profile = args.profile
     runtime = FatherSonRuntime(model, tokenizer)
 
     if args.prompt:

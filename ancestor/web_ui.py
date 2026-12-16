@@ -1026,6 +1026,7 @@ def main(argv=None) -> int:
         description="Tomey General Company — IKE Sovereign Web Studio (White Edition, zero-HF).",
     )
     parser.add_argument("--model", default=None, help="Path to standalone .ike binary file (optional)")
+    parser.add_argument("--profile", choices=("editor", "plain", "brief", "raw"), default="editor")
     parser.add_argument("--int8", action="store_true", help="Enable dynamic int8 CPU quantization")
     parser.add_argument("--artifacts-dir", default=None, help="Directory with option-a-summary.json & ike-capability-exam.json")
     parser.add_argument("--host", default="127.0.0.1")
@@ -1046,6 +1047,7 @@ def main(argv=None) -> int:
         model, tokenizer = load_sovereign_lm(args.model, device=device)
         if args.int8 and device.type == "cpu":
             model = quantize_int8_cpu(model, inplace=True)
+        model.response_profile = args.profile
         runtime = FatherSonRuntime(model, tokenizer)
         model_label = Path(args.model).name
 

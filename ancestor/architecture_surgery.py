@@ -23,7 +23,7 @@ from .native_engine import SovereignConfig, SovereignLM, _tensor_to_raw_bytes
 @dataclass(frozen=True)
 class SurgerySpec:
     target_layers: int = 28
-    target_intermediate_size: int = 6016
+    target_intermediate_size: int = 6080
     allow_adjacent_drop: bool = False
     protect_first_layers: int = 3
     protect_last_layers: int = 3

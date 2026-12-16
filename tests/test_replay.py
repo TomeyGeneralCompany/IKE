@@ -68,3 +68,10 @@ class TestReplay(unittest.TestCase):
         self.assertEqual(stable_part("Hello\n## test", stops), "Hello\n## test")
         self.assertEqual(prefix("concise", "raw"), "")
         self.assertEqual(prefix("code", "plain"), "")
+
+    def test_requested_prose_length(self):
+        from ancestor.response_style import requested_sentences, sentence_count
+        self.assertEqual(requested_sentences("Write a 4-sentence summary"), 4)
+        self.assertEqual(requested_sentences("Use 2 sentences."), 2)
+        self.assertIsNone(requested_sentences("Tell me a story."))
+        self.assertEqual(sentence_count("Pi is about 3.14. Why?"), 2)

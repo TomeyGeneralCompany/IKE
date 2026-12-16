@@ -10,13 +10,13 @@ import urllib.request
 import zipfile
 
 REPO = "TomeyGeneralCompany/IKE"
-RELEASE = f"https://github.com/{REPO}/releases/download/ike-desktop-v1"
+RELEASE = f"https://github.com/{REPO}/releases/download/ike-desktop-v2-preview"
 NAME = "ike-sovereign.ike"
 LIMIT = 8 * 1024 ** 3
 
 
 def cache_path():
-    return Path.home() / ".ike" / "models" / NAME
+    return Path.home() / ".ike" / "models" / "v2-preview" / NAME
 
 
 def digest(path):
