@@ -77,3 +77,24 @@ class DesktopTest(unittest.TestCase):
         self.assertIn("Stopped", app.log.get("1.0", "end"))
         app.clear.invoke()
         self.assertNotIn("Hello world", app.log.get("1.0", "end-1c"))
+
+    def test_follow_up(self):
+        from types import SimpleNamespace
+        import sys
+        app = self.app
+        self.tokenizer = SimpleNamespace(encode=lambda text, **kwargs: list(text))
+        self.max_seq_len, self._prefix_tokens = 170, 4
+        self.select_rail = lambda question, mode: SimpleNamespace(max_new_tokens=30)
+        app.load("local.ike")
+        self.wait()
+        app.chat.set(True)
+        app.turns.append(("older", "x" * 300))
+        with patch.dict(sys.modules, {"ancestor.father_son": SimpleNamespace(RESPONSE_SUFFIX="response")}):
+            for prompt in ("Hello", "Continue"):
+                app.entry.insert("end", prompt)
+                app.send.invoke()
+                self.wait()
+        self.assertIn("IKE: Hello world", self.calls[-1][0])
+        self.assertNotIn("older", self.calls[-1][0])
+        app.clear.invoke()
+        self.assertEqual(app.turns, [])

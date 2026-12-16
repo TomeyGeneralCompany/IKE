@@ -1031,6 +1031,7 @@ def main(argv=None) -> int:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8770)
     parser.add_argument("--threads", type=int, default=0)
+    parser.add_argument("--open-browser", action="store_true")
     args = parser.parse_args(argv)
 
     runtime = None
@@ -1041,10 +1042,10 @@ def main(argv=None) -> int:
         from .training import configure_cpu_threads, resolve_device
 
         configure_cpu_threads(args.threads)
-        device = resolve_device("auto")
+        device = resolve_device("cpu" if args.int8 else "auto")
         model, tokenizer = load_sovereign_lm(args.model, device=device)
         if args.int8 and device.type == "cpu":
-            model = quantize_int8_cpu(model)
+            model = quantize_int8_cpu(model, inplace=True)
         runtime = FatherSonRuntime(model, tokenizer)
         model_label = Path(args.model).name
 
@@ -1055,8 +1056,13 @@ def main(argv=None) -> int:
         artifacts_dir=args.artifacts_dir,
     )
     server = create_server(state, host=args.host, port=args.port)
-    print(f"IKE Sovereign Web Studio (White Edition) running at http://{args.host}:{args.port} (model={model_label or 'none'})", flush=True)
+    print(f"IKE Sovereign Web Studio (White Edition) running at http://{args.host}:{server.server_port} (model={model_label or 'none'})", flush=True)
     try:
+        if args.open_browser and args.host == "127.0.0.1":
+            import webbrowser
+            threading.Thread(target=webbrowser.open,
+                             args=(f"http://127.0.0.1:{server.server_port}/",),
+                             daemon=True).start()
         server.serve_forever()
     except KeyboardInterrupt:
         pass

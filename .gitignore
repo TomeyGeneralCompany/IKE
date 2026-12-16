@@ -11,3 +11,4 @@ checkpoints/
 *.sqlite3
 *.db
 *.log
+*.ike

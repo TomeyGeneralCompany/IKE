@@ -5,6 +5,32 @@ Original, local-first neural intelligence with an owner-governed learning contro
 See [the binding architecture](docs/ARCHITECTURE.md) for the owner's six requirements
 and the replacement Section IX (Ancestor's intellectual constitution).
 
+## Talk to IKE
+
+Use Python 3.10+ with Tk. On Ubuntu or Zorin install prerequisites with `sudo apt install python3-tk python3-venv`. From a local checkout:
+
+- **Windows** — double-click **Talk-to-IKE.bat**.
+- **Linux or macOS** — run `sh Talk-to-IKE.sh`.
+- **Any platform** — run `python talk_to_ike.py`.
+
+The first launch installs missing dependencies in the checkout's .venv and needs internet. Put a single exported .ike file in the repository root or models/ to load it automatically. Otherwise click **Open .ike model**. Wait for **Ready**, type a question and press Enter. Try “Remember the word maple.” and then “Which word did I give you?” with **Include recent replies** checked. Clear removes conversation history. Stop and failed prompts are excluded from follow-ups.
+
+Other local test options:
+
+    python talk_to_ike.py --web --model models/ike-sovereign.ike
+    python talk_to_ike.py --model models/ike-sovereign.ike --prompt "What is 17 times 19?"
+
+Web Studio opens in your browser on localhost. Keep the terminal open and press Ctrl+C to stop the server.
+
+### If you don't have an .ike file
+
+The cloud training workflow's checkpoint artifact list omits the standalone .ike export. Renaming a .pt file won't convert it. If you already have the exported file, skip this section. To build a **new** model locally from the published corpus, activate the environment created by the launcher and run the following from the project root. This downloads base weights and performs resource-intensive training. Use fresh output directories.
+
+    python -m ancestor.public_library --source published_library --data data/chat-library
+    python -m ancestor.public_training_setup --data data/chat-library --out data/chat-inputs
+    python -m ancestor.base_transfer rewrite --data data/chat-library --governance data/chat-inputs/governance.json --out runs/chat
+    python talk_to_ike.py --model runs/chat/ike-sovereign.ike
+
 ## IKE desktop console
 
 With Python 3.10+ and Tk installed (on Ubuntu or Zorin, `sudo apt install python3-tk python3-venv`), run from the repository root:
@@ -21,7 +47,7 @@ Alternatively run `python -m ancestor.desktop` in the environment. Choose **Open
 CPU INT8 applies when opening the model. Otherwise IKE selects the device automatically.
 Use Enter to send and Shift+Enter for a new line. Auto delegates mode choice to FatherSonRuntime. Direct, Concise, Deep and Code select a specific response mode. Stop takes effect on the next streamed chunk.
 
-Prompts are independent. The transcript stays in memory until cleared, a different model is loaded or the window closes. Export text saves a local copy. No training is started.
+Prompts are independent by default. Enable **Include recent replies** to include complete prior exchanges that fit in the context window. The transcript stays in memory until cleared, a different model is loaded or the window closes. Export text saves a local copy. No training is started.
 
 ## From scratch
 

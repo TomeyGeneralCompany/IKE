@@ -24,6 +24,28 @@ def load_runtime(filename, int8):
     return FatherSonRuntime(model, tokenizer), str(device)
 
 
+def conversation_prompt(runtime, question, turns, mode):
+    """Fit complete exchanges, reserving the selected response budget."""
+    from .father_son import RESPONSE_SUFFIX
+    spec = runtime.select_rail(question, mode)
+    limit = runtime.max_seq_len - runtime._prefix_tokens
+
+    def size(text):
+        return len(runtime.tokenizer.encode(text + RESPONSE_SUFFIX, add_special_tokens=False))
+
+    if size(question) >= limit:
+        raise ValueError("Question exceeds the model context. Shorten it and try again.")
+    prompt = question
+    previous = ""
+    for user, reply in reversed(turns):
+        previous = f"User: {user}\nIKE: {reply}\n" + previous
+        candidate = f"Conversation so far:\n{previous}\nCurrent question: {question}"
+        if size(candidate) + spec.max_new_tokens > limit:
+            break
+        prompt = candidate
+    return prompt, spec
+
+
 def worker(jobs, results, stop, loader):
     """Only this thread owns the model, including its mutable KV cache."""
     runtime = None
@@ -38,7 +60,10 @@ def worker(jobs, results, stop, loader):
                 results.put(("ready", f"{Path(text).name}   /   {device.upper()}" +
                              (" INT8" if option else "")))
                 continue
-            stream, stats = runtime.stream(text, rail=option)
+            question, turns = text
+            if turns:
+                question, option = conversation_prompt(runtime, question, turns, option)
+            stream, stats = runtime.stream(question, rail=option)
             try:
                 for chunk in stream:
                     if stop.is_set():
@@ -129,7 +154,13 @@ class Desktop:
         self.entry.pack(side="left", fill="x", expand=True)
         self.entry.bind("<Return>", self.submit)
         self.entry.bind("<Shift-Return>", self.newline)
-        label(row(), "Enter to send   ·   Shift+Enter for a new line   ·   Each prompt runs independently").pack(pady=(0, 6))
+        footer = row()
+        self.chat = tk.BooleanVar(value=False)
+        self.memory = tk.Checkbutton(footer, text="Include recent replies", variable=self.chat,
+                                     bg=BG, fg=INK, selectcolor=PANEL, activebackground=BG,
+                                     activeforeground=INK, highlightthickness=0)
+        self.memory.pack(side="left")
+        label(footer, "Enter to send   ·   Shift+Enter for a new line").pack(side="right")
         self.reset()
         self.idle()
         Thread(target=worker, args=(self.jobs, self.results, self.stop, loader),
@@ -145,6 +176,7 @@ class Desktop:
             self.log.see("end")
 
     def reset(self):
+        self.turns = []
         self.log.configure(state="normal")
         self.log.delete("1.0", "end")
         self.log.configure(state="disabled")
@@ -180,7 +212,7 @@ class Desktop:
     def start(self, kind, text, option):
         self.busy = True
         self.stop.clear()
-        for widget in (self.open, self.quant, self.clear, self.mode):
+        for widget in (self.open, self.quant, self.clear, self.memory, self.mode):
             widget.configure(state="disabled")
         if kind == "load":
             self.status.config(text="Loading model…")
@@ -197,7 +229,7 @@ class Desktop:
 
     def idle(self):
         self.busy = False
-        for widget in (self.open, self.quant, self.clear):
+        for widget in (self.open, self.quant, self.clear, self.memory):
             widget.configure(state="normal")
         self.mode.configure(state="readonly")
         self.send.config(text="Send", command=self.submit, bg=TEAL, fg=BG,
@@ -216,7 +248,9 @@ class Desktop:
             self.add(prompt + "\n")
             self.add("IKE   /   " + mode.upper() + "\n", "IKE")
             self.log.see("end")
-            self.start("ask", prompt, None if mode == "Auto" else mode.lower())
+            self.question, self.answer = prompt, ""
+            turns = tuple(self.turns) if self.chat.get() else ()
+            self.start("ask", (prompt, turns), None if mode == "Auto" else mode.lower())
         return "break"
 
     def poll(self):
@@ -226,6 +260,7 @@ class Desktop:
             except Empty:
                 break
             if kind == "chunk":
+                self.answer += value
                 self.add(value)
                 continue
             if kind == "ready":
@@ -242,6 +277,8 @@ class Desktop:
                 self.log.see("end")
             else:
                 self.add("\n")
+                if value is not None and self.answer.strip():
+                    self.turns.append((self.question, self.answer))
                 metrics = ("Stopped" if value is None else
                            f"{value['tokens_generated']} tokens   ·   {value['tok_per_sec']} tok/s"
                            f"   ·   {value['ttft_ms']} ms to first token")
