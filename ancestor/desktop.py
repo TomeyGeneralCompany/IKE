@@ -56,7 +56,16 @@ def worker(jobs, results, stop, loader):
         try:
             if kind == "load":
                 runtime = None
-                runtime, device = loader(text, option)
+                if text is None or str(text).lower().endswith(".zip"):
+                    from .model_store import cache_path, fetch, install
+                    def report(message):
+                        results.put(("progress", message))
+                    if text is None:
+                        text = fetch(report, stop)
+                    else:
+                        report("Verifying local model archive…")
+                        text = install(Path(text), cache_path())
+                runtime, device = loader(str(text), option)
                 results.put(("ready", f"{Path(text).name}   /   {device.upper()}" +
                              (" INT8" if option else "")))
                 continue
@@ -119,7 +128,9 @@ class Desktop:
         button(header, "Export text", self.export).pack(side="right", padx=6)
 
         models = row()
-        self.open = button(models, "Open .ike model", self.choose, True)
+        self.get_model = button(models, "Get IKE", lambda: self.load(None), True)
+        self.get_model.pack(side="left", padx=(0, 6))
+        self.open = button(models, "Open .ike / ZIP", self.choose)
         self.open.pack(side="left")
         self.int8 = tk.BooleanVar(value=False)
         self.quant = tk.Checkbutton(models, text="CPU INT8", variable=self.int8,
@@ -155,7 +166,7 @@ class Desktop:
         self.entry.bind("<Return>", self.submit)
         self.entry.bind("<Shift-Return>", self.newline)
         footer = row()
-        self.chat = tk.BooleanVar(value=False)
+        self.chat = tk.BooleanVar(value=True)
         self.memory = tk.Checkbutton(footer, text="Include recent replies", variable=self.chat,
                                      bg=BG, fg=INK, selectcolor=PANEL, activebackground=BG,
                                      activeforeground=INK, highlightthickness=0)
@@ -184,7 +195,7 @@ class Desktop:
             self.add(self.model.cget("text") + "\n", "note")
         else:
             self.add("Test a local model\n", "IKE")
-            self.add("Open an exported .ike file to begin. For CPU quantization, select CPU INT8 before opening the file.\n")
+            self.add("Get IKE installs the model once. You can also open a local .ike file or a trusted ike-chat-model ZIP.\n")
 
     def export(self):
         path = filedialog.asksaveasfilename(defaultextension=".txt", initialfile="IKE-session.txt")
@@ -196,7 +207,7 @@ class Desktop:
 
     def choose(self):
         path = filedialog.askopenfilename(title="Open local IKE weights",
-                                          filetypes=[("IKE model", "*.ike")])
+                                          filetypes=[("IKE weights", "*.ike *.zip")])
         if path:
             if self.loaded and not messagebox.askokcancel(
                     "Switch model", "Unload this model and clear the transcript? Export first to keep a copy."):
@@ -206,17 +217,20 @@ class Desktop:
 
     def load(self, path):
         self.loaded = False
-        self.model.config(text=Path(path).name)
+        self.model.config(text=Path(path).name if path else "Preparing IKE…")
         self.start("load", path, self.int8.get())
 
     def start(self, kind, text, option):
         self.busy = True
         self.stop.clear()
-        for widget in (self.open, self.quant, self.clear, self.memory, self.mode):
+        for widget in (self.get_model, self.open, self.quant, self.clear, self.memory, self.mode):
             widget.configure(state="disabled")
         if kind == "load":
             self.status.config(text="Loading model…")
-            self.send.config(state="disabled")
+            if text is None:
+                self.send.config(text="Cancel", state="normal", command=self.cancel)
+            else:
+                self.send.config(state="disabled")
         else:
             self.status.config(text="Generating…")
             self.send.config(text="Stop", command=self.cancel, bg=RED, fg="white")
@@ -231,6 +245,7 @@ class Desktop:
         self.busy = False
         for widget in (self.open, self.quant, self.clear, self.memory):
             widget.configure(state="normal")
+        self.get_model.config(state="disabled" if self.loaded else "normal")
         self.mode.configure(state="readonly")
         self.send.config(text="Send", command=self.submit, bg=TEAL, fg=BG,
                          state="normal" if self.loaded else "disabled")
@@ -259,6 +274,9 @@ class Desktop:
                 kind, value = self.results.get_nowait()
             except Empty:
                 break
+            if kind == "progress":
+                self.add(value + "\n", "note")
+                continue
             if kind == "chunk":
                 self.answer += value
                 self.add(value)
@@ -296,6 +314,7 @@ class Desktop:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--choose", action="store_true", help="Start with the local file picker")
     parser.add_argument("--model", help="Local .ike file to load on startup")
     parser.add_argument("--int8", action="store_true", help="Use in-place CPU INT8 quantization")
     args = parser.parse_args()
@@ -304,6 +323,10 @@ def main():
     app.int8.set(args.int8)
     if args.model:
         app.load(args.model)
+    elif not args.choose:
+        from .model_store import cache_path
+        path = cache_path()
+        app.load(path if path.is_file() else None)
     root.mainloop()
 
 

@@ -57,6 +57,7 @@ class DesktopTest(unittest.TestCase):
         app.load("local.ike")
         self.wait()
         self.assertTrue(app.loaded)
+        app.chat.set(False)
         app.mode.set("Deep")
         app.entry.insert("end", "test")
         app.send.invoke()
@@ -98,3 +99,11 @@ class DesktopTest(unittest.TestCase):
         self.assertNotIn("older", self.calls[-1][0])
         app.clear.invoke()
         self.assertEqual(app.turns, [])
+
+    def test_first_launch(self):
+        with patch("ancestor.model_store.fetch", return_value=Path("installed.ike")):
+            self.app.get_model.invoke()
+            self.wait()
+        self.assertTrue(self.app.chat.get())
+        self.assertTrue(self.app.loaded)
+        self.assertEqual(self.calls, [("installed.ike", False)])

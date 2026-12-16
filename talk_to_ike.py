@@ -45,13 +45,25 @@ def main():
     args = parser.parse_args()
     model = find_model(args.model)
     desktop = not args.web and args.prompt is None
-    if not desktop and model is None:
-        parser.error("Specify --model FILE or put exactly one .ike file in models/ or the repo root.")
+
     if args.prompt is not None and not args.prompt.strip():
         parser.error("Enter a non-empty prompt.")
+    choose = False
+    if model is None:
+        from ancestor.model_store import cache_path, fetch
+        if any(p.is_file() for folder in (ROOT, ROOT / "models") for p in folder.glob("*.ike")):
+            choose = True
+            if not desktop:
+                parser.error("Several models found. Select one with --model FILE.")
+        elif cache_path().is_file():
+            model = cache_path()
+        elif not desktop:
+            model = fetch()
     python = environment(desktop)
     module = "desktop" if desktop else ("web_ui" if args.web else "father_son")
     command = [python, "-m", "ancestor." + module]
+    if choose:
+        command.append("--choose")
     if model:
         command.extend(["--model", str(model)])
     if args.int8:
