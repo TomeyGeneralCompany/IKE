@@ -40,8 +40,8 @@ class RailSpec:
 
 
 DEFAULT_RAILS: dict[str, RailSpec] = {
-    "concise": RailSpec(name="concise", max_new_tokens=32, temperature=0.0, repetition_penalty=1.04),
-    "code": RailSpec(name="code", max_new_tokens=180, temperature=0.0, repetition_penalty=1.02),
+    "concise": RailSpec(name="concise", max_new_tokens=24, temperature=0.0, repetition_penalty=1.0),
+    "code": RailSpec(name="code", max_new_tokens=180, temperature=0.0, repetition_penalty=1.0),
     "direct": RailSpec(name="direct", max_new_tokens=130, temperature=0.0, repetition_penalty=1.10),
     "deep": RailSpec(name="deep", max_new_tokens=220, temperature=0.0, repetition_penalty=1.10),
 }

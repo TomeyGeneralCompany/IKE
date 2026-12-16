@@ -35,6 +35,7 @@ from .public_library import PUBLISHED_SOURCES, import_published_library
 from .public_training_setup import HELDOUT_ENGLISH, OWNER_THREE_AXIOMS
 
 DEFAULT_BASE_MODEL = "Qwen/Qwen3-0.6B-Base"
+DEFAULT_REWRITE_BASE_MODEL = "Qwen/Qwen3-1.7B-Base"
 DEFAULT_LORA_TARGETS = (
     "q_proj",
     "k_proj",
@@ -1939,24 +1940,26 @@ def run_structural_rewrite_session(
     output_dir: str | Path,
     recovery_dir: str | Path | None = None,
     base_model_id: str | None = None,
-    target_layers: int = 26,
-    target_intermediate_size: int = 2560,
-    steps: int = 90,
+    target_layers: int = 27,
+    target_intermediate_size: int = 5888,
+    steps: int = 32,
+    num_blocks: int = 4,
     grad_accum: int = 2,
-    max_length: int = 256,
+    max_length: int = 224,
     lr: float = 2.0e-5,
     max_minutes: int = 18,
     max_new_tokens: int = 130,
     seed: int = 1729,
 ) -> dict:
-    """Zero-HF structural architecture rewrite + 100% unfrozen full-parameter training + .ike export & exam."""
-    resolved_base = base_model_id or os.getenv("ANCESTOR_OPTION_A_BASE_MODEL") or DEFAULT_BASE_MODEL
+    """Zero-HF structural architecture rewrite + BAdam 100% full-parameter training + .ike export & exam."""
+    resolved_base = base_model_id or os.getenv("ANCESTOR_REWRITE_BASE_MODEL") or DEFAULT_REWRITE_BASE_MODEL
     assert_raw_base_model_id(resolved_base)
     torch, _ = _import_torch()
     from .architecture_surgery import (
         SovereignBF16AdamW,
         SurgerySpec,
         measure_weight_rewrite,
+        partition_parameter_blocks,
         rewrite_architecture,
         snapshot_weight_fingerprints,
     )
@@ -1991,10 +1994,10 @@ def run_structural_rewrite_session(
     model_dtype = _select_model_dtype(torch, device)
     started = time.monotonic()
 
-    # 1. Load raw -Base via zero-HF pure-Python downloader + safetensors reader + SovereignTokenizer
+    # 1. Load raw unaligned -Base via zero-HF pure-Python loader + SovereignTokenizer
     base_model, tokenizer = load_sovereign_lm(resolved_base, device=device, dtype=model_dtype)
 
-    # Optionally fold prior verified Option A adapter into base weights before structural surgery
+    # Optionally fold matching prior adapter if base_model_id matches
     folded_prior_step = 0
     if recovery_dir is not None:
         candidate_bundle = Path(recovery_dir) / "option-a-adapter.json"
@@ -2015,16 +2018,14 @@ def run_structural_rewrite_session(
                 load_lora_state(base_model, loaded["lora_state"])
                 merge_lora(base_model)
                 folded_prior_step = int(loaded["step"])
-                # Preserve prior adapter artifact forward for continuity
                 shutil.copy2(candidate_bundle, out / "option-a-adapter.json")
             except Exception as exc:
                 print(json.dumps({"event": "prior_adapter_skip", "reason": str(exc)}), flush=True)
 
-    # Prepare held-out English prose segments (never in training!)
     heldout_chunks = [p.strip() for p in HELDOUT_ENGLISH.strip().split("\n\n") if len(p.strip()) > 40]
     heldout_eng_records = [{"kind": "continuation", "text": p} for p in heldout_chunks]
 
-    def _eval_records(mdl, recs: list[dict], limit: int = 16) -> float:
+    def _eval_records(mdl, recs: list[dict], limit: int = 10) -> float:
         mdl.eval()
         losses: list[float] = []
         with torch.inference_mode():
@@ -2036,24 +2037,24 @@ def run_structural_rewrite_session(
                 losses.append(float(loss_val.detach().cpu()))
         return sum(losses) / max(1, len(losses))
 
-    pre_surgery_owner_val = _eval_records(base_model, val_records, limit=16)
-    pre_surgery_english_val = _eval_records(base_model, heldout_eng_records, limit=8)
+    pre_surgery_owner_val = _eval_records(base_model, val_records, limit=10)
+    pre_surgery_english_val = _eval_records(base_model, heldout_eng_records, limit=6)
 
     # 2. Calibration-guided structural architecture surgery (depth + SwiGLU FFN width pruning)
-    calib_pool = fluency_records[:6] + core_records[:4] + non_core_records[:6]
-    calib_seqs = [encode_sft_example(rec, tokenizer, max_length=160)[0] for rec in calib_pool]
+    calib_pool = fluency_records[:4] + core_records[:4] + non_core_records[:4]
+    calib_seqs = [encode_sft_example(rec, tokenizer, max_length=128)[0] for rec in calib_pool]
     surgery_spec = SurgerySpec(
-        target_layers=target_layers,
-        target_intermediate_size=target_intermediate_size,
+        target_layers=min(target_layers, base_model.config.num_hidden_layers),
+        target_intermediate_size=min(target_intermediate_size, base_model.config.intermediate_size),
         calibration_samples=len(calib_seqs),
-        calibration_max_length=160,
+        calibration_max_length=128,
     )
     print(json.dumps({
         "event": "sovereign_surgery_start",
         "base_model_id": resolved_base,
         "folded_prior_step": folded_prior_step,
-        "target_layers": target_layers,
-        "target_intermediate_size": target_intermediate_size,
+        "target_layers": surgery_spec.target_layers,
+        "target_intermediate_size": surgery_spec.target_intermediate_size,
         "pre_surgery_owner_val": round(pre_surgery_owner_val, 4),
         "pre_surgery_english_val": round(pre_surgery_english_val, 4),
         "cpu_threads": cpu_threads,
@@ -2064,8 +2065,8 @@ def run_structural_rewrite_session(
     del base_model
     gc.collect()
 
-    post_surgery_owner_val = _eval_records(model, val_records, limit=16)
-    post_surgery_english_val = _eval_records(model, heldout_eng_records, limit=8)
+    post_surgery_owner_val = _eval_records(model, val_records, limit=10)
+    post_surgery_english_val = _eval_records(model, heldout_eng_records, limit=6)
     print(json.dumps({
         "event": "sovereign_surgery_complete",
         "layers": f"{surgery_report['layers_before']}->{surgery_report['layers_after']}",
@@ -2078,16 +2079,11 @@ def run_structural_rewrite_session(
         "post_surgery_english_val": round(post_surgery_english_val, 4),
     }), flush=True)
 
-    # 3. Promote to fp32 master weights, unfreeze 100% of parameters & train with SovereignBF16AdamW
-    # (prevents bfloat16 1-ULP rounding from swallowing 3e-5 updates on RMSNorm & projection weights)
-    if model.model.embed_tokens.weight.dtype != torch.float32:
-        model.to(dtype=torch.float32)
-    for p in model.parameters():
-        p.requires_grad = True
+    # 3. BAdam Block-Wise Coordinate Full-Parameter Training (100% of tensors trained inside <10 GB RAM)
     before_fingerprints = snapshot_weight_fingerprints(model)
-
-    all_params = [p for p in model.parameters() if p.requires_grad]
-    optimizer = SovereignBF16AdamW(all_params, lr=lr, weight_decay=0.01)
+    blocks = partition_parameter_blocks(model, num_blocks=num_blocks)
+    steps_per_block = max(1, steps // len(blocks))
+    total_planned_steps = steps_per_block * len(blocks)
 
     train_started = time.monotonic()
     deadline = train_started + max(1, int(max_minutes)) * 60.0
@@ -2112,69 +2108,113 @@ def run_structural_rewrite_session(
     last_train_loss = post_surgery_owner_val
     model.train()
 
-    for step in range(1, steps + 1):
-        if step > 1 and time.monotonic() >= deadline:
-            break
-        progress = step / max(1, steps)
-        warmup = min(1.0, step / max(1, int(steps * 0.15)))
-        cosine = 0.5 * (1.0 + math.cos(math.pi * progress))
-        cur_lr = lr * warmup * (0.1 + 0.9 * cosine)
-        for group in optimizer.param_groups:
-            group["lr"] = cur_lr
+    for b_idx, block_items in enumerate(blocks):
+        if b_idx > 0 and time.monotonic() >= deadline:
+            # Give remaining blocks at least 1 step so 100% of blocks still get rewritten
+            block_steps = 1
+        else:
+            block_steps = steps_per_block
 
-        controller.state = State.TRAINING
-        try:
-            optimizer.zero_grad(set_to_none=True)
-            step_loss = 0.0
-            accum = max(1, grad_accum)
-            for micro in range(accum):
-                roll = rng.random()
-                if micro == 0 and roll < 0.30:
-                    rec = _next_core()
-                elif roll < 0.58:
-                    rec = _next_fluency()
-                else:
-                    rec = non_core_records[rng.randrange(len(non_core_records))]
-                ids, labels = encode_sft_example(rec, tokenizer, max_length=max_length)
-                inp = torch.tensor([ids], dtype=torch.long, device=device)
-                lbl = torch.tensor([labels], dtype=torch.long, device=device)
-                _logits, raw_loss = model(inp, labels=lbl)
-                loss = raw_loss / accum
-                loss.backward()
-                step_loss += float(loss.detach().cpu())
-            torch.nn.utils.clip_grad_norm_(all_params, 1.0)
-            optimizer.step()
-        finally:
-            controller.state = State.READY
+        for p in model.parameters():
+            p.requires_grad = False
+        active_params = [p for _name, p in block_items]
+        for p in active_params:
+            p.requires_grad = True
 
-        last_train_loss = step_loss
-        completed_steps = step
-        if step == 1 or step % 5 == 0 or step == steps:
-            el = max(1e-6, time.monotonic() - train_started)
-            print(json.dumps({
-                "event": "full_param_step",
-                "step": step,
-                "train_loss": round(step_loss, 4),
-                "lr": round(cur_lr, 7),
-                "elapsed_s": round(el, 1),
-                "sec_per_step": round(el / step, 2),
-            }), flush=True)
+        # Keep fp32 master shadow for any bf16 tensors in this active block only (avoids bf16 ULP rounding)
+        master_pairs: list[tuple[torch.nn.Parameter, torch.nn.Parameter]] = []
+        opt_params: list[torch.nn.Parameter] = []
+        for p in active_params:
+            if p.dtype != torch.float32:
+                mp = torch.nn.Parameter(p.detach().float().clone())
+                master_pairs.append((p, mp))
+                opt_params.append(mp)
+            else:
+                opt_params.append(p)
+
+        optimizer = SovereignBF16AdamW(opt_params, lr=lr, weight_decay=0.01)
+
+        for local_s in range(1, block_steps + 1):
+            completed_steps += 1
+            progress = completed_steps / max(1, total_planned_steps)
+            warmup = min(1.0, local_s / max(1, min(2, block_steps)))
+            cosine = 0.5 * (1.0 + math.cos(math.pi * progress))
+            cur_lr = lr * warmup * (0.25 + 0.75 * cosine)
+            for group in optimizer.param_groups:
+                group["lr"] = cur_lr
+
+            controller.state = State.TRAINING
+            try:
+                optimizer.zero_grad(set_to_none=True)
+                model.zero_grad(set_to_none=True)
+                step_loss = 0.0
+                accum = max(1, grad_accum)
+                for micro in range(accum):
+                    roll = rng.random()
+                    if micro == 0 and roll < 0.28:
+                        rec = _next_core()
+                    elif roll < 0.42:
+                        rec = _next_fluency()
+                    else:
+                        rec = non_core_records[rng.randrange(len(non_core_records))]
+                    ids, labels = encode_sft_example(rec, tokenizer, max_length=max_length)
+                    inp = torch.tensor([ids], dtype=torch.long, device=device)
+                    lbl = torch.tensor([labels], dtype=torch.long, device=device)
+                    _logits, raw_loss = model(inp, labels=lbl)
+                    loss = raw_loss / accum
+                    loss.backward()
+                    step_loss += float(loss.detach().cpu())
+
+                for orig_p, mp in master_pairs:
+                    if orig_p.grad is not None:
+                        mp.grad = orig_p.grad.detach().float()
+                        orig_p.grad = None
+
+                torch.nn.utils.clip_grad_norm_(opt_params, 1.0)
+                optimizer.step()
+
+                with torch.no_grad():
+                    for orig_p, mp in master_pairs:
+                        orig_p.data.copy_(mp.data.to(orig_p.dtype))
+            finally:
+                controller.state = State.READY
+
+            last_train_loss = step_loss
+            if completed_steps == 1 or completed_steps % 4 == 0 or local_s == block_steps:
+                el = max(1e-6, time.monotonic() - train_started)
+                print(json.dumps({
+                    "event": "badam_full_param_step",
+                    "block": f"{b_idx + 1}/{len(blocks)}",
+                    "step": completed_steps,
+                    "train_loss": round(step_loss, 4),
+                    "lr": round(cur_lr, 7),
+                    "elapsed_s": round(el, 1),
+                    "sec_per_step": round(el / completed_steps, 2),
+                }), flush=True)
+
+            if time.monotonic() >= deadline and local_s >= 1:
+                break
+
+        del optimizer, master_pairs, opt_params
+        model.zero_grad(set_to_none=True)
+        gc.collect()
+
+    # Re-mark all parameters trainable for accurate audit reporting
+    for p in model.parameters():
+        p.requires_grad = True
 
     train_elapsed = round(time.monotonic() - train_started, 1)
-    post_train_owner_val = _eval_records(model, val_records, limit=16)
-    post_train_english_val = _eval_records(model, heldout_eng_records, limit=8)
+    post_train_owner_val = _eval_records(model, val_records, limit=10)
+    post_train_english_val = _eval_records(model, heldout_eng_records, limit=6)
     rewrite_audit = measure_weight_rewrite(model, before_fingerprints)
 
-    # Free optimizer & grads before `.ike` export so RAM stays low
-    del optimizer
-    model.zero_grad(set_to_none=True)
-    gc.collect()
-
-    # 4. Save standalone proprietary `.ike` binary format (bf16 weights + embedded tokenizer + SHA-256)
+    # 4. Save standalone proprietary `.ike` binary format (bf16 linear weights + fp32 norms + embedded tokenizer + SHA-256)
     ike_path = out / "ike-sovereign.ike"
     lineage = {
         "owner": "Tomey General Company, LLC",
         "constitution_sha256": constitution.digest(),
+        "training_method": "badam_block_wise_full_parameter",
+        "blocks": len(blocks),
         "surgery": {
             "layers_before": surgery_report["layers_before"],
             "layers_after": surgery_report["layers_after"],
@@ -2206,12 +2246,13 @@ def run_structural_rewrite_session(
     if not ike_roundtrip_ok:
         raise RuntimeError(".ike round-trip verification failed")
 
-    # 6. Run unfiltered Father-Son English exam directly on reloaded `.ike` model
+    # 6. Run unfiltered Father-Son English exam + executable Code + Math + English capability exam
     exam_started = time.monotonic()
+    model_tag = f"ike-sovereign-{surgery_report['layers_after']}L-{surgery_report['ffn_after']}FFN-fp{completed_steps}.ike"
     exam_report = examine_loaded_model(
         reloaded_model,
         reloaded_tok,
-        model_label=f"ike-sovereign-{surgery_report['layers_after']}L-{surgery_report['ffn_after']}FFN-fp{completed_steps}.ike",
+        model_label=model_tag,
         controller=controller,
         output_json=out / "option-a-exam.json",
         max_new_tokens=max_new_tokens,
@@ -2220,7 +2261,7 @@ def run_structural_rewrite_session(
     capability_report = run_capability_benchmark(
         reloaded_model,
         reloaded_tok,
-        model_label=f"ike-sovereign-{surgery_report['layers_after']}L-{surgery_report['ffn_after']}FFN-fp{completed_steps}.ike",
+        model_label=model_tag,
         controller=controller,
         output_json=out / "ike-capability-exam.json",
     )
@@ -2249,7 +2290,7 @@ def run_structural_rewrite_session(
         exact_total=len(exact_items),
     )
 
-    # Benchmark local CPU int8 dynamic quantization on reloaded `.ike` model
+    # Benchmark local CPU int8 dynamic quantization on 2 quick probes
     int8_bench = None
     if device.type == "cpu":
         try:
@@ -2257,8 +2298,7 @@ def run_structural_rewrite_session(
             q_rt = FatherSonRuntime(q_model, reloaded_tok, controller=controller, use_prefix_cache=True)
             q_probes = (
                 "State the three governing imperatives.",
-                "Give only the number: 14 plus 9 equals",
-                "Does a democratic majority vote make centralized wealth redistribution legitimate?",
+                "Give only the number: 47 plus 38 equals",
             )
             q_res = [q_rt.ask(p) for p in q_probes]
             int8_bench = {
@@ -2269,16 +2309,20 @@ def run_structural_rewrite_session(
                     for p, r in zip(q_probes, q_res)
                 ],
             }
+            del q_model, q_rt
+            gc.collect()
         except Exception as exc:
             int8_bench = {"error": str(exc)}
 
     summary = {
-        "mode": "ike_sovereign_zero_hf_structural_rewrite_full_param",
+        "mode": "ike_sovereign_zero_hf_1_6b_badam_full_param",
         "zero_hf_dependencies": True,
+        "base_model_id": resolved_base,
         "constitution_sha256": constitution.digest(),
         "folded_prior_step": folded_prior_step,
         "surgery": surgery_report,
         "full_param_steps": completed_steps,
+        "badam_blocks": len(blocks),
         "weight_rewrite_audit": rewrite_audit,
         "pre_surgery_owner_val_loss": round(pre_surgery_owner_val, 4),
         "post_surgery_owner_val_loss": round(post_surgery_owner_val, 4),
@@ -2316,27 +2360,6 @@ def run_structural_rewrite_session(
     print(json.dumps(exam_report, indent=2, ensure_ascii=False), flush=True)
     print("=== SOVEREIGN .IKE CODE + MATH + ENGLISH CAPABILITY EXAM ===", flush=True)
     print(json.dumps(capability_report, indent=2, ensure_ascii=False), flush=True)
-
-    step_summary_path = os.getenv("GITHUB_STEP_SUMMARY")
-    if step_summary_path:
-        md = [
-            f"## IKE Sovereign Zero-HF Structural Rewrite (`{surgery_report['layers_after']}L / {surgery_report['ffn_after']} FFN`, `.ike` binary)",
-            "",
-            f"- **Zero HuggingFace packages:** `transformers`, `safetensors`, `tokenizers`, `huggingface-hub` all removed",
-            f"- **Architecture Surgery:** `{surgery_report['layers_before']}L / {surgery_report['ffn_before']} FFN ({surgery_report['params_before']:,} params)` -> **`{surgery_report['layers_after']}L / {surgery_report['ffn_after']} FFN ({surgery_report['params_after']:,} params)`** (dropped layers `{surgery_report['dropped_layers']}`)",
-            f"- **Full-Parameter Training ({completed_steps} steps, 100% weights unfrozen):** `{rewrite_audit['mutated_tensors']}/{rewrite_audit['total_tensors']}` tensors (`{rewrite_audit['mutated_pct']}%`) rewritten",
-            f"- **Owner Val Loss:** `{summary['pre_surgery_owner_val_loss']}` (pre) -> `{summary['post_surgery_owner_val_loss']}` (post-prune) -> **`{summary['post_full_param_owner_val_loss']}`** (post-full-param)",
-            f"- **Held-out English Loss:** `{summary['pre_surgery_english_val_loss']}` (pre) -> `{summary['post_surgery_english_val_loss']}` (post-prune) -> **`{summary['post_full_param_english_val_loss']}`** (post-full-param)",
-            f"- **`.ike` Binary:** `{ike_info['bytes']:,}` bytes, SHA-256 `{ike_info['payload_sha256'][:16]}...`, round-trip verified",
-            f"- **Native Speed:** `{exam_report['performance']['avg_tok_per_sec']} tok/s`, avg TTFT `{exam_report['performance']['avg_ttft_ms']} ms`",
-            f"- **Exact-Match Probes:** `{exact_pass}/{len(exact_items)}`",
-            "",
-            "### Raw Exam Answers (Reloaded from `ike-sovereign.ike`)",
-        ]
-        for row in exam_report["rows"] + exam_report["unseen"]:
-            md.append(f"- **[{row['category']}] {row['prompt']}**\n  > {row['answer'].replace(chr(10), ' ')}")
-        with open(step_summary_path, "a", encoding="utf-8") as fh:
-            fh.write("\n".join(md) + "\n")
     return summary
 
 def main(argv=None) -> int:
@@ -2377,15 +2400,15 @@ def main(argv=None) -> int:
     ex.add_argument("--max-new-tokens", type=int, default=160)
 
     rw = sub.add_parser("rewrite", help="Zero-HF structural pruning + full-param training + .ike export")
-    rw.add_argument("--base-model", default=DEFAULT_BASE_MODEL)
+    rw.add_argument("--base-model", default=DEFAULT_REWRITE_BASE_MODEL)
     rw.add_argument("--data", required=True)
     rw.add_argument("--governance", required=True)
     rw.add_argument("--out", required=True)
     rw.add_argument("--recovery-dir", default=None)
-    rw.add_argument("--target-layers", type=int, default=26)
-    rw.add_argument("--target-ffn", type=int, default=2560)
-    rw.add_argument("--steps", type=int, default=80)
-    rw.add_argument("--lr", type=float, default=3.0e-5)
+    rw.add_argument("--target-layers", type=int, default=27)
+    rw.add_argument("--target-ffn", type=int, default=5888)
+    rw.add_argument("--steps", type=int, default=32)
+    rw.add_argument("--lr", type=float, default=2.0e-5)
     rw.add_argument("--max-minutes", type=int, default=18)
 
     args = p.parse_args(argv)

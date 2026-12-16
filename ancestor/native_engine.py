@@ -130,7 +130,7 @@ class RMSNorm(nn.Module):
         orig_dtype = x.dtype
         xf = x.float()
         inv_rms = torch.rsqrt(xf.pow(2).mean(dim=-1, keepdim=True) + self.eps)
-        return (xf * inv_rms).to(orig_dtype) * self.weight
+        return (xf * inv_rms * self.weight.float()).to(orig_dtype)
 
 
 def _rotate_half(x: torch.Tensor) -> torch.Tensor:
@@ -898,7 +898,7 @@ def save_ike_model(
     # Pass 1: build header metadata + compute exact payload SHA-256 with minimal peak RAM
     for name, tensor in state_items:
         t = tensor.detach().cpu()
-        if dtype is not None and t.is_floating_point():
+        if dtype is not None and t.is_floating_point() and t.ndim >= 2:
             t = t.to(dtype)
         t = t.contiguous()
         dtype_str = _DTYPE_TO_STR.get(t.dtype)
@@ -944,7 +944,7 @@ def save_ike_model(
             fh.write(tok_blob)
             for _name, tensor in state_items:
                 t = tensor.detach().cpu()
-                if dtype is not None and t.is_floating_point():
+                if dtype is not None and t.is_floating_point() and t.ndim >= 2:
                     t = t.to(dtype)
                 fh.write(_tensor_to_raw_bytes(t))
         os.replace(tmp, dest)
@@ -1028,6 +1028,9 @@ def load_ike_model(
     if missing or unexpected:
         raise RuntimeError(f".ike weight layout mismatch: missing={missing[:5]}, unexpected={unexpected[:5]}")
     model.to(device=dev, dtype=dtype)
+    for mod in model.modules():
+        if isinstance(mod, RMSNorm):
+            mod.weight.data = mod.weight.data.to(device=dev, dtype=torch.float32)
     return model, tokenizer, header
 
 
@@ -1066,6 +1069,9 @@ def load_sovereign_lm(
     if missing or unexpected:
         raise RuntimeError(f"Weight layout mismatch: missing={missing[:5]}, unexpected={unexpected[:5]}")
     model.to(device=dev, dtype=dtype)
+    for mod in model.modules():
+        if isinstance(mod, RMSNorm):
+            mod.weight.data = mod.weight.data.to(device=dev, dtype=torch.float32)
     tokenizer = SovereignTokenizer.from_file(model_dir / "tokenizer.json", eos_token_id=cfg.eos_token_id)
     return model, tokenizer
 

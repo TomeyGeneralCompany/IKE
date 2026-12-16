@@ -22,8 +22,8 @@ from .native_engine import SovereignConfig, SovereignLM, _tensor_to_raw_bytes
 
 @dataclass(frozen=True)
 class SurgerySpec:
-    target_layers: int = 26
-    target_intermediate_size: int = 2560
+    target_layers: int = 27
+    target_intermediate_size: int = 5888
     allow_adjacent_drop: bool = False
     protect_first_layers: int = 3
     protect_last_layers: int = 3
@@ -192,6 +192,10 @@ def rewrite_architecture(
                 dst_layer.mlp.down_proj.weight.copy_(down_w)
 
     new_model.to(device=device, dtype=dtype)
+    from .native_engine import RMSNorm
+    for mod in new_model.modules():
+        if isinstance(mod, RMSNorm):
+            mod.weight.data = mod.weight.data.to(device=device, dtype=torch.float32)
     params_after = count_parameters(new_model)
     report = {
         "layers_before": orig_layers,
@@ -330,3 +334,21 @@ def measure_weight_rewrite(model: nn.Module, before: dict[str, dict]) -> dict:
         "max_relative_norm_delta": round(max(rel_deltas) if rel_deltas else 0.0, 6),
         "unmodified_tensors": unmodified[:10],
     }
+
+
+def partition_parameter_blocks(model: SovereignLM, num_blocks: int = 4) -> list[list[tuple[str, nn.Parameter]]]:
+    """Partition all model parameters into contiguous coordinate blocks for low-RAM BAdam full-param training."""
+    n_layers = len(model.model.layers)
+    k = max(1, min(int(num_blocks), max(1, n_layers)))
+    blocks: list[list[tuple[str, nn.Parameter]]] = [[] for _ in range(k)]
+
+    # Block 0 owns embed_tokens; final block owns final norm (and optional untied lm_head)
+    blocks[0].append(("model.embed_tokens.weight", model.model.embed_tokens.weight))
+    for layer_idx, layer in enumerate(model.model.layers):
+        b_idx = min(k - 1, (layer_idx * k) // max(1, n_layers))
+        for pname, p in layer.named_parameters():
+            blocks[b_idx].append((f"model.layers.{layer_idx}.{pname}", p))
+    blocks[-1].append(("model.norm.weight", model.model.norm.weight))
+    if model.lm_head is not None:
+        blocks[-1].append(("lm_head.weight", model.lm_head.weight))
+    return [b for b in blocks if b]
