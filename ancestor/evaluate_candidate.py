@@ -11,7 +11,7 @@ from .training import configure_cpu_threads
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model", type=Path)
-    parser.add_argument("--profile", choices=("raw", "plain", "brief"), default="raw")
+    parser.add_argument("--profile", choices=("raw", "plain", "brief", "editor"), default="raw")
     parser.add_argument("--precision", choices=("native", "int8"), default="native")
     parser.add_argument("--out", type=Path, default=Path("result.json"))
     args = parser.parse_args()

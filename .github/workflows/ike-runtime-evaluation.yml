@@ -24,11 +24,13 @@ jobs:
         with:
           python-version: '3.11'
       - name: Get reference candidate
-        uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: 49884741374
-          name: candidate-${{ matrix.width }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh api repos/$GITHUB_REPOSITORY/actions/runs/49884741374/artifacts --jq '.artifacts[] | select(.name=="candidate-${{ matrix.width }}") | .id')
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > candidate.zip
+          unzip -q candidate.zip
+          rm candidate.zip
       - name: Verify and install
         run: |
           sha256sum -c ike-sovereign.ike.sha256
@@ -36,7 +38,7 @@ jobs:
           python -m pip install -e .
       - name: Evaluate the general few-shot runtime separately
         run: |
-          python -u -m ancestor.evaluate_candidate ike-sovereign.ike --precision ${{ matrix.precision }} --profile plain
+          python -u -m ancestor.evaluate_candidate ike-sovereign.ike --precision ${{ matrix.precision }} --profile editor
       - uses: actions/upload-artifact@v4
         if: always()
         with:

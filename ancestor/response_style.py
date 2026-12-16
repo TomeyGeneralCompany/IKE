@@ -25,12 +25,32 @@ PLAIN = (
 )
 
 
+EDITOR = (
+    ("Rewrite in plain English: 'The council initiated an investigation into the incident.'",
+     "The council investigated the incident."),
+    ("Write a 3-sentence paragraph explaining how a compass works to a new hiker.",
+     "A compass needle lines up with Earth's magnetic field. The marked end points toward magnetic north. Turn your map to match the needle before choosing a trail."),
+    ("Rewrite this in direct language: 'As a consequence of the supplier failing to deliver the order on schedule, completion of the project was deferred.'",
+     "The supplier delivered the order late, so the team finished the project late."),
+    ("Explain why seedlings need light in a 3-sentence paragraph for a new gardener.",
+     "Seedlings use sunlight to turn water and carbon dioxide into sugar. They need that sugar to grow strong stems and leaves. Give your seedlings plenty of light so they can grow upright."),
+    ("Rewrite in plain English: 'The landlord did not undertake necessary repairs, resulting in damage to the premises.'",
+     "The landlord failed to make repairs, so the building suffered damage."),
+    ("Write a 3-sentence paragraph explaining how insulation works for a homeowner.",
+     "Insulation slows the movement of heat through walls and ceilings. In winter, it keeps the warmth from your furnace inside longer. Your furnace runs less often, which lowers your heating bill."),
+)
+
+
 def prefix(mode, profile):
     if profile == "raw":
         return ""
-    if profile not in {"brief", "plain"}:
+    if profile not in {"brief", "plain", "editor"}:
         raise ValueError("Unknown IKE response profile")
-    examples = BRIEF if mode == "concise" else PLAIN if profile == "plain" and mode == "direct" else ()
+    examples = ()
+    if mode == "concise":
+        examples = BRIEF
+    elif mode == "direct":
+        examples = {"plain": PLAIN, "editor": EDITOR}.get(profile, ())
     return "".join(f"{question}\n\n### Response:\n{answer}\n\n### Instruction:\n"
                    for question, answer in examples)
 
