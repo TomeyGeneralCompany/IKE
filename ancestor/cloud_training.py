@@ -716,6 +716,7 @@ def main(argv=None):
     parser.add_argument("--option-a-steps", type=int, default=0)
     parser.add_argument("--option-a-max-minutes", type=int, default=18)
     parser.add_argument("--option-a-base-model", default=None)
+    parser.add_argument("--sovereign-mode", choices=("rewrite", "lora"), default=None)
     args = parser.parse_args(argv)
     in_actions = (
         os.getenv("GITHUB_ACTIONS") == "true"
@@ -724,28 +725,48 @@ def main(argv=None):
     )
     run_option_a = args.option_a_steps > 0 or in_actions
     if run_option_a and in_actions and args.option_a_steps <= 0:
-        # Preserve Option B checkpoint continuity briefly, then run Option A transfer & raw exam.
+        # Preserve Option B checkpoint continuity briefly, then run zero-HF sovereign rewrite & exam.
         args.updates = min(args.updates, 16)
         args.max_minutes = min(args.max_minutes, 3)
         args.eval_every = 0
     run(args)
     if run_option_a:
-        from .base_transfer import run_option_a_cloud_session
-
         recovery_dir = Path(args.resume).parent if args.resume else None
-        run_option_a_cloud_session(
-            data_root=args.data,
-            governance_path=args.governance,
-            output_dir=args.output,
-            recovery_dir=recovery_dir,
-            base_model_id=args.option_a_base_model,
-            steps=args.option_a_steps if args.option_a_steps > 0 else int(os.getenv("ANCESTOR_OPTION_A_STEPS", "100")),
-            max_minutes=(
-                args.option_a_max_minutes
-                if args.option_a_steps > 0
-                else int(os.getenv("ANCESTOR_OPTION_A_MAX_MINUTES", "18"))
-            ),
-        )
+        mode = args.sovereign_mode or os.getenv("ANCESTOR_SOVEREIGN_MODE", "rewrite")
+        if mode == "lora":
+            from .base_transfer import run_option_a_cloud_session
+
+            run_option_a_cloud_session(
+                data_root=args.data,
+                governance_path=args.governance,
+                output_dir=args.output,
+                recovery_dir=recovery_dir,
+                base_model_id=args.option_a_base_model,
+                steps=args.option_a_steps if args.option_a_steps > 0 else int(os.getenv("ANCESTOR_OPTION_A_STEPS", "100")),
+                max_minutes=(
+                    args.option_a_max_minutes
+                    if args.option_a_steps > 0
+                    else int(os.getenv("ANCESTOR_OPTION_A_MAX_MINUTES", "18"))
+                ),
+            )
+        else:
+            from .base_transfer import run_structural_rewrite_session
+
+            run_structural_rewrite_session(
+                data_root=args.data,
+                governance_path=args.governance,
+                output_dir=args.output,
+                recovery_dir=recovery_dir,
+                base_model_id=args.option_a_base_model,
+                target_layers=int(os.getenv("ANCESTOR_REWRITE_LAYERS", "24")),
+                target_intermediate_size=int(os.getenv("ANCESTOR_REWRITE_FFN", "2560")),
+                steps=args.option_a_steps if args.option_a_steps > 0 else int(os.getenv("ANCESTOR_REWRITE_STEPS", "40")),
+                max_minutes=(
+                    args.option_a_max_minutes
+                    if args.option_a_steps > 0
+                    else int(os.getenv("ANCESTOR_REWRITE_MAX_MINUTES", "18"))
+                ),
+            )
 
 
 if __name__ == "__main__":

@@ -170,7 +170,7 @@ def main(argv=None) -> int:
         prog="ancestor.father_son",
         description="Local Father-Son native streaming runtime (zero transformers, zero wrapper).",
     )
-    parser.add_argument("--model", required=True, help="Merged safetensors model directory or HF model ID")
+    parser.add_argument("--model", required=True, help="Standalone .ike binary file, model directory, or bootstrap model ID")
     parser.add_argument("--int8", action="store_true", help="Enable dynamic int8 CPU quantization for faster laptop speed")
     parser.add_argument("--rail", choices=tuple(DEFAULT_RAILS.keys()), default=None)
     parser.add_argument("--prompt", default=None, help="Run a single prompt and exit")

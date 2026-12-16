@@ -1,25 +1,55 @@
-"""Proprietary zero-transformers neural runtime for Tomey General Company, LLC.
+"""Proprietary zero-HuggingFace neural runtime & `.ike` binary format for Tomey General Company, LLC.
 
-Implements a lean, cache-friendly Grouped-Query Attention + per-head RMSNorm +
-RoPE + SwiGLU causal language model in pure PyTorch with:
-- Direct safetensors weight loading (zero HuggingFace `transformers` code).
-- Pre-allocated StaticKVCache (zero per-token tensor reallocations).
-- Prefix KV-cache snapshot/restore so the Father controller pre-fills shared
-  rails once and skips prefix recomputation on subsequent turns.
-- Optional dynamic int8 CPU quantization for fast local laptop inference.
+Zero third-party ML/tokenizer/hub packages (`transformers`, `safetensors`, `tokenizers`,
+`huggingface_hub` are all completely absent). Depends strictly on PyTorch + Python stdlib:
+- Pure-Python Byte-Level BPE `SovereignTokenizer` (NFC + Unicode pretokenizer + cached merges).
+- Pure-Python single-file `.ike` binary model container (`IKE\x00MODL` + SHA-256 integrity).
+- Pure-Python safetensors bootstrap reader and stdlib HTTPS bootstrap downloader.
+- Lean Grouped-Query Attention + per-head RMSNorm + RoPE + SwiGLU causal LM with
+  zero-allocation `StaticKVCache`, Father prefix snapshot/restore, and dynamic int8 CPU mode.
 """
+
 from __future__ import annotations
 
+import ctypes
 from dataclasses import asdict, dataclass
+from hashlib import sha256
 import json
 import math
+import mmap
+import os
 from pathlib import Path
+import re
+import struct
 import time
+import unicodedata
+import urllib.error
+import urllib.request
+import warnings
+import zlib
 from typing import Iterator
 
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+
+IKE_MAGIC = b"IKE\x00MODL"
+IKE_FORMAT_VERSION = 1
+
+_STR_TO_DTYPE: dict[str, torch.dtype] = {
+    "F32": torch.float32,
+    "F16": torch.float16,
+    "BF16": torch.bfloat16,
+    "F64": torch.float64,
+    "I64": torch.int64,
+    "I32": torch.int32,
+    "I16": torch.int16,
+    "I8": torch.int8,
+    "U8": torch.uint8,
+    "BOOL": torch.bool,
+}
+_DTYPE_TO_STR: dict[torch.dtype, str] = {v: k for k, v in _STR_TO_DTYPE.items()}
+
 
 def _probe_sdpa_gqa() -> bool:
     try:
@@ -50,7 +80,7 @@ class SovereignConfig:
     attention_bias: bool = False
     bos_token_id: int = 151643
     eos_token_id: int = 151643
-    model_type: str = "sovereign_gqa"
+    model_type: str = "ike_sovereign_gqa"
 
     @classmethod
     def from_dict(cls, data: dict) -> "SovereignConfig":
@@ -79,7 +109,7 @@ class SovereignConfig:
             attention_bias=bool(data.get("attention_bias", False)),
             bos_token_id=int(bos),
             eos_token_id=int(eos),
-            model_type=str(data.get("model_type", "sovereign_gqa")),
+            model_type=str(data.get("model_type", "ike_sovereign_gqa")),
         )
 
     @classmethod
@@ -210,7 +240,6 @@ class GroupedQueryAttention(nn.Module):
         self.num_kv_heads = cfg.num_key_value_heads
         self.head_dim = cfg.head_dim
         self.num_kv_groups = self.num_heads // self.num_kv_heads
-
         self.q_proj = nn.Linear(cfg.hidden_size, self.num_heads * self.head_dim, bias=cfg.attention_bias)
         self.k_proj = nn.Linear(cfg.hidden_size, self.num_kv_heads * self.head_dim, bias=cfg.attention_bias)
         self.v_proj = nn.Linear(cfg.hidden_size, self.num_kv_heads * self.head_dim, bias=cfg.attention_bias)
@@ -305,17 +334,16 @@ class SovereignBackbone(nn.Module):
 
 
 class SovereignLM(nn.Module):
-    """Zero-transformers causal language model with StaticKVCache & native LoRA compatibility."""
+    """Zero-HuggingFace causal language model with StaticKVCache & full/LoRA training support."""
 
     def __init__(self, cfg: SovereignConfig):
         super().__init__()
         self.config = cfg
         self.model = SovereignBackbone(cfg)
-        if cfg.tie_word_embeddings:
-            self.lm_head: nn.Linear | None = None
-        else:
-            self.lm_head = nn.Linear(cfg.hidden_size, cfg.vocab_size, bias=False)
         self.rotary = RotaryCache(cfg.head_dim, theta=cfg.rope_theta)
+        self.lm_head: nn.Linear | None = None
+        if not cfg.tie_word_embeddings:
+            self.lm_head = nn.Linear(cfg.hidden_size, cfg.vocab_size, bias=False)
 
     def _project_logits(self, hidden: torch.Tensor) -> torch.Tensor:
         if self.lm_head is not None:
@@ -340,7 +368,7 @@ class SovereignLM(nn.Module):
             total_k = pos_start + seq_len
             q_pos = torch.arange(pos_start, total_k, device=x.device).unsqueeze(1)
             k_pos = torch.arange(0, total_k, device=x.device).unsqueeze(0)
-            attn_mask = k_pos <= q_pos  # bool causal mask for cached-prefix prefill
+            attn_mask = (k_pos <= q_pos).unsqueeze(0).unsqueeze(0)
 
         for idx, layer in enumerate(self.model.layers):
             x = layer(x, cos, sin, layer_idx=idx, kv_cache=kv_cache, attn_mask=attn_mask)
@@ -350,6 +378,7 @@ class SovereignLM(nn.Module):
 
         if last_only:
             x = x[:, -1:, :]
+
         x = self.model.norm(x)
         logits = self._project_logits(x)
 
@@ -376,82 +405,630 @@ class SovereignLM(nn.Module):
         )
 
 
-class FastTokenizer:
-    """Direct Rust `tokenizers` BPE wrapper (zero `transformers.AutoTokenizer`)."""
+# ---------------------------------------------------------------------------
+# Pure-Python Byte-Level BPE SovereignTokenizer (zero `tokenizers` dependency)
+# ---------------------------------------------------------------------------
 
-    def __init__(self, tokenizer_json: str | Path, *, eos_token_id: int = 151643, stop_token_ids: tuple[int, ...] = ()):
-        from tokenizers import Tokenizer
+def _build_bytes_to_unicode() -> tuple[dict[int, str], dict[str, int]]:
+    bs = (
+        list(range(ord("!"), ord("~") + 1))
+        + list(range(ord("¡"), ord("¬") + 1))
+        + list(range(ord("®"), ord("ÿ") + 1))
+    )
+    cs = bs[:]
+    n = 0
+    for b in range(256):
+        if b not in bs:
+            bs.append(b)
+            cs.append(256 + n)
+            n += 1
+    b2u = dict(zip(bs, [chr(c) for c in cs]))
+    u2b = {v: k for k, v in b2u.items()}
+    return b2u, u2b
 
-        self._path = Path(tokenizer_json)
-        self._tok = Tokenizer.from_file(str(self._path))
+
+_BYTES_TO_UNICODE, _UNICODE_TO_BYTES = _build_bytes_to_unicode()
+
+
+def _pretokenize_byte_bpe(text: str) -> list[str]:
+    """Exact pure-Python implementation of the Unicode Byte-Level BPE split pattern."""
+    out: list[str] = []
+    n = len(text)
+    i = 0
+    _cat = unicodedata.category
+    while i < n:
+        ch = text[i]
+        # 1) (?i:'s|'t|'re|'ve|'m|'ll|'d)
+        if ch == "'" and i + 1 < n:
+            two = text[i + 1:i + 3].lower()
+            if two in ("re", "ve", "ll"):
+                out.append(text[i:i + 3])
+                i += 3
+                continue
+            if text[i + 1].lower() in ("s", "t", "m", "d"):
+                out.append(text[i:i + 2])
+                i += 2
+                continue
+        c0 = _cat(ch)[0]
+        # 2) [^\r\n\p{L}\p{N}]?\p{L}+
+        if c0 == "L":
+            j = i + 1
+            while j < n and _cat(text[j])[0] == "L":
+                j += 1
+            out.append(text[i:j])
+            i = j
+            continue
+        if ch not in ("\r", "\n") and c0 != "N" and i + 1 < n and _cat(text[i + 1])[0] == "L":
+            j = i + 2
+            while j < n and _cat(text[j])[0] == "L":
+                j += 1
+            out.append(text[i:j])
+            i = j
+            continue
+        # 3) \p{N}
+        if c0 == "N":
+            out.append(ch)
+            i += 1
+            continue
+        # 4)  ?[^\s\p{L}\p{N}]+[\r\n]*
+        k = i + 1 if ch == " " else i
+        if k < n:
+            ck = text[k]
+            ck0 = _cat(ck)[0]
+            if not ck.isspace() and ck0 != "L" and ck0 != "N":
+                j = k + 1
+                while j < n:
+                    cj = text[j]
+                    cj0 = _cat(cj)[0]
+                    if cj.isspace() or cj0 == "L" or cj0 == "N":
+                        break
+                    j += 1
+                while j < n and text[j] in ("\r", "\n"):
+                    j += 1
+                out.append(text[i:j])
+                i = j
+                continue
+        # 5) \s*[\r\n]+  6) \s+(?!\S)  7) \s+
+        if ch.isspace():
+            j = i
+            last_nl = -1
+            while j < n and text[j].isspace():
+                if text[j] in ("\r", "\n"):
+                    last_nl = j
+                j += 1
+            if last_nl >= i:
+                out.append(text[i:last_nl + 1])
+                i = last_nl + 1
+                continue
+            if j == n:
+                out.append(text[i:j])
+                i = j
+                continue
+            if j - 1 > i:
+                out.append(text[i:j - 1])
+                i = j - 1
+                continue
+            out.append(text[i:j])
+            i = j
+            continue
+        out.append(ch)
+        i += 1
+    return out
+
+
+class SovereignTokenizer:
+    """Pure-Python Byte-Level BPE tokenizer (zero HuggingFace `tokenizers` wheel)."""
+
+    def __init__(
+        self,
+        tokenizer_json: str | Path | bytes | dict,
+        *,
+        eos_token_id: int = 151643,
+        stop_token_ids: tuple[int, ...] = (),
+    ):
+        if isinstance(tokenizer_json, dict):
+            raw_bytes = json.dumps(tokenizer_json, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+            data = tokenizer_json
+        elif isinstance(tokenizer_json, (bytes, bytearray)):
+            raw_bytes = bytes(tokenizer_json)
+            data = json.loads(raw_bytes.decode("utf-8"))
+        else:
+            p = Path(tokenizer_json)
+            raw_bytes = p.read_bytes()
+            data = json.loads(raw_bytes.decode("utf-8"))
+
+        self._raw_bytes = raw_bytes
+        norm = data.get("normalizer") or {}
+        self._use_nfc = isinstance(norm, dict) and norm.get("type") == "NFC"
+
+        model_sec = data.get("model", {})
+        self._vocab: dict[str, int] = {str(k): int(v) for k, v in model_sec.get("vocab", {}).items()}
+        self._id_to_tok: dict[int, str] = {v: k for k, v in self._vocab.items()}
+
+        self._ranks: dict[tuple[str, str], int] = {}
+        for idx, merge in enumerate(model_sec.get("merges", [])):
+            if isinstance(merge, str):
+                a, b = merge.split(" ", 1)
+            else:
+                a, b = str(merge[0]), str(merge[1])
+            self._ranks[(a, b)] = idx
+
+        self._added_tokens: dict[str, int] = {}
+        self._special_ids: set[int] = set()
+        for entry in data.get("added_tokens", []):
+            content = str(entry["content"])
+            tid = int(entry["id"])
+            self._added_tokens[content] = tid
+            self._vocab[content] = tid
+            self._id_to_tok[tid] = content
+            if entry.get("special", False):
+                self._special_ids.add(tid)
+
+        if self._added_tokens:
+            ordered = sorted(self._added_tokens.keys(), key=len, reverse=True)
+            self._added_re: re.Pattern[str] | None = re.compile(
+                "(" + "|".join(re.escape(tok) for tok in ordered) + ")"
+            )
+        else:
+            self._added_re = None
+
+        self._bpe_cache: dict[str, tuple[str, ...]] = {}
         self.eos_token_id = int(eos_token_id)
         self.pad_token_id = int(eos_token_id)
+
         stops = {self.eos_token_id}
         for sid in stop_token_ids:
             stops.add(int(sid))
-        vocab = None
-        if not hasattr(self._tok, "token_to_id") and hasattr(self._tok, "get_vocab"):
-            try:
-                vocab = self._tok.get_vocab(True)
-            except TypeError:
-                vocab = self._tok.get_vocab()
         for tok_str in ("<|endoftext|>", "<|im_end|>"):
-            tid = self._tok.token_to_id(tok_str) if hasattr(self._tok, "token_to_id") else (vocab.get(tok_str) if vocab else None)
+            tid = self._vocab.get(tok_str)
             if tid is not None:
                 stops.add(int(tid))
         self.stop_token_ids = frozenset(stops)
 
+    @classmethod
+    def from_file(cls, path: str | Path, *, eos_token_id: int = 151643, stop_token_ids: tuple[int, ...] = ()) -> "SovereignTokenizer":
+        return cls(path, eos_token_id=eos_token_id, stop_token_ids=stop_token_ids)
+
+    @classmethod
+    def from_json_bytes(
+        cls,
+        raw_bytes: bytes,
+        *,
+        eos_token_id: int = 151643,
+        stop_token_ids: tuple[int, ...] = (),
+    ) -> "SovereignTokenizer":
+        return cls(raw_bytes, eos_token_id=eos_token_id, stop_token_ids=stop_token_ids)
+
+    def to_json_bytes(self) -> bytes:
+        return self._raw_bytes
+
+    def _bpe(self, piece_unicode: str) -> tuple[str, ...]:
+        cached = self._bpe_cache.get(piece_unicode)
+        if cached is not None:
+            return cached
+        if len(piece_unicode) <= 1:
+            res = (piece_unicode,)
+            self._bpe_cache[piece_unicode] = res
+            return res
+
+        ranks = self._ranks
+        word = list(piece_unicode)
+        while len(word) > 1:
+            best_rank = 10**18
+            best_pair: tuple[str, str] | None = None
+            for i in range(len(word) - 1):
+                r = ranks.get((word[i], word[i + 1]))
+                if r is not None and r < best_rank:
+                    best_rank = r
+                    best_pair = (word[i], word[i + 1])
+            if best_pair is None:
+                break
+            first, second = best_pair
+            merged = first + second
+            new_word: list[str] = []
+            i = 0
+            lw = len(word)
+            while i < lw:
+                if i + 1 < lw and word[i] == first and word[i + 1] == second:
+                    new_word.append(merged)
+                    i += 2
+                else:
+                    new_word.append(word[i])
+                    i += 1
+            word = new_word
+
+        res = tuple(word)
+        if len(self._bpe_cache) < 200_000:
+            self._bpe_cache[piece_unicode] = res
+        return res
+
+    def _encode_plain_segment(self, segment: str) -> list[int]:
+        if not segment:
+            return []
+        if self._use_nfc:
+            segment = unicodedata.normalize("NFC", segment)
+        ids: list[int] = []
+        vocab = self._vocab
+        b2u = _BYTES_TO_UNICODE
+        for chunk in _pretokenize_byte_bpe(segment):
+            u_piece = "".join(b2u[b] for b in chunk.encode("utf-8"))
+            for tok in self._bpe(u_piece):
+                tid = vocab.get(tok)
+                if tid is not None:
+                    ids.append(tid)
+                else:
+                    for ch in tok:
+                        cid = vocab.get(ch)
+                        if cid is not None:
+                            ids.append(cid)
+        return ids
+
     def encode(self, text: str, add_special_tokens: bool = True) -> list[int]:
-        return list(self._tok.encode(text, add_special_tokens=add_special_tokens).ids)
+        if not text:
+            return []
+        if not self._added_re:
+            return self._encode_plain_segment(text)
+        ids: list[int] = []
+        for part in self._added_re.split(text):
+            if not part:
+                continue
+            added_id = self._added_tokens.get(part)
+            if added_id is not None:
+                ids.append(added_id)
+            else:
+                ids.extend(self._encode_plain_segment(part))
+        return ids
 
     def decode(self, ids: list[int], skip_special_tokens: bool = True) -> str:
-        return self._tok.decode(ids, skip_special_tokens=skip_special_tokens)
+        out_parts: list[str] = []
+        pending = bytearray()
+        u2b = _UNICODE_TO_BYTES
+        id_to_tok = self._id_to_tok
+        special_ids = self._special_ids
+
+        for tid in ids:
+            itid = int(tid)
+            if itid in special_ids:
+                if skip_special_tokens:
+                    continue
+                if pending:
+                    out_parts.append(pending.decode("utf-8", errors="replace"))
+                    pending.clear()
+                tok_str = id_to_tok.get(itid, "")
+                if tok_str:
+                    out_parts.append(tok_str)
+                continue
+            tok_str = id_to_tok.get(itid)
+            if tok_str is None:
+                continue
+            for ch in tok_str:
+                b = u2b.get(ch)
+                if b is not None:
+                    pending.append(b)
+                else:
+                    if pending:
+                        out_parts.append(pending.decode("utf-8", errors="replace"))
+                        pending.clear()
+                    out_parts.append(ch)
+        if pending:
+            out_parts.append(pending.decode("utf-8", errors="replace"))
+        return "".join(out_parts)
 
     def save(self, out_dir: str | Path) -> Path:
         dest = Path(out_dir) / "tokenizer.json"
-        dest.write_bytes(self._path.read_bytes())
+        dest.write_bytes(self._raw_bytes)
         return dest
 
 
+# Backwards-compatible alias
+FastTokenizer = SovereignTokenizer
+
+
+# ---------------------------------------------------------------------------
+# Pure-Python Safetensors Reader & Direct HTTPS Bootstrap Downloader
+# ---------------------------------------------------------------------------
+
+def _tensor_to_raw_bytes(tensor: torch.Tensor) -> bytes:
+    c = tensor.detach().cpu().contiguous()
+    nbytes = c.numel() * c.element_size()
+    if nbytes == 0:
+        return b""
+    return ctypes.string_at(c.data_ptr(), nbytes)
+
+
+def _tensor_from_buffer_view(buf, dtype: torch.dtype, shape: list[int], offset: int, nbytes: int) -> torch.Tensor:
+    if nbytes == 0:
+        return torch.empty(shape, dtype=dtype)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        raw = torch.frombuffer(buf, dtype=torch.uint8, count=nbytes, offset=offset)
+    return raw.view(dtype).reshape(shape).clone()
+
+
+def read_safetensors_file(path: str | Path) -> dict[str, torch.Tensor]:
+    """Read a `.safetensors` file in pure Python + PyTorch (zero `safetensors` package)."""
+    fpath = Path(path)
+    with fpath.open("rb") as fh:
+        header_len_bytes = fh.read(8)
+        if len(header_len_bytes) != 8:
+            raise ValueError(f"Truncated safetensors header in {fpath}")
+        header_len = struct.unpack("<Q", header_len_bytes)[0]
+        header = json.loads(fh.read(header_len).decode("utf-8"))
+        data_base = 8 + header_len
+        file_size = fpath.stat().st_size
+        tensors: dict[str, torch.Tensor] = {}
+        if file_size > data_base:
+            with mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ) as mm:
+                for name, meta in header.items():
+                    if name == "__metadata__":
+                        continue
+                    dtype_key = str(meta["dtype"])
+                    if dtype_key not in _STR_TO_DTYPE:
+                        raise ValueError(f"Unsupported safetensors dtype {dtype_key!r} for {name}")
+                    start, end = int(meta["data_offsets"][0]), int(meta["data_offsets"][1])
+                    tensors[name] = _tensor_from_buffer_view(
+                        mm,
+                        _STR_TO_DTYPE[dtype_key],
+                        [int(d) for d in meta["shape"]],
+                        data_base + start,
+                        end - start,
+                    )
+        else:
+            for name, meta in header.items():
+                if name == "__metadata__":
+                    continue
+                tensors[name] = torch.empty([int(d) for d in meta["shape"]], dtype=_STR_TO_DTYPE[str(meta["dtype"])])
+    return tensors
+
+
+def _download_https_file(url: str, dest: Path, *, retries: int = 3) -> Path:
+    if dest.is_file() and dest.stat().st_size > 0:
+        return dest
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    headers = {"User-Agent": "IKE-Native/1.0"}
+    token = os.getenv("HF_TOKEN") or os.getenv("HUGGING_FACE_HUB_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token.strip()}"
+    last_err: Exception | None = None
+    for attempt in range(retries):
+        tmp = dest.with_suffix(dest.suffix + f".tmp.{os.getpid()}")
+        try:
+            req = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(req, timeout=120) as resp, tmp.open("wb") as out:
+                while True:
+                    chunk = resp.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    out.write(chunk)
+            os.replace(tmp, dest)
+            return dest
+        except urllib.error.HTTPError as exc:
+            if tmp.exists():
+                tmp.unlink(missing_ok=True)
+            if exc.code in (401, 403, 404):
+                raise
+            last_err = exc
+        except Exception as exc:
+            if tmp.exists():
+                tmp.unlink(missing_ok=True)
+            last_err = exc
+        time.sleep(min(4.0, 1.0 + attempt))
+    raise RuntimeError(f"Failed to download {url}: {last_err}")
+
+
 def resolve_model_dir(model_id_or_path: str | Path) -> Path:
-    """Return local folder containing config.json, tokenizer.json, and safetensors weights."""
+    """Resolve local folder or download bootstrap files via pure-Python stdlib HTTPS."""
     candidate = Path(model_id_or_path)
-    if candidate.is_dir() and (candidate / "config.json").is_file():
+    if candidate.is_dir() and ((candidate / "model.ike").is_file() or (candidate / "config.json").is_file()):
         return candidate
 
-    from huggingface_hub import hf_hub_download
+    repo_id = str(model_id_or_path).strip()
+    cache_root = Path(os.getenv("IKE_MODEL_CACHE") or (Path.home() / ".cache" / "ike" / "bootstrap"))
+    local_dir = cache_root / repo_id.replace("/", "--")
+    local_dir.mkdir(parents=True, exist_ok=True)
+    base_url = f"https://huggingface.co/{repo_id}/resolve/main"
 
-    repo_id = str(model_id_or_path)
-    cfg_path = Path(hf_hub_download(repo_id=repo_id, filename="config.json"))
-    hf_hub_download(repo_id=repo_id, filename="tokenizer.json")
+    _download_https_file(f"{base_url}/config.json", local_dir / "config.json")
+    _download_https_file(f"{base_url}/tokenizer.json", local_dir / "tokenizer.json")
     try:
-        hf_hub_download(repo_id=repo_id, filename="tokenizer_config.json")
-    except Exception:
-        pass
-    try:
-        hf_hub_download(repo_id=repo_id, filename="model.safetensors")
-    except Exception:
-        idx_path = Path(hf_hub_download(repo_id=repo_id, filename="model.safetensors.index.json"))
+        _download_https_file(f"{base_url}/model.safetensors", local_dir / "model.safetensors")
+    except urllib.error.HTTPError as exc:
+        if exc.code != 404:
+            raise
+        idx_path = _download_https_file(
+            f"{base_url}/model.safetensors.index.json",
+            local_dir / "model.safetensors.index.json",
+        )
         index = json.loads(idx_path.read_text(encoding="utf-8"))
         for shard in sorted(set(index.get("weight_map", {}).values())):
-            hf_hub_download(repo_id=repo_id, filename=shard)
-    return cfg_path.parent
+            _download_https_file(f"{base_url}/{shard}", local_dir / shard)
+    return local_dir
 
 
 def _load_safetensors_state(model_dir: Path) -> dict[str, torch.Tensor]:
-    from safetensors.torch import load_file
-
     single = model_dir / "model.safetensors"
     if single.is_file():
-        return load_file(str(single), device="cpu")
+        return read_safetensors_file(single)
     idx_file = model_dir / "model.safetensors.index.json"
     if idx_file.is_file():
         index = json.loads(idx_file.read_text(encoding="utf-8"))
         state: dict[str, torch.Tensor] = {}
         for shard in sorted(set(index.get("weight_map", {}).values())):
-            state.update(load_file(str(model_dir / shard), device="cpu"))
+            state.update(read_safetensors_file(model_dir / shard))
         return state
     raise FileNotFoundError(f"No model.safetensors found in {model_dir}")
+
+
+# ---------------------------------------------------------------------------
+# Proprietary `.ike` Single-File Binary Model Format (`IKE\x00MODL`)
+# ---------------------------------------------------------------------------
+
+def is_ike_file(path: str | Path) -> bool:
+    p = Path(path)
+    if not p.is_file():
+        return False
+    if p.suffix.lower() == ".ike":
+        return True
+    try:
+        with p.open("rb") as fh:
+            return fh.read(len(IKE_MAGIC)) == IKE_MAGIC
+    except OSError:
+        return False
+
+
+def save_ike_model(
+    model: SovereignLM,
+    tokenizer: SovereignTokenizer,
+    out_path: str | Path,
+    *,
+    dtype: torch.dtype | None = None,
+    lineage: dict | None = None,
+) -> dict:
+    """Save config, embedded tokenizer, and all weights into one SHA-256-verified `.ike` file."""
+    dest = Path(out_path)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tok_blob = zlib.compress(tokenizer.to_json_bytes(), level=6)
+
+    state_items = list(model.state_dict().items())
+    tensor_meta: dict[str, dict] = {}
+    cursor = len(tok_blob)
+    payload_hasher = sha256()
+    payload_hasher.update(tok_blob)
+
+    # Pass 1: build header metadata + compute exact payload SHA-256 with minimal peak RAM
+    for name, tensor in state_items:
+        t = tensor.detach().cpu()
+        if dtype is not None and t.is_floating_point():
+            t = t.to(dtype)
+        t = t.contiguous()
+        dtype_str = _DTYPE_TO_STR.get(t.dtype)
+        if dtype_str is None:
+            raise ValueError(f"Unsupported tensor dtype for .ike export: {t.dtype} ({name})")
+        raw = _tensor_to_raw_bytes(t)
+        payload_hasher.update(raw)
+        tensor_meta[name] = {
+            "dtype": dtype_str,
+            "shape": list(t.shape),
+            "offset": cursor,
+            "nbytes": len(raw),
+        }
+        cursor += len(raw)
+
+    payload_digest = payload_hasher.hexdigest()
+    header = {
+        "format": "ike-sovereign-v1",
+        "owner": "Tomey General Company, LLC",
+        "created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "config": asdict(model.config),
+        "lineage": lineage or {},
+        "tokenizer": {
+            "encoding": "zlib-json",
+            "offset": 0,
+            "nbytes": len(tok_blob),
+            "eos_token_id": tokenizer.eos_token_id,
+            "stop_token_ids": sorted(int(s) for s in tokenizer.stop_token_ids),
+        },
+        "tensors": tensor_meta,
+        "payload_bytes": cursor,
+        "payload_sha256": payload_digest,
+    }
+    header_bytes = json.dumps(header, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+    # Pass 2: atomic write of single self-contained `.ike` binary file
+    tmp = dest.with_suffix(dest.suffix + f".tmp.{os.getpid()}")
+    try:
+        with tmp.open("wb") as fh:
+            fh.write(IKE_MAGIC)
+            fh.write(struct.pack("<IQ", IKE_FORMAT_VERSION, len(header_bytes)))
+            fh.write(header_bytes)
+            fh.write(tok_blob)
+            for _name, tensor in state_items:
+                t = tensor.detach().cpu()
+                if dtype is not None and t.is_floating_point():
+                    t = t.to(dtype)
+                fh.write(_tensor_to_raw_bytes(t))
+        os.replace(tmp, dest)
+    except Exception:
+        if tmp.exists():
+            tmp.unlink(missing_ok=True)
+        raise
+
+    return {
+        "path": str(dest),
+        "bytes": dest.stat().st_size,
+        "payload_sha256": payload_digest,
+        "tensor_count": len(tensor_meta),
+        "config": header["config"],
+    }
+
+
+def load_ike_model(
+    ike_path: str | Path,
+    *,
+    device: torch.device | str = "cpu",
+    dtype: torch.dtype | None = None,
+    verify_sha256: bool = True,
+) -> tuple[SovereignLM, SovereignTokenizer, dict]:
+    """Load a standalone proprietary `.ike` binary file with SHA-256 integrity verification."""
+    fpath = Path(ike_path)
+    dev = torch.device(device)
+    with fpath.open("rb") as fh:
+        magic = fh.read(len(IKE_MAGIC))
+        if magic != IKE_MAGIC:
+            raise ValueError(f"Not a valid .ike model file: {fpath}")
+        ver, header_len = struct.unpack("<IQ", fh.read(12))
+        if ver != IKE_FORMAT_VERSION:
+            raise ValueError(f"Unsupported .ike format version: {ver}")
+        header = json.loads(fh.read(header_len).decode("utf-8"))
+        payload_base = len(IKE_MAGIC) + 12 + header_len
+
+        if verify_sha256:
+            expected = str(header.get("payload_sha256", ""))
+            h = sha256()
+            fh.seek(payload_base)
+            while True:
+                chunk = fh.read(4 * 1024 * 1024)
+                if not chunk:
+                    break
+                h.update(chunk)
+            actual = h.hexdigest()
+            if actual != expected:
+                raise ValueError(f".ike payload SHA-256 mismatch: expected {expected}, got {actual}")
+
+        tok_meta = header["tokenizer"]
+        fh.seek(payload_base + int(tok_meta["offset"]))
+        tok_raw = zlib.decompress(fh.read(int(tok_meta["nbytes"])))
+        tokenizer = SovereignTokenizer.from_json_bytes(
+            tok_raw,
+            eos_token_id=int(tok_meta.get("eos_token_id", header["config"].get("eos_token_id", 151643))),
+            stop_token_ids=tuple(int(x) for x in tok_meta.get("stop_token_ids", [])),
+        )
+
+        cfg = SovereignConfig.from_dict(header["config"])
+        if dtype is None:
+            from .training import resolve_precision
+            prec = resolve_precision("auto", dev)
+            dtype = torch.bfloat16 if (prec == "bf16" and hasattr(torch, "bfloat16")) else torch.float32
+
+        raw_state: dict[str, torch.Tensor] = {}
+        with mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ) as mm:
+            for name, meta in header["tensors"].items():
+                raw_state[name] = _tensor_from_buffer_view(
+                    mm,
+                    _STR_TO_DTYPE[str(meta["dtype"])],
+                    [int(d) for d in meta["shape"]],
+                    payload_base + int(meta["offset"]),
+                    int(meta["nbytes"]),
+                )
+
+    model = SovereignLM(cfg)
+    if cfg.tie_word_embeddings and "lm_head.weight" in raw_state:
+        raw_state.pop("lm_head.weight", None)
+    missing, unexpected = model.load_state_dict(raw_state, strict=False)
+    if missing or unexpected:
+        raise RuntimeError(f".ike weight layout mismatch: missing={missing[:5]}, unexpected={unexpected[:5]}")
+    model.to(device=dev, dtype=dtype)
+    return model, tokenizer, header
 
 
 def load_sovereign_lm(
@@ -459,10 +1036,22 @@ def load_sovereign_lm(
     *,
     device: torch.device | str = "cpu",
     dtype: torch.dtype | None = None,
-) -> tuple[SovereignLM, FastTokenizer]:
-    """Load config, safetensors weights, and fast Rust tokenizer directly with zero `transformers`."""
+) -> tuple[SovereignLM, SovereignTokenizer]:
+    """Load from `.ike` file, local directory, or bootstrap model ID with ZERO HuggingFace packages."""
+    candidate = Path(model_id_or_path)
+    if is_ike_file(candidate):
+        model, tokenizer, _hdr = load_ike_model(candidate, device=device, dtype=dtype)
+        return model, tokenizer
+    if candidate.is_dir() and is_ike_file(candidate / "model.ike"):
+        model, tokenizer, _hdr = load_ike_model(candidate / "model.ike", device=device, dtype=dtype)
+        return model, tokenizer
+
     dev = torch.device(device)
     model_dir = resolve_model_dir(model_id_or_path)
+    if is_ike_file(model_dir / "model.ike"):
+        model, tokenizer, _hdr = load_ike_model(model_dir / "model.ike", device=dev, dtype=dtype)
+        return model, tokenizer
+
     cfg = SovereignConfig.from_json(model_dir / "config.json")
     if dtype is None:
         from .training import resolve_precision
@@ -477,22 +1066,27 @@ def load_sovereign_lm(
     if missing or unexpected:
         raise RuntimeError(f"Weight layout mismatch: missing={missing[:5]}, unexpected={unexpected[:5]}")
     model.to(device=dev, dtype=dtype)
-
-    tokenizer = FastTokenizer(model_dir / "tokenizer.json", eos_token_id=cfg.eos_token_id)
+    tokenizer = SovereignTokenizer.from_file(model_dir / "tokenizer.json", eos_token_id=cfg.eos_token_id)
     return model, tokenizer
 
 
-def save_sovereign_lm(model: SovereignLM, tokenizer: FastTokenizer, out_dir: str | Path) -> Path:
-    """Persist standalone merged weights as safetensors + config.json + tokenizer.json."""
-    from safetensors.torch import save_file
-
-    dest = Path(out_dir)
-    dest.mkdir(parents=True, exist_ok=True)
-    model.config.to_json(dest / "config.json")
-    tensors = {k: v.detach().cpu().contiguous() for k, v in model.state_dict().items()}
-    save_file(tensors, str(dest / "model.safetensors"))
-    tokenizer.save(dest)
-    return dest
+def save_sovereign_lm(
+    model: SovereignLM,
+    tokenizer: SovereignTokenizer,
+    out_path: str | Path,
+    *,
+    dtype: torch.dtype | None = None,
+    lineage: dict | None = None,
+) -> Path:
+    """Persist standalone weights + tokenizer + config in proprietary `.ike` binary format."""
+    p = Path(out_path)
+    if p.suffix.lower() == ".ike":
+        save_ike_model(model, tokenizer, p, dtype=dtype, lineage=lineage)
+        return p
+    p.mkdir(parents=True, exist_ok=True)
+    ike_file = p / "model.ike"
+    save_ike_model(model, tokenizer, ike_file, dtype=dtype, lineage=lineage)
+    return ike_file
 
 
 def quantize_int8_cpu(model: SovereignLM) -> SovereignLM:
@@ -528,7 +1122,7 @@ def _sample_next_token(
 
 def stream_generate(
     model: SovereignLM,
-    tokenizer: FastTokenizer,
+    tokenizer: SovereignTokenizer,
     prompt_ids: list[int],
     *,
     kv_cache: StaticKVCache | None = None,
@@ -602,7 +1196,7 @@ def stream_generate(
 
 def generate_text(
     model: SovereignLM,
-    tokenizer: FastTokenizer,
+    tokenizer: SovereignTokenizer,
     prompt_ids: list[int],
     *,
     kv_cache: StaticKVCache | None = None,

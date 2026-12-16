@@ -176,3 +176,32 @@ class Controller:
             "exact_total": int(exact_total),
             "constitution_sha256": self.constitution.digest(),
         })
+
+    def record_sovereign_rewrite(
+        self,
+        *,
+        layers_before: int,
+        layers_after: int,
+        ffn_before: int,
+        ffn_after: int,
+        params_before: int,
+        params_after: int,
+        full_param_steps: int,
+        mutated_tensors: int,
+        total_tensors: int,
+        ike_sha256: str,
+    ) -> None:
+        self.ledger.append({
+            "type": "SOVEREIGN_REWRITE_RECORDED",
+            "layers_before": int(layers_before),
+            "layers_after": int(layers_after),
+            "ffn_before": int(ffn_before),
+            "ffn_after": int(ffn_after),
+            "params_before": int(params_before),
+            "params_after": int(params_after),
+            "full_param_steps": int(full_param_steps),
+            "mutated_tensors": int(mutated_tensors),
+            "total_tensors": int(total_tensors),
+            "ike_sha256": str(ike_sha256),
+            "constitution_sha256": self.constitution.digest(),
+        })
