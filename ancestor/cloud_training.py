@@ -8,6 +8,7 @@ import argparse
 from dataclasses import dataclass
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import time
@@ -712,7 +713,39 @@ def main(argv=None):
     parser.add_argument("--reading-mode", choices=("paragraph", "sequential"), default="paragraph")
     parser.add_argument("--dropout", type=float, default=0.1)
     parser.add_argument("--seed", type=int, default=1729)
-    run(parser.parse_args(argv))
+    parser.add_argument("--option-a-steps", type=int, default=0)
+    parser.add_argument("--option-a-max-minutes", type=int, default=14)
+    parser.add_argument("--option-a-base-model", default=None)
+    args = parser.parse_args(argv)
+    in_actions = (
+        os.getenv("GITHUB_ACTIONS") == "true"
+        and not os.getenv("PYTEST_CURRENT_TEST")
+        and os.getenv("ANCESTOR_DISABLE_OPTION_A") != "1"
+    )
+    run_option_a = args.option_a_steps > 0 or in_actions
+    if run_option_a and in_actions and args.option_a_steps <= 0:
+        # Preserve Option B checkpoint continuity briefly, then run Option A transfer & raw exam.
+        args.updates = min(args.updates, 16)
+        args.max_minutes = min(args.max_minutes, 3)
+        args.eval_every = 0
+    run(args)
+    if run_option_a:
+        from .base_transfer import run_option_a_cloud_session
+
+        recovery_dir = Path(args.resume).parent if args.resume else None
+        run_option_a_cloud_session(
+            data_root=args.data,
+            governance_path=args.governance,
+            output_dir=args.output,
+            recovery_dir=recovery_dir,
+            base_model_id=args.option_a_base_model,
+            steps=args.option_a_steps if args.option_a_steps > 0 else int(os.getenv("ANCESTOR_OPTION_A_STEPS", "80")),
+            max_minutes=(
+                args.option_a_max_minutes
+                if args.option_a_steps > 0
+                else int(os.getenv("ANCESTOR_OPTION_A_MAX_MINUTES", "14"))
+            ),
+        )
 
 
 if __name__ == "__main__":

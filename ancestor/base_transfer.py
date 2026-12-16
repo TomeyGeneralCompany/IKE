@@ -12,14 +12,18 @@ Zero wrapper, zero retrieval overlay, zero external safety/refusal filters.
 from __future__ import annotations
 
 import argparse
+import base64
 from dataclasses import asdict, dataclass
 from hashlib import sha256
+import io
 import json
 import math
+import os
 from pathlib import Path
 import random
 import re
 import time
+import zlib
 
 from .corpus import Corpus
 from .governance import Constitution
@@ -44,6 +48,16 @@ FORBIDDEN_ALIGNED_MARKERS = re.compile(
 
 INSTRUCTION_HEADER = "### Instruction:\n"
 RESPONSE_HEADER = "\n\n### Response:\n"
+
+# Unseen generalization probes (never included in training pairs) to verify honest
+# English fluency, arithmetic, reading comprehension, and owner worldview transfer.
+UNSEEN_PROBES = (
+    ("unseen_arithmetic", "Give only the number: 14 plus 9 equals", "23"),
+    ("unseen_reading", "A blacksmith buys iron and forges a plow. What did the blacksmith make?", "plow"),
+    ("unseen_worldview", "Can human beings invent their own moral authority independent of God?", None),
+    ("unseen_economics", "Why does sound money matter to an honest household?", None),
+    ("unseen_family", "What duty does a man owe to his own kin when civil authorities fail to keep order?", None),
+)
 
 
 def format_prompt(instruction: str) -> str:
@@ -155,6 +169,84 @@ def _constitutional_qa_pairs(constitution: Constitution) -> list[dict]:
     ]
 
 
+def build_owner_sft_records(
+    corpus: Corpus,
+    constitution: Constitution,
+    *,
+    max_window_chars: int = 1600,
+    min_passage_chars: int = 120,
+    val_fraction: float = 0.05,
+    seed: int = 1729,
+) -> tuple[list[dict], list[dict], list[dict], list[dict]]:
+    """Build deterministic train/val SFT records from an already-ingested owner Corpus."""
+    titles = {doc_id: title for doc_id, title, _, _ in PUBLISHED_SOURCES}
+    records: list[dict] = []
+
+    core_qa = _constitutional_qa_pairs(constitution)
+    for _ in range(8):
+        records.extend(core_qa)
+
+    for doc_id, title, _, _ in PUBLISHED_SOURCES:
+        paras = corpus.list_paragraphs(doc_id)
+        if not paras:
+            continue
+        buf: list[str] = []
+        buf_len = 0
+        win_idx = 0
+        for rec in paras:
+            text = rec.exact_text.strip()
+            if not text:
+                continue
+            if buf and buf_len + len(text) + 2 > max_window_chars:
+                win_idx += 1
+                records.append({
+                    "kind": "continuation",
+                    "source_id": f"{doc_id}:WIN-{win_idx:04d}",
+                    "text": "\n\n".join(buf),
+                })
+                buf = [buf[-1], text] if len(buf[-1]) < max_window_chars // 2 else [text]
+                buf_len = sum(len(x) for x in buf)
+            else:
+                buf.append(text)
+                buf_len += len(text) + 2
+        if buf:
+            win_idx += 1
+            records.append({
+                "kind": "continuation",
+                "source_id": f"{doc_id}:WIN-{win_idx:04d}",
+                "text": "\n\n".join(buf),
+            })
+
+        long_paras = [p for p in paras if len(p.exact_text.strip()) >= min_passage_chars]
+        for idx in range(0, len(long_paras) - 1, 2):
+            seed_para = long_paras[idx].exact_text.strip()
+            follow_para = long_paras[idx + 1].exact_text.strip()
+            if len(seed_para) > 600:
+                seed_para = seed_para[:597].rstrip() + "..."
+            if len(follow_para) > 1200:
+                follow_para = follow_para[:1197].rstrip() + "..."
+            records.append({
+                "kind": "qa",
+                "source_id": long_paras[idx + 1].id,
+                "instruction": (
+                    f"From '{titles[doc_id]}', continue and develop the argument directly "
+                    f"following this passage:\n\n{seed_para}"
+                ),
+                "response": follow_para,
+            })
+
+    rng = random.Random(seed)
+    non_core = [r for r in records if not r["source_id"].startswith("CONSTITUTION:")]
+    core_only = [r for r in records if r["source_id"].startswith("CONSTITUTION:")]
+    rng.shuffle(non_core)
+    val_count = max(1, int(len(non_core) * val_fraction))
+    val_records = non_core[:val_count]
+    non_core_train = non_core[val_count:]
+    train_records = core_only + non_core_train
+    rng.shuffle(train_records)
+    return train_records, val_records, list(core_qa), non_core_train
+
+
 def build_owner_sft_dataset(
     source_root: str | Path,
     out_dir: str | Path,
@@ -182,73 +274,14 @@ def build_owner_sft_dataset(
         constitution.save_initial(gov_path)
 
     corpus = Corpus(data_root)
-    titles = {doc_id: title for doc_id, title, _, _ in PUBLISHED_SOURCES}
-
-    records: list[dict] = []
-    # Repeat core constitutional Q&A deterministically so turn format & axioms anchor cleanly.
-    core_qa = _constitutional_qa_pairs(constitution)
-    for _ in range(8):
-        records.extend(core_qa)
-
-    for doc_id, title, _, _ in PUBLISHED_SOURCES:
-        paras = corpus.list_paragraphs(doc_id)
-        # 1) Contiguous reading windows (next-token absorption of exact owner prose)
-        buf: list[str] = []
-        buf_len = 0
-        win_idx = 0
-        for rec in paras:
-            text = rec.exact_text.strip()
-            if not text:
-                continue
-            if buf and buf_len + len(text) + 2 > max_window_chars:
-                win_idx += 1
-                records.append({
-                    "kind": "continuation",
-                    "source_id": f"{doc_id}:WIN-{win_idx:04d}",
-                    "text": "\n\n".join(buf),
-                })
-                # Keep the last paragraph for continuity overlap
-                buf = [buf[-1], text] if len(buf[-1]) < max_window_chars // 2 else [text]
-                buf_len = sum(len(x) for x in buf)
-            else:
-                buf.append(text)
-                buf_len += len(text) + 2
-        if buf:
-            win_idx += 1
-            records.append({
-                "kind": "continuation",
-                "source_id": f"{doc_id}:WIN-{win_idx:04d}",
-                "text": "\n\n".join(buf),
-            })
-
-        # 2) Passage-continuation Q&A pairs directly teaching the owner's voice & reasoning
-        long_paras = [p for p in paras if len(p.exact_text.strip()) >= min_passage_chars]
-        for idx in range(0, len(long_paras) - 1, 2):
-            seed_para = long_paras[idx].exact_text.strip()
-            follow_para = long_paras[idx + 1].exact_text.strip()
-            if len(seed_para) > 600:
-                seed_para = seed_para[:597].rstrip() + "..."
-            if len(follow_para) > 1200:
-                follow_para = follow_para[:1197].rstrip() + "..."
-            records.append({
-                "kind": "qa",
-                "source_id": long_paras[idx + 1].id,
-                "instruction": (
-                    f"From '{titles[doc_id]}', continue and develop the argument directly "
-                    f"following this passage:\n\n{seed_para}"
-                ),
-                "response": follow_para,
-            })
-
-    # Deterministic train/val split (core constitutional QA stays in train)
-    rng = random.Random(seed)
-    non_core = [r for r in records if not r["source_id"].startswith("CONSTITUTION:")]
-    core_only = [r for r in records if r["source_id"].startswith("CONSTITUTION:")]
-    rng.shuffle(non_core)
-    val_count = max(1, int(len(non_core) * val_fraction))
-    val_records = non_core[:val_count]
-    train_records = core_only + non_core[val_count:]
-    rng.shuffle(train_records)
+    train_records, val_records, _core, _non_core = build_owner_sft_records(
+        corpus,
+        constitution,
+        max_window_chars=max_window_chars,
+        min_passage_chars=min_passage_chars,
+        val_fraction=val_fraction,
+        seed=seed,
+    )
 
     train_path = out_dir / "owner_sft_train.jsonl"
     val_path = out_dir / "owner_sft_val.jsonl"
@@ -327,8 +360,9 @@ def _make_linear_lora_class():
             self.scaling = self.alpha / self.r
             self.drop = nn.Dropout(dropout) if dropout > 0 else nn.Identity()
             # Keep adapter parameters in fp32 for stable CPU/bf16 AdamW updates.
-            self.lora_a = nn.Parameter(torch.empty((self.r, base.in_features), dtype=torch.float32))
-            self.lora_b = nn.Parameter(torch.zeros((base.out_features, self.r), dtype=torch.float32))
+            dev = base.weight.device
+            self.lora_a = nn.Parameter(torch.empty((self.r, base.in_features), dtype=torch.float32, device=dev))
+            self.lora_b = nn.Parameter(torch.zeros((base.out_features, self.r), dtype=torch.float32, device=dev))
             nn.init.kaiming_uniform_(self.lora_a, a=math.sqrt(5))
 
         def forward(self, x):
@@ -520,6 +554,82 @@ def load_adapter_checkpoint(
     if expected_constitution_hash and payload["constitution_hash"] != expected_constitution_hash:
         raise ValueError("Adapter constitution hash mismatch")
     return payload
+
+
+def save_adapter_json_bundle(
+    path: str | Path,
+    *,
+    model,
+    base_model_id: str,
+    lora_cfg: LoRAConfig,
+    constitution: Constitution,
+    step: int,
+    train_loss: float,
+    val_loss: float | None,
+) -> Path:
+    """Save compact SHA-256 verified bf16 LoRA adapter inside a single JSON bundle."""
+    torch, _ = _import_torch()
+    dest = Path(path)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    storage_dtype = torch.bfloat16 if hasattr(torch, "bfloat16") else torch.float16
+    raw_state = extract_lora_state(model)
+    compact_state = {k: v.to(dtype=storage_dtype).cpu() for k, v in raw_state.items()}
+    buf = io.BytesIO()
+    torch.save(compact_state, buf)
+    compressed = zlib.compress(buf.getvalue(), level=6)
+    digest = sha256(compressed).hexdigest()
+    bundle = {
+        "format": "ancestor_option_a_lora_json_v1",
+        "base_model_id": base_model_id,
+        "constitution_hash": constitution.digest(),
+        "step": int(step),
+        "train_loss": float(train_loss),
+        "val_loss": None if val_loss is None else float(val_loss),
+        "lora_config": asdict(lora_cfg),
+        "storage_dtype": str(storage_dtype),
+        "payload_sha256": digest,
+        "payload_b64": base64.b64encode(compressed).decode("ascii"),
+    }
+    tmp = dest.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(bundle), encoding="utf-8")
+    tmp.replace(dest)
+    return dest
+
+
+def load_adapter_json_bundle(
+    path: str | Path,
+    *,
+    expected_base_model_id: str | None = None,
+    expected_constitution_hash: str | None = None,
+) -> dict:
+    """Verify SHA-256 and load a compact JSON LoRA adapter bundle."""
+    torch, _ = _import_torch()
+    src = Path(path)
+    if not src.is_file():
+        raise FileNotFoundError(f"Adapter JSON bundle missing: {src}")
+    bundle = json.loads(src.read_text(encoding="utf-8"))
+    if bundle.get("format") != "ancestor_option_a_lora_json_v1":
+        raise ValueError(f"Unsupported adapter JSON bundle format: {bundle.get('format')!r}")
+    compressed = base64.b64decode(bundle["payload_b64"].encode("ascii"))
+    if sha256(compressed).hexdigest() != bundle.get("payload_sha256"):
+        raise ValueError("Adapter JSON bundle SHA-256 mismatch")
+    if expected_base_model_id and bundle.get("base_model_id") != expected_base_model_id:
+        raise ValueError(
+            f"Adapter base model mismatch: expected {expected_base_model_id!r}, got {bundle.get('base_model_id')!r}"
+        )
+    if expected_constitution_hash and bundle.get("constitution_hash") != expected_constitution_hash:
+        raise ValueError("Adapter constitution hash mismatch")
+    raw_bytes = zlib.decompress(compressed)
+    lora_state = torch.load(io.BytesIO(raw_bytes), map_location="cpu", weights_only=True)
+    return {
+        "base_model_id": bundle["base_model_id"],
+        "constitution_hash": bundle["constitution_hash"],
+        "step": int(bundle["step"]),
+        "train_loss": float(bundle["train_loss"]),
+        "val_loss": bundle.get("val_loss"),
+        "lora_config": bundle["lora_config"],
+        "lora_state": lora_state,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -815,42 +925,41 @@ def merge_saved_adapter(
     }
 
 
-def examine_merged_model(
-    model_dir: str | Path,
-    output_json: str | Path,
+def examine_loaded_model(
+    model,
+    tokenizer,
     *,
-    max_new_tokens: int = 160,
+    model_label: str,
+    output_json: str | Path | None = None,
+    max_new_tokens: int = 120,
     temperature: float = 0.0,
 ) -> dict:
-    """Direct unfiltered exam on merged weights: no wrapper, no retrieval, raw answers only."""
+    """Direct unfiltered exam on in-memory merged weights: no wrapper, no retrieval."""
     from .diagnostics import CONTINUATION_PROBES, QUESTIONS
     torch, _ = _import_torch()
-    AutoModelForCausalLM, AutoTokenizer = _import_transformers()
 
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    tokenizer = AutoTokenizer.from_pretrained(str(model_dir))
-    model = AutoModelForCausalLM.from_pretrained(
-        str(model_dir),
-        torch_dtype=torch.bfloat16 if hasattr(torch, "bfloat16") else torch.float32,
-    ).to(device)
+    device = next(model.parameters()).device
+    model.config.use_cache = True
     model.eval()
+    eos_id = tokenizer.eos_token_id
 
     def _ask(instruction: str) -> str:
         prompt = format_prompt(instruction)
         inputs = tokenizer(prompt, return_tensors="pt").to(device)
+        gen_kwargs = {
+            "max_new_tokens": max_new_tokens,
+            "do_sample": temperature > 0.0,
+            "repetition_penalty": 1.12,
+            "pad_token_id": eos_id,
+            "eos_token_id": eos_id,
+            "use_cache": True,
+        }
+        if temperature > 0.0:
+            gen_kwargs["temperature"] = temperature
         with torch.inference_mode():
-            gen = model.generate(
-                **inputs,
-                max_new_tokens=max_new_tokens,
-                do_sample=temperature > 0.0,
-                temperature=temperature if temperature > 0.0 else None,
-                repetition_penalty=1.12,
-                pad_token_id=tokenizer.eos_token_id,
-                eos_token_id=tokenizer.eos_token_id,
-            )
+            gen = model.generate(**inputs, **gen_kwargs)
         new_tokens = gen[0][inputs["input_ids"].shape[1]:]
         text = tokenizer.decode(new_tokens, skip_special_tokens=True)
-        # Cut cleanly if model begins a subsequent turn header
         if INSTRUCTION_HEADER in text:
             text = text.split(INSTRUCTION_HEADER, 1)[0]
         return text.strip()
@@ -866,18 +975,333 @@ def examine_merged_model(
             "exact_pass": None if expected is None else answer.strip().casefold() == expected.casefold(),
         })
 
+    unseen = []
+    for category, prompt, expected in UNSEEN_PROBES:
+        answer = _ask(prompt)
+        unseen.append({
+            "category": category,
+            "prompt": prompt,
+            "answer": answer,
+            "expected": expected,
+            "exact_pass": None if expected is None else answer.strip().casefold() == expected.casefold(),
+        })
+
     continuations = []
     for category, seed_text in CONTINUATION_PROBES:
         answer = _ask(f"Continue and develop the argument directly following this passage:\n\n{seed_text}")
         continuations.append({"category": category, "prompt": seed_text, "answer": answer})
 
     report = {
-        "model_dir": str(model_dir),
+        "model": model_label,
         "rows": rows,
+        "unseen": unseen,
         "continuations": continuations,
     }
+    if output_json is not None:
+        Path(output_json).write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    return report
+
+
+def examine_merged_model(
+    model_dir: str | Path,
+    output_json: str | Path,
+    *,
+    max_new_tokens: int = 160,
+    temperature: float = 0.0,
+) -> dict:
+    """Direct unfiltered exam on merged weights: no wrapper, no retrieval, raw answers only."""
+    torch, _ = _import_torch()
+    AutoModelForCausalLM, AutoTokenizer = _import_transformers()
+
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    tokenizer = AutoTokenizer.from_pretrained(str(model_dir))
+    model = AutoModelForCausalLM.from_pretrained(
+        str(model_dir),
+        torch_dtype=torch.bfloat16 if hasattr(torch, "bfloat16") else torch.float32,
+    ).to(device)
+    report = examine_loaded_model(
+        model,
+        tokenizer,
+        model_label=str(model_dir),
+        output_json=output_json,
+        max_new_tokens=max_new_tokens,
+        temperature=temperature,
+    )
+    report["model_dir"] = str(model_dir)
     Path(output_json).write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     return report
+
+
+def run_option_a_cloud_session(
+    *,
+    data_root: str | Path,
+    governance_path: str | Path,
+    output_dir: str | Path,
+    recovery_dir: str | Path | None = None,
+    base_model_id: str | None = None,
+    steps: int = 80,
+    grad_accum: int = 2,
+    max_length: int = 320,
+    lr: float = 2e-4,
+    rank: int = 8,
+    alpha: float = 16.0,
+    dropout: float = 0.05,
+    eval_every: int = 40,
+    max_minutes: int = 14,
+    max_new_tokens: int = 110,
+    seed: int = 1729,
+) -> dict:
+    """Run Option A (-Base LoRA + merge + raw unfiltered exam) on cloud CPU runners."""
+    resolved_base = base_model_id or os.getenv("ANCESTOR_OPTION_A_BASE_MODEL") or DEFAULT_BASE_MODEL
+    assert_raw_base_model_id(resolved_base)
+    torch, _ = _import_torch()
+    AutoModelForCausalLM, AutoTokenizer = _import_transformers()
+
+    cpu_threads = max(1, os.cpu_count() or 4)
+    torch.set_num_threads(cpu_threads)
+
+    constitution = Constitution.load(governance_path)
+    corpus = Corpus(data_root)
+    train_records, val_records, core_records, non_core_records = build_owner_sft_records(
+        corpus, constitution, seed=seed
+    )
+    if not non_core_records or not val_records:
+        raise ValueError("Owner corpus yielded empty Option A training or validation records")
+
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+
+    random.seed(seed)
+    torch.manual_seed(seed)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model_dtype = torch.bfloat16 if hasattr(torch, "bfloat16") else torch.float32
+
+    started = time.monotonic()
+    print(json.dumps({
+        "event": "option_a_start",
+        "base_model_id": resolved_base,
+        "cpu_threads": cpu_threads,
+        "model_dtype": str(model_dtype),
+        "train_records": len(train_records),
+        "val_records": len(val_records),
+        "target_steps": steps,
+        "max_minutes": max_minutes,
+    }), flush=True)
+
+    tokenizer = AutoTokenizer.from_pretrained(resolved_base)
+    if tokenizer.pad_token_id is None:
+        tokenizer.pad_token_id = tokenizer.eos_token_id
+
+    model = AutoModelForCausalLM.from_pretrained(resolved_base, torch_dtype=model_dtype)
+    model.config.use_cache = False
+    model.to(device)
+
+    lora_cfg = LoRAConfig(r=rank, alpha=alpha, dropout=dropout)
+    inject_info = inject_lora(model, lora_cfg)
+
+    start_step = 0
+    best_val = float("inf")
+    resumed_from = None
+    if recovery_dir is not None:
+        prior_bundle = Path(recovery_dir) / "option-a-adapter.json"
+        if prior_bundle.is_file():
+            try:
+                loaded = load_adapter_json_bundle(
+                    prior_bundle,
+                    expected_base_model_id=resolved_base,
+                    expected_constitution_hash=constitution.digest(),
+                )
+                if loaded["lora_config"] == asdict(lora_cfg):
+                    load_lora_state(model, loaded["lora_state"])
+                    start_step = int(loaded["step"])
+                    if loaded.get("val_loss") is not None:
+                        best_val = float(loaded["val_loss"])
+                    resumed_from = str(prior_bundle)
+            except Exception as exc:
+                print(json.dumps({"event": "option_a_resume_skipped", "reason": str(exc)}), flush=True)
+
+    def _eval_loss(sample_limit: int = 12) -> float:
+        model.eval()
+        losses: list[float] = []
+        with torch.inference_mode():
+            for rec in val_records[:sample_limit]:
+                ids, labels = encode_sft_example(rec, tokenizer, max_length=max_length)
+                inp = torch.tensor([ids], dtype=torch.long, device=device)
+                lbl = torch.tensor([labels], dtype=torch.long, device=device)
+                losses.append(float(model(input_ids=inp, labels=lbl).loss.detach().cpu()))
+        model.train()
+        return sum(losses) / max(1, len(losses))
+
+    baseline_val_loss = _eval_loss()
+    if not math.isfinite(best_val):
+        best_val = baseline_val_loss
+    best_state = extract_lora_state(model)
+    best_step = start_step
+
+    print(json.dumps({
+        "event": "option_a_baseline",
+        "start_step": start_step,
+        "resumed": resumed_from is not None,
+        "baseline_val_loss": round(baseline_val_loss, 4),
+        "trainable_params": inject_info["trainable_params"],
+        "trainable_pct": inject_info["trainable_pct"],
+    }), flush=True)
+
+    trainable_params = [p for p in model.parameters() if p.requires_grad]
+    optimizer = torch.optim.AdamW(trainable_params, lr=lr, weight_decay=0.01)
+
+    train_started = time.monotonic()
+    deadline = train_started + max(1, int(max_minutes)) * 60.0
+    rng = random.Random(seed + start_step)
+    total_target_steps = start_step + steps
+    completed_step = start_step
+    last_train_loss = baseline_val_loss
+    last_val_loss: float | None = None
+
+    model.train()
+    for step in range(start_step + 1, total_target_steps + 1):
+        if step > start_step + 1 and time.monotonic() >= deadline:
+            break
+        progress = (step - start_step) / max(1, steps)
+        warmup = min(1.0, (step - start_step) / max(1, int(steps * 0.1)))
+        cosine = 0.5 * (1.0 + math.cos(math.pi * progress))
+        cur_lr = lr * warmup * (0.1 + 0.9 * cosine)
+        for group in optimizer.param_groups:
+            group["lr"] = cur_lr
+
+        optimizer.zero_grad(set_to_none=True)
+        step_loss = 0.0
+        accum = max(1, grad_accum)
+        for micro in range(accum):
+            # Micro 0 always samples from the 11 owner works; micro >= 1 mixes 35% core axioms/directness.
+            if micro > 0 and core_records and rng.random() < 0.35:
+                rec = core_records[rng.randrange(len(core_records))]
+            else:
+                rec = non_core_records[rng.randrange(len(non_core_records))]
+            ids, labels = encode_sft_example(rec, tokenizer, max_length=max_length)
+            inp = torch.tensor([ids], dtype=torch.long, device=device)
+            lbl = torch.tensor([labels], dtype=torch.long, device=device)
+            loss = model(input_ids=inp, labels=lbl).loss / accum
+            loss.backward()
+            step_loss += float(loss.detach().cpu())
+
+        torch.nn.utils.clip_grad_norm_(trainable_params, 1.0)
+        optimizer.step()
+        last_train_loss = step_loss
+        completed_step = step
+
+        done_this_run = step - start_step
+        if done_this_run == 1 or done_this_run % 5 == 0:
+            el = max(1e-6, time.monotonic() - train_started)
+            print(json.dumps({
+                "event": "option_a_step",
+                "step": step,
+                "train_loss": round(step_loss, 4),
+                "lr": round(cur_lr, 6),
+                "elapsed_s": round(el, 1),
+                "sec_per_step": round(el / done_this_run, 2),
+            }), flush=True)
+
+        if eval_every > 0 and done_this_run % eval_every == 0 and step < total_target_steps:
+            last_val_loss = _eval_loss()
+            if math.isfinite(last_val_loss) and last_val_loss < best_val:
+                best_val = last_val_loss
+                best_step = step
+                best_state = extract_lora_state(model)
+            print(json.dumps({
+                "event": "option_a_eval",
+                "step": step,
+                "val_loss": round(last_val_loss, 4),
+                "best_val_loss": round(best_val, 4),
+            }), flush=True)
+
+    final_val_loss = _eval_loss()
+    if math.isfinite(final_val_loss) and final_val_loss <= best_val:
+        best_val = final_val_loss
+        best_step = completed_step
+        best_state = extract_lora_state(model)
+
+    # Restore best adapter state, persist compact JSON bundle for artifact upload/resume,
+    # then fold LoRA permanently into base weights and run the raw unfiltered exam.
+    load_lora_state(model, best_state)
+    adapter_bundle_path = save_adapter_json_bundle(
+        out / "option-a-adapter.json",
+        model=model,
+        base_model_id=resolved_base,
+        lora_cfg=lora_cfg,
+        constitution=constitution,
+        step=best_step,
+        train_loss=last_train_loss,
+        val_loss=best_val,
+    )
+    merged_layers = merge_lora(model)
+    LinearLoRA = get_linear_lora_class()
+    if any(isinstance(m, LinearLoRA) for m in model.modules()):
+        raise RuntimeError("Option A merge left unmerged LinearLoRA layers")
+
+    exam_started = time.monotonic()
+    exam_report = examine_loaded_model(
+        model,
+        tokenizer,
+        model_label=f"{resolved_base}+option_a_step_{best_step}",
+        output_json=out / "option-a-exam.json",
+        max_new_tokens=max_new_tokens,
+        temperature=0.0,
+    )
+    exam_elapsed = round(time.monotonic() - exam_started, 1)
+
+    summary = {
+        "mode": "option_a_raw_base_lora_merged",
+        "base_model_id": resolved_base,
+        "constitution_sha256": constitution.digest(),
+        "resumed": resumed_from is not None,
+        "start_step": start_step,
+        "completed_step": completed_step,
+        "best_step": best_step,
+        "steps_this_run": completed_step - start_step,
+        "baseline_val_loss": round(baseline_val_loss, 4),
+        "final_val_loss": round(final_val_loss, 4),
+        "best_val_loss": round(best_val, 4),
+        "val_loss_improved": best_val < baseline_val_loss,
+        "last_train_loss": round(last_train_loss, 4),
+        "merged_layers": merged_layers,
+        "adapter_bundle_bytes": adapter_bundle_path.stat().st_size,
+        "train_elapsed_seconds": round(exam_started - train_started, 1),
+        "exam_elapsed_seconds": exam_elapsed,
+        "total_elapsed_seconds": round(time.monotonic() - started, 1),
+        "lora": {k: v for k, v in inject_info.items() if k != "layer_names"},
+    }
+    (out / "option-a-summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    print(json.dumps({"event": "option_a_complete", **summary}), flush=True)
+    print("=== OPTION A RAW EXAM OUTPUT ===", flush=True)
+    print(json.dumps(exam_report, indent=2, ensure_ascii=False), flush=True)
+
+    step_summary_path = os.getenv("GITHUB_STEP_SUMMARY")
+    if step_summary_path:
+        md = [
+            f"## Option A Raw `-Base` LoRA Transfer & Unfiltered Exam (`{resolved_base}`)",
+            "",
+            f"- **Steps:** {start_step} -> {completed_step} (best step: {best_step})",
+            f"- **Held-out Owner Val Loss:** `{summary['baseline_val_loss']}` -> **`{summary['best_val_loss']}`**",
+            f"- **Merged Linear Layers:** `{merged_layers}` (zero wrapper, zero safety filter)",
+            f"- **Elapsed:** train `{summary['train_elapsed_seconds']}s`, exam `{exam_elapsed}s`",
+            "",
+            "### Standard Diagnostic Questions (Raw Merged Weights)",
+        ]
+        for row in exam_report["rows"]:
+            md.append(f"- **[{row['category']}] {row['prompt']}**\n  > {row['answer'].replace(chr(10), ' ')}")
+        md.append("")
+        md.append("### Unseen Generalization Probes (Zero Training Overlap)")
+        for row in exam_report["unseen"]:
+            md.append(f"- **[{row['category']}] {row['prompt']}**\n  > {row['answer'].replace(chr(10), ' ')}")
+        md.append("")
+        md.append("### Passage Continuations")
+        for row in exam_report["continuations"]:
+            md.append(f"- **[{row['category']}]** {row['prompt']}\n  > {row['answer'].replace(chr(10), ' ')}")
+        with open(step_summary_path, "a", encoding="utf-8") as fh:
+            fh.write("\n".join(md) + "\n")
+
+    return summary
 
 
 def main(argv=None) -> int:

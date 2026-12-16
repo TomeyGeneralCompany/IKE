@@ -15,10 +15,13 @@ from ancestor.base_transfer import (
     format_prompt,
     get_linear_lora_class,
     inject_lora,
+    UNSEEN_PROBES,
     load_adapter_checkpoint,
+    load_adapter_json_bundle,
     load_lora_state,
     merge_lora,
     save_adapter_checkpoint,
+    save_adapter_json_bundle,
     write_ollama_modelfile,
 )
 from ancestor.governance import Constitution
@@ -93,6 +96,14 @@ class TestBaseTransferDatasetAndGuards(unittest.TestCase):
             self.assertIn("### Instruction:", mf_text)
             self.assertIn("### Response:", mf_text)
             self.assertTrue(format_prompt("Hello").startswith("### Instruction:\nHello"))
+
+            # Verify unseen generalization probes never leak into training instructions
+            train_instructions = {
+                json.loads(line).get("instruction", "").strip().casefold()
+                for line in train_lines
+            }
+            for _cat, probe_prompt, _exp in UNSEEN_PROBES:
+                self.assertNotIn(probe_prompt.strip().casefold(), train_instructions)
 
 
 @unittest.skipUnless(HAS_TORCH, "PyTorch required for LoRA tensor tests")
@@ -173,6 +184,33 @@ class TestOriginalPyTorchLoRA(unittest.TestCase):
             ckpt_path.write_bytes(ckpt_path.read_bytes() + b"x")
             with self.assertRaises(ValueError):
                 load_adapter_checkpoint(ckpt_path)
+
+            # Verify compact JSON adapter bundle round-trip + SHA-256 tamper rejection
+            bundle_path = Path(td) / "option-a-adapter.json"
+            save_adapter_json_bundle(
+                bundle_path,
+                model=model,
+                base_model_id="Qwen/Qwen3-0.6B-Base",
+                lora_cfg=cfg,
+                constitution=constitution,
+                step=15,
+                train_loss=final_loss,
+                val_loss=final_loss,
+            )
+            loaded_bundle = load_adapter_json_bundle(
+                bundle_path,
+                expected_base_model_id="Qwen/Qwen3-0.6B-Base",
+                expected_constitution_hash=constitution.digest(),
+            )
+            self.assertEqual(loaded_bundle["step"], 15)
+            self.assertEqual(len(loaded_bundle["lora_state"]), 6)
+            with self.assertRaises(ValueError):
+                load_adapter_json_bundle(bundle_path, expected_constitution_hash="0" * 64)
+            bad = json.loads(bundle_path.read_text(encoding="utf-8"))
+            bad["payload_sha256"] = "f" * 64
+            bundle_path.write_text(json.dumps(bad), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_adapter_json_bundle(bundle_path)
 
             # Reload state into model and verify merge_lora is mathematically exact
             with torch.no_grad():
