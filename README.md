@@ -1,17 +1,19 @@
-# IKE
+# IKE Desktop
 
-## Start chatting
+[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v1/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v1/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v1)
 
-1. Sign in to GitHub and open the latest successful [Build IKE desktop](https://github.com/TomeyGeneralCompany/IKE/actions/workflows/ike-desktop.yml) run on main. Download **IKE-Windows** or **IKE-Linux** under Artifacts.
-2. Extract the entire archive. On Windows open **IKE.exe** next to the bundled files. On Linux also extract **IKE-Linux.tar.gz** and open **IKE** inside its folder. Keep the folder together. No Python installation is needed for these CPU builds.
-3. IKE looks for a verified model on first launch. With an authenticated GitHub CLI it downloads directly. Otherwise sign in to GitHub in the browser that opens and save the **ike-chat-model** ZIP in Downloads. Leave the ZIP intact. The app detects it there, verifies it, and installs the weights. If you save it elsewhere, cancel the wait and use **Open .ike / ZIP**.
-4. When the status reads **Ready**, type a message and press Enter. Shift+Enter adds a line. IKE includes recent turns by default. **Clear** starts a new conversation. Uncheck **Include recent replies** for independent tests.
+1. Extract the whole archive and keep its files together.
+2. Open **IKE.exe** on Windows or **IKE** on Linux. The CPU builds include Python and the inference runtime.
+3. On first launch IKE downloads about 3.26 GB of weights and verifies their SHA-256 checksum. Leave the app open. No GitHub login is needed.
+4. When **Ready** appears, type a message and press Enter. Shift+Enter adds a line. **Clear** starts a fresh conversation. Turn off **Include recent replies** for independent tests.
 
-Allow about 7 GB of free disk space for the model download and installation, plus the desktop app. After setup IKE uses `~/.ike/models/ike-sovereign.ike` offline. You can remove the downloaded ZIP after the model loads. No chat text is sent to GitHub.
+The downloaded model stays in `~/.ike/models/ike-sovereign.ike`. Subsequent launches work offline. Chats stay local. If setup fails, check free disk space and internet access, then click **Get IKE**.
 
-### Model availability
+The model uses modified [Qwen3-1.7B-Base](https://huggingface.co/Qwen/Qwen3-1.7B-Base) weights. See the release notice for attribution. This is an experimental model. Verify important answers independently.
 
-Each successful [main training run](https://github.com/TomeyGeneralCompany/IKE/actions/workflows/ancestor-cloud-training.yml) verifies the exported file by reloading it and publishes **ike-chat-model** separately from recovery checkpoints. The model artifact expires after two days. Installed copies continue to work. To update, open a newer trusted ZIP in the app. The loader checks the full model checksum before replacing the cached file. If no export is available, retry **Get IKE** after training completes. A .pt recovery checkpoint cannot substitute for this export.
+### Model updates for developers
+
+The public v1 download uses a fixed, verified export. Training runs retain their own **ike-chat-model** ZIP for two days, separately from recovery checkpoints. To test newer weights, open a trusted ZIP with **Open .ike / ZIP**. This replaces the installed model after checksum verification. To test another .ike file for one session, open it directly. Training checkpoints (.pt) cannot be opened as chat models.
 
 ## Running from source
 
