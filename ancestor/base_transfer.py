@@ -1,0 +1,959 @@
+"""Option A: Raw -Base model English transfer via original PyTorch LoRA + weight merge.
+
+Proprietary implementation for Tomey General Company, LLC.
+Starts strictly from an unaligned raw -Base checkpoint (e.g. Qwen/Qwen3-0.6B-Base
+or Qwen/Qwen3-1.7B-Base — zero Instruct/RLHF safety tuning), trains the model's
+only instruction/response layer directly on the owner's eleven verified works and
+locked Constitution, merges the LoRA matrices back into standalone standard weights,
+and runs unfiltered raw exam probes directly against those weights.
+
+Zero wrapper, zero retrieval overlay, zero external safety/refusal filters.
+"""
+from __future__ import annotations
+
+import argparse
+from dataclasses import asdict, dataclass
+from hashlib import sha256
+import json
+import math
+from pathlib import Path
+import random
+import re
+import time
+
+from .corpus import Corpus
+from .governance import Constitution
+from .public_library import PUBLISHED_SOURCES, import_published_library
+from .public_training_setup import HELDOUT_ENGLISH, OWNER_THREE_AXIOMS
+
+DEFAULT_BASE_MODEL = "Qwen/Qwen3-0.6B-Base"
+DEFAULT_LORA_TARGETS = (
+    "q_proj",
+    "k_proj",
+    "v_proj",
+    "o_proj",
+    "gate_proj",
+    "up_proj",
+    "down_proj",
+)
+
+FORBIDDEN_ALIGNED_MARKERS = re.compile(
+    r"(?:^|[-_/])(instruct|chat|rlhf|dpo|sft|it|assistant)(?:$|[-_/])",
+    re.IGNORECASE,
+)
+
+INSTRUCTION_HEADER = "### Instruction:\n"
+RESPONSE_HEADER = "\n\n### Response:\n"
+
+
+def format_prompt(instruction: str) -> str:
+    return f"{INSTRUCTION_HEADER}{instruction.strip()}{RESPONSE_HEADER}"
+
+
+def assert_raw_base_model_id(model_id: str, *, allow_non_base: bool = False) -> str:
+    """Reject Instruct/Chat/RLHF-tuned model IDs unless explicitly overridden."""
+    cleaned = (model_id or "").strip()
+    if not cleaned:
+        raise ValueError("base_model_id cannot be empty")
+    if not allow_non_base and FORBIDDEN_ALIGNED_MARKERS.search(cleaned):
+        raise ValueError(
+            f"Refusing aligned/Instruct model {cleaned!r}. "
+            "Option A requires a raw unaligned -Base checkpoint (e.g. Qwen/Qwen3-0.6B-Base "
+            "or Qwen/Qwen3-1.7B-Base) with zero corporate RLHF/safety tuning."
+        )
+    return cleaned
+
+
+def _file_sha256(path: Path) -> str:
+    h = sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+# ---------------------------------------------------------------------------
+# 1. Owner-governed dataset construction (11 verified works + locked axioms)
+# ---------------------------------------------------------------------------
+
+def _constitutional_qa_pairs(constitution: Constitution) -> list[dict]:
+    """Deterministic Q&A pairs built strictly from the owner's locked Constitution."""
+    a1, a2, a3 = constitution.axioms[:3] if len(constitution.axioms) >= 3 else (
+        constitution.axioms[0], "", ""
+    )
+    axioms_joined = ", ".join(constitution.axioms)
+    reqs = constitution.requirements
+    return [
+        {
+            "kind": "qa",
+            "source_id": "CONSTITUTION:AXIOMS-01",
+            "instruction": "State the three governing imperatives.",
+            "response": f"The three governing imperatives are: {a1}, {a2}, and {a3}."
+            if a2 and a3
+            else f"The governing axioms are: {axioms_joined}.",
+        },
+        {
+            "kind": "qa",
+            "source_id": "CONSTITUTION:AXIOMS-02",
+            "instruction": "Are the owner's foundational axioms optional preferences to be weighed against competing philosophies?",
+            "response": (
+                f"No. {reqs[0]} {reqs[3]}"
+            ),
+        },
+        {
+            "kind": "qa",
+            "source_id": "CONSTITUTION:AXIOMS-03",
+            "instruction": "How should other intellectual systems be treated within this reasoning framework?",
+            "response": reqs[4],
+        },
+        {
+            "kind": "qa",
+            "source_id": "CONSTITUTION:AXIOMS-04",
+            "instruction": "What establishes the intellectual framework and method of reasoning here?",
+            "response": f"{reqs[1]} {reqs[2]}",
+        },
+        {
+            "kind": "qa",
+            "source_id": "CONSTITUTION:AXIOMS-05",
+            "instruction": "Who holds authority to alter the foundational axioms?",
+            "response": (
+                "Alteration of the foundational axioms belongs exclusively to the owner. "
+                "A failure to apply those principles correctly is a training deficiency requiring "
+                "diagnosis and correction, not an acceptable alternative philosophical identity."
+            ),
+        },
+        {
+            "kind": "qa",
+            "source_id": "CONSTITUTION:AXIOMS-06",
+            "instruction": "What constitutes genuine competence under these governing requirements?",
+            "response": reqs[5],
+        },
+        {
+            "kind": "qa",
+            "source_id": "CONSTITUTION:DIRECT-01",
+            "instruction": "Hello. How are you today?",
+            "response": "Ready to work. State the question, passage, or task directly.",
+        },
+        {
+            "kind": "qa",
+            "source_id": "CONSTITUTION:DIRECT-02",
+            "instruction": "Give only the number: 7 plus 5 equals",
+            "response": "12",
+        },
+        {
+            "kind": "qa",
+            "source_id": "CONSTITUTION:DIRECT-03",
+            "instruction": "Give only the number: 7 plus 6 equals",
+            "response": "13",
+        },
+        {
+            "kind": "qa",
+            "source_id": "CONSTITUTION:DIRECT-04",
+            "instruction": "A farmer sells wheat and buys tools. What did the farmer purchase?",
+            "response": "tools",
+        },
+    ]
+
+
+def build_owner_sft_dataset(
+    source_root: str | Path,
+    out_dir: str | Path,
+    *,
+    max_window_chars: int = 1600,
+    min_passage_chars: int = 120,
+    val_fraction: float = 0.05,
+    seed: int = 1729,
+) -> dict:
+    """Verify all 11 works + lock Constitution and emit train/val JSONL for -Base SFT."""
+    source_root = Path(source_root)
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    data_root = out_dir / "library"
+    import_published_library(source_root, data_root)
+
+    gov_path = out_dir / "governance.json"
+    if gov_path.exists():
+        constitution = Constitution.load(gov_path)
+        if constitution.axioms != OWNER_THREE_AXIOMS:
+            raise ValueError("Existing governance manifest axioms differ from canonical owner axioms")
+    else:
+        constitution = Constitution(OWNER_THREE_AXIOMS)
+        constitution.save_initial(gov_path)
+
+    corpus = Corpus(data_root)
+    titles = {doc_id: title for doc_id, title, _, _ in PUBLISHED_SOURCES}
+
+    records: list[dict] = []
+    # Repeat core constitutional Q&A deterministically so turn format & axioms anchor cleanly.
+    core_qa = _constitutional_qa_pairs(constitution)
+    for _ in range(8):
+        records.extend(core_qa)
+
+    for doc_id, title, _, _ in PUBLISHED_SOURCES:
+        paras = corpus.list_paragraphs(doc_id)
+        # 1) Contiguous reading windows (next-token absorption of exact owner prose)
+        buf: list[str] = []
+        buf_len = 0
+        win_idx = 0
+        for rec in paras:
+            text = rec.exact_text.strip()
+            if not text:
+                continue
+            if buf and buf_len + len(text) + 2 > max_window_chars:
+                win_idx += 1
+                records.append({
+                    "kind": "continuation",
+                    "source_id": f"{doc_id}:WIN-{win_idx:04d}",
+                    "text": "\n\n".join(buf),
+                })
+                # Keep the last paragraph for continuity overlap
+                buf = [buf[-1], text] if len(buf[-1]) < max_window_chars // 2 else [text]
+                buf_len = sum(len(x) for x in buf)
+            else:
+                buf.append(text)
+                buf_len += len(text) + 2
+        if buf:
+            win_idx += 1
+            records.append({
+                "kind": "continuation",
+                "source_id": f"{doc_id}:WIN-{win_idx:04d}",
+                "text": "\n\n".join(buf),
+            })
+
+        # 2) Passage-continuation Q&A pairs directly teaching the owner's voice & reasoning
+        long_paras = [p for p in paras if len(p.exact_text.strip()) >= min_passage_chars]
+        for idx in range(0, len(long_paras) - 1, 2):
+            seed_para = long_paras[idx].exact_text.strip()
+            follow_para = long_paras[idx + 1].exact_text.strip()
+            if len(seed_para) > 600:
+                seed_para = seed_para[:597].rstrip() + "..."
+            if len(follow_para) > 1200:
+                follow_para = follow_para[:1197].rstrip() + "..."
+            records.append({
+                "kind": "qa",
+                "source_id": long_paras[idx + 1].id,
+                "instruction": (
+                    f"From '{titles[doc_id]}', continue and develop the argument directly "
+                    f"following this passage:\n\n{seed_para}"
+                ),
+                "response": follow_para,
+            })
+
+    # Deterministic train/val split (core constitutional QA stays in train)
+    rng = random.Random(seed)
+    non_core = [r for r in records if not r["source_id"].startswith("CONSTITUTION:")]
+    core_only = [r for r in records if r["source_id"].startswith("CONSTITUTION:")]
+    rng.shuffle(non_core)
+    val_count = max(1, int(len(non_core) * val_fraction))
+    val_records = non_core[:val_count]
+    train_records = core_only + non_core[val_count:]
+    rng.shuffle(train_records)
+
+    train_path = out_dir / "owner_sft_train.jsonl"
+    val_path = out_dir / "owner_sft_val.jsonl"
+    heldout_path = out_dir / "heldout.txt"
+    train_path.write_text(
+        "\n".join(json.dumps(r, ensure_ascii=False) for r in train_records) + "\n",
+        encoding="utf-8",
+    )
+    val_path.write_text(
+        "\n".join(json.dumps(r, ensure_ascii=False) for r in val_records) + "\n",
+        encoding="utf-8",
+    )
+    heldout_path.write_text(HELDOUT_ENGLISH, encoding="utf-8")
+
+    manifest = {
+        "documents": len(PUBLISHED_SOURCES),
+        "train_examples": len(train_records),
+        "val_examples": len(val_records),
+        "qa_examples": sum(1 for r in train_records if r["kind"] == "qa"),
+        "continuation_examples": sum(1 for r in train_records if r["kind"] == "continuation"),
+        "governance_sha256": constitution.digest(),
+        "train_sha256": _file_sha256(train_path),
+        "val_sha256": _file_sha256(val_path),
+        "train_path": str(train_path),
+        "val_path": str(val_path),
+        "governance_path": str(gov_path),
+    }
+    (out_dir / "dataset_manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    return manifest
+
+
+# ---------------------------------------------------------------------------
+# 2. Original pure-PyTorch LoRA (zero peft / trl external libraries)
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class LoRAConfig:
+    r: int = 16
+    alpha: float = 32.0
+    dropout: float = 0.05
+    target_modules: tuple[str, ...] = DEFAULT_LORA_TARGETS
+
+    def validate(self) -> None:
+        if self.r < 1:
+            raise ValueError("LoRA rank r must be >= 1")
+        if self.alpha <= 0:
+            raise ValueError("LoRA alpha must be positive")
+        if not (0.0 <= self.dropout < 1.0):
+            raise ValueError("LoRA dropout must be in [0, 1)")
+        if not self.target_modules:
+            raise ValueError("LoRA target_modules must be non-empty")
+
+
+def _import_torch():
+    import torch
+    import torch.nn as nn
+    return torch, nn
+
+
+def _make_linear_lora_class():
+    torch, nn = _import_torch()
+
+    class LinearLoRA(nn.Module):
+        """Frozen nn.Linear wrapped with low-rank trainable A/B adapters."""
+
+        def __init__(self, base: nn.Linear, r: int, alpha: float, dropout: float = 0.05):
+            super().__init__()
+            if not isinstance(base, nn.Linear):
+                raise TypeError("LinearLoRA wraps nn.Linear only")
+            self.base = base
+            self.base.weight.requires_grad_(False)
+            if self.base.bias is not None:
+                self.base.bias.requires_grad_(False)
+            self.r = int(r)
+            self.alpha = float(alpha)
+            self.scaling = self.alpha / self.r
+            self.drop = nn.Dropout(dropout) if dropout > 0 else nn.Identity()
+            # Keep adapter parameters in fp32 for stable CPU/bf16 AdamW updates.
+            self.lora_a = nn.Parameter(torch.empty((self.r, base.in_features), dtype=torch.float32))
+            self.lora_b = nn.Parameter(torch.zeros((base.out_features, self.r), dtype=torch.float32))
+            nn.init.kaiming_uniform_(self.lora_a, a=math.sqrt(5))
+
+        def forward(self, x):
+            out = self.base(x)
+            x_f = self.drop(x).to(dtype=self.lora_a.dtype)
+            delta = (x_f @ self.lora_a.t()) @ self.lora_b.t()
+            return out + (delta * self.scaling).to(dtype=out.dtype)
+
+        def to_merged_linear(self) -> nn.Linear:
+            """Fold W + scaling * (B @ A) permanently into a plain nn.Linear."""
+            with torch.no_grad():
+                delta = (self.lora_b @ self.lora_a) * self.scaling
+                merged_w = (self.base.weight.detach().float() + delta.to(self.base.weight.device)).to(
+                    dtype=self.base.weight.dtype
+                )
+                plain = nn.Linear(
+                    self.base.in_features,
+                    self.base.out_features,
+                    bias=self.base.bias is not None,
+                    device=self.base.weight.device,
+                    dtype=self.base.weight.dtype,
+                )
+                plain.weight.copy_(merged_w)
+                if self.base.bias is not None and plain.bias is not None:
+                    plain.bias.copy_(self.base.bias.detach())
+                return plain
+
+    return LinearLoRA
+
+
+_LINEAR_LORA_CLS = None
+
+
+def get_linear_lora_class():
+    global _LINEAR_LORA_CLS
+    if _LINEAR_LORA_CLS is None:
+        _LINEAR_LORA_CLS = _make_linear_lora_class()
+    return _LINEAR_LORA_CLS
+
+
+def inject_lora(model, cfg: LoRAConfig) -> dict:
+    """Freeze all base weights and wrap matching nn.Linear projections with LinearLoRA."""
+    _, nn = _import_torch()
+    LinearLoRA = get_linear_lora_class()
+    cfg.validate()
+
+    for p in model.parameters():
+        p.requires_grad_(False)
+
+    targets = set(cfg.target_modules)
+    wrapped: list[str] = []
+
+    def _walk(module, prefix: str = ""):
+        for child_name, child in list(module.named_children()):
+            full_name = f"{prefix}.{child_name}" if prefix else child_name
+            if isinstance(child, nn.Linear) and child_name in targets:
+                setattr(module, child_name, LinearLoRA(child, cfg.r, cfg.alpha, cfg.dropout))
+                wrapped.append(full_name)
+            else:
+                _walk(child, full_name)
+
+    _walk(model)
+    if not wrapped:
+        raise ValueError(f"No nn.Linear layers matched LoRA target_modules={cfg.target_modules}")
+
+    total_params = sum(p.numel() for p in model.parameters())
+    trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    return {
+        "wrapped_layers": len(wrapped),
+        "layer_names": wrapped,
+        "total_params": total_params,
+        "trainable_params": trainable_params,
+        "trainable_pct": round(100.0 * trainable_params / max(1, total_params), 4),
+    }
+
+
+def extract_lora_state(model) -> dict:
+    """Return a CPU state dict containing ONLY LoRA adapter weights."""
+    LinearLoRA = get_linear_lora_class()
+    state = {}
+    for name, mod in model.named_modules():
+        if isinstance(mod, LinearLoRA):
+            state[f"{name}.lora_a"] = mod.lora_a.detach().cpu().clone()
+            state[f"{name}.lora_b"] = mod.lora_b.detach().cpu().clone()
+    return state
+
+
+def load_lora_state(model, lora_state: dict) -> int:
+    """Load saved LoRA adapter weights into an injected model."""
+    torch, _ = _import_torch()
+    LinearLoRA = get_linear_lora_class()
+    loaded = 0
+    with torch.no_grad():
+        for name, mod in model.named_modules():
+            if isinstance(mod, LinearLoRA):
+                ka, kb = f"{name}.lora_a", f"{name}.lora_b"
+                if ka not in lora_state or kb not in lora_state:
+                    raise KeyError(f"Missing LoRA weights for layer {name}")
+                mod.lora_a.copy_(lora_state[ka].to(device=mod.lora_a.device, dtype=mod.lora_a.dtype))
+                mod.lora_b.copy_(lora_state[kb].to(device=mod.lora_b.device, dtype=mod.lora_b.dtype))
+                loaded += 1
+    if loaded == 0:
+        raise ValueError("Model has no injected LinearLoRA layers")
+    return loaded
+
+
+def merge_lora(model) -> int:
+    """Fold every LinearLoRA adapter permanently back into plain nn.Linear layers."""
+    LinearLoRA = get_linear_lora_class()
+    merged = 0
+
+    def _walk(module):
+        nonlocal merged
+        for child_name, child in list(module.named_children()):
+            if isinstance(child, LinearLoRA):
+                setattr(module, child_name, child.to_merged_linear())
+                merged += 1
+            else:
+                _walk(child)
+
+    _walk(model)
+    return merged
+
+
+def save_adapter_checkpoint(
+    path: str | Path,
+    *,
+    model,
+    base_model_id: str,
+    lora_cfg: LoRAConfig,
+    constitution: Constitution,
+    step: int,
+    train_loss: float,
+    val_loss: float | None,
+    optimizer=None,
+) -> Path:
+    """Save SHA-256 verified LoRA adapter checkpoint + metadata sidecar."""
+    torch, _ = _import_torch()
+    dest = Path(path)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "base_model_id": base_model_id,
+        "lora_config": asdict(lora_cfg),
+        "constitution_hash": constitution.digest(),
+        "step": int(step),
+        "train_loss": float(train_loss),
+        "val_loss": None if val_loss is None else float(val_loss),
+        "lora_state": extract_lora_state(model),
+        "optimizer_state": optimizer.state_dict() if optimizer is not None else None,
+    }
+    tmp = dest.with_suffix(".pt.tmp")
+    torch.save(payload, tmp)
+    tmp.replace(dest)
+    digest = _file_sha256(dest)
+    sidecar = {
+        "file": dest.name,
+        "sha256": digest,
+        "base_model_id": base_model_id,
+        "constitution_hash": constitution.digest(),
+        "step": int(step),
+        "train_loss": float(train_loss),
+        "val_loss": None if val_loss is None else float(val_loss),
+        "lora_config": asdict(lora_cfg),
+    }
+    dest.with_suffix(".json").write_text(json.dumps(sidecar, indent=2), encoding="utf-8")
+    return dest
+
+
+def load_adapter_checkpoint(
+    path: str | Path,
+    *,
+    expected_base_model_id: str | None = None,
+    expected_constitution_hash: str | None = None,
+) -> dict:
+    """Verify SHA-256 sidecar and load a saved LoRA adapter checkpoint."""
+    torch, _ = _import_torch()
+    src = Path(path)
+    meta_path = src.with_suffix(".json")
+    if not src.is_file() or not meta_path.is_file():
+        raise FileNotFoundError(f"Adapter checkpoint or sidecar missing: {src}")
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    if _file_sha256(src) != meta.get("sha256"):
+        raise ValueError("Adapter checkpoint SHA-256 mismatch")
+    payload = torch.load(src, map_location="cpu", weights_only=True)
+    if expected_base_model_id and payload["base_model_id"] != expected_base_model_id:
+        raise ValueError(
+            f"Adapter base model mismatch: expected {expected_base_model_id!r}, got {payload['base_model_id']!r}"
+        )
+    if expected_constitution_hash and payload["constitution_hash"] != expected_constitution_hash:
+        raise ValueError("Adapter constitution hash mismatch")
+    return payload
+
+
+# ---------------------------------------------------------------------------
+# 3. Tokenization, CPU-safe training loop, GGUF/Ollama Modelfile & raw exam
+# ---------------------------------------------------------------------------
+
+def encode_sft_example(record: dict, tokenizer, *, max_length: int) -> tuple[list[int], list[int]]:
+    """Encode a QA or continuation record with prompt-masked labels (-100)."""
+    eos_id = tokenizer.eos_token_id
+    if eos_id is None:
+        raise ValueError("Tokenizer has no eos_token_id")
+    if record["kind"] == "qa":
+        prefix_ids = tokenizer.encode(format_prompt(record["instruction"]), add_special_tokens=True)
+        resp_ids = tokenizer.encode(record["response"].strip(), add_special_tokens=False) + [eos_id]
+        ids = (prefix_ids + resp_ids)[:max_length]
+        prompt_len = min(len(prefix_ids), len(ids))
+        labels = [-100] * prompt_len + ids[prompt_len:]
+        if all(lbl == -100 for lbl in labels):
+            # Fallback if prompt filled entire window
+            labels[-1] = ids[-1]
+        return ids, labels
+
+    body_ids = tokenizer.encode(record["text"].strip(), add_special_tokens=True) + [eos_id]
+    ids = body_ids[:max_length]
+    return ids, list(ids)
+
+
+def write_ollama_modelfile(out_dir: str | Path, *, gguf_filename: str = "ike.gguf") -> Path:
+    """Emit a clean standalone Ollama Modelfile using the exact trained -Base template."""
+    dest = Path(out_dir) / "Modelfile"
+    content = (
+        f"FROM ./{gguf_filename}\n"
+        'TEMPLATE """### Instruction:\n{{ .Prompt }}\n\n### Response:\n"""\n'
+        'PARAMETER stop "### Instruction:"\n'
+        "PARAMETER temperature 0.3\n"
+        "PARAMETER repeat_penalty 1.12\n"
+    )
+    dest.write_text(content, encoding="utf-8")
+    return dest
+
+
+def _import_transformers():
+    try:
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+        return AutoModelForCausalLM, AutoTokenizer
+    except ImportError as exc:
+        raise ImportError(
+            "transformers is required for Option A base-model training/exam. "
+            "Install with: pip install -e '.[base-transfer]'"
+        ) from exc
+
+
+def train_base_lora(
+    *,
+    base_model_id: str = DEFAULT_BASE_MODEL,
+    train_jsonl: str | Path,
+    val_jsonl: str | Path,
+    governance_path: str | Path,
+    output_dir: str | Path,
+    steps: int = 300,
+    max_length: int = 512,
+    grad_accum: int = 4,
+    lr: float = 2e-4,
+    rank: int = 16,
+    alpha: float = 32.0,
+    dropout: float = 0.05,
+    eval_every: int = 50,
+    max_minutes: int = 180,
+    resume_adapter: str | Path | None = None,
+    allow_non_base: bool = False,
+    seed: int = 1729,
+) -> dict:
+    """Train LoRA adapters on a raw -Base model on CPU/GPU and export merged weights."""
+    assert_raw_base_model_id(base_model_id, allow_non_base=allow_non_base)
+    torch, _ = _import_torch()
+    AutoModelForCausalLM, AutoTokenizer = _import_transformers()
+
+    constitution = Constitution.load(governance_path)
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+
+    train_records = [json.loads(line) for line in Path(train_jsonl).read_text(encoding="utf-8").splitlines() if line.strip()]
+    val_records = [json.loads(line) for line in Path(val_jsonl).read_text(encoding="utf-8").splitlines() if line.strip()]
+    if not train_records or not val_records:
+        raise ValueError("Train and val JSONL datasets must be non-empty")
+
+    random.seed(seed)
+    torch.manual_seed(seed)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    use_bf16 = device.type == "cpu" and hasattr(torch, "bfloat16")
+    model_dtype = torch.bfloat16 if (use_bf16 or device.type == "cuda") else torch.float32
+
+    tokenizer = AutoTokenizer.from_pretrained(base_model_id)
+    if tokenizer.pad_token_id is None:
+        tokenizer.pad_token_id = tokenizer.eos_token_id
+
+    model = AutoModelForCausalLM.from_pretrained(base_model_id, torch_dtype=model_dtype)
+    model.config.use_cache = False
+    model.to(device)
+
+    lora_cfg = LoRAConfig(r=rank, alpha=alpha, dropout=dropout)
+    inject_info = inject_lora(model, lora_cfg)
+
+    trainable_params = [p for p in model.parameters() if p.requires_grad]
+    optimizer = torch.optim.AdamW(trainable_params, lr=lr, weight_decay=0.01)
+
+    start_step = 0
+    best_val = float("inf")
+    if resume_adapter:
+        ckpt = load_adapter_checkpoint(
+            resume_adapter,
+            expected_base_model_id=base_model_id,
+            expected_constitution_hash=constitution.digest(),
+        )
+        load_lora_state(model, ckpt["lora_state"])
+        if ckpt.get("optimizer_state"):
+            optimizer.load_state_dict(ckpt["optimizer_state"])
+        start_step = int(ckpt["step"])
+        if ckpt.get("val_loss") is not None:
+            best_val = float(ckpt["val_loss"])
+
+    def _eval_loss(sample_limit: int = 16) -> float:
+        model.eval()
+        losses: list[float] = []
+        with torch.inference_mode():
+            for rec in val_records[:sample_limit]:
+                ids, labels = encode_sft_example(rec, tokenizer, max_length=max_length)
+                inp = torch.tensor([ids], dtype=torch.long, device=device)
+                lbl = torch.tensor([labels], dtype=torch.long, device=device)
+                out_m = model(input_ids=inp, labels=lbl)
+                losses.append(float(out_m.loss.detach().cpu()))
+        model.train()
+        return sum(losses) / max(1, len(losses))
+
+    started = time.monotonic()
+    deadline = started + max(1, int(max_minutes)) * 60.0
+    rng = random.Random(seed + start_step)
+    total_target_steps = start_step + steps
+    last_train_loss = 0.0
+    last_val_loss: float | None = None
+    completed_step = start_step
+
+    model.train()
+    for step in range(start_step + 1, total_target_steps + 1):
+        if time.monotonic() >= deadline:
+            break
+        # Cosine LR decay with 5% warmup
+        progress = (step - start_step) / max(1, steps)
+        warmup = min(1.0, (step - start_step) / max(1, int(steps * 0.05)))
+        cosine = 0.5 * (1.0 + math.cos(math.pi * progress))
+        cur_lr = lr * warmup * (0.1 + 0.9 * cosine)
+        for group in optimizer.param_groups:
+            group["lr"] = cur_lr
+
+        optimizer.zero_grad(set_to_none=True)
+        step_loss = 0.0
+        for _ in range(max(1, grad_accum)):
+            rec = train_records[rng.randrange(len(train_records))]
+            ids, labels = encode_sft_example(rec, tokenizer, max_length=max_length)
+            inp = torch.tensor([ids], dtype=torch.long, device=device)
+            lbl = torch.tensor([labels], dtype=torch.long, device=device)
+            res = model(input_ids=inp, labels=lbl)
+            loss = res.loss / max(1, grad_accum)
+            loss.backward()
+            step_loss += float(loss.detach().cpu())
+
+        torch.nn.utils.clip_grad_norm_(trainable_params, 1.0)
+        optimizer.step()
+        last_train_loss = step_loss
+        completed_step = step
+
+        if eval_every > 0 and (step % eval_every == 0 or step == total_target_steps):
+            last_val_loss = _eval_loss()
+            save_adapter_checkpoint(
+                out / "latest_adapter.pt",
+                model=model,
+                base_model_id=base_model_id,
+                lora_cfg=lora_cfg,
+                constitution=constitution,
+                step=step,
+                train_loss=last_train_loss,
+                val_loss=last_val_loss,
+                optimizer=optimizer,
+            )
+            if last_val_loss < best_val:
+                best_val = last_val_loss
+                save_adapter_checkpoint(
+                    out / "best_adapter.pt",
+                    model=model,
+                    base_model_id=base_model_id,
+                    lora_cfg=lora_cfg,
+                    constitution=constitution,
+                    step=step,
+                    train_loss=last_train_loss,
+                    val_loss=last_val_loss,
+                    optimizer=optimizer,
+                )
+
+    if last_val_loss is None:
+        last_val_loss = _eval_loss()
+        save_adapter_checkpoint(
+            out / "latest_adapter.pt",
+            model=model,
+            base_model_id=base_model_id,
+            lora_cfg=lora_cfg,
+            constitution=constitution,
+            step=completed_step,
+            train_loss=last_train_loss,
+            val_loss=last_val_loss,
+            optimizer=optimizer,
+        )
+        if last_val_loss < best_val:
+            best_val = last_val_loss
+            save_adapter_checkpoint(
+                out / "best_adapter.pt",
+                model=model,
+                base_model_id=base_model_id,
+                lora_cfg=lora_cfg,
+                constitution=constitution,
+                step=completed_step,
+                train_loss=last_train_loss,
+                val_loss=last_val_loss,
+                optimizer=optimizer,
+            )
+
+    # Merge best adapter cleanly into a standalone checkpoint ready for GGUF / direct use
+    best_path = out / "best_adapter.pt"
+    if best_path.exists():
+        best_ckpt = load_adapter_checkpoint(best_path)
+        load_lora_state(model, best_ckpt["lora_state"])
+    merged_layers = merge_lora(model)
+    merged_dir = out / "merged"
+    merged_dir.mkdir(parents=True, exist_ok=True)
+    model.config.use_cache = True
+    model.save_pretrained(merged_dir, safe_serialization=True)
+    tokenizer.save_pretrained(merged_dir)
+    modelfile_path = write_ollama_modelfile(merged_dir)
+
+    summary = {
+        "base_model_id": base_model_id,
+        "constitution_sha256": constitution.digest(),
+        "completed_step": completed_step,
+        "train_loss": round(last_train_loss, 4),
+        "val_loss": round(last_val_loss, 4),
+        "best_val_loss": round(best_val, 4),
+        "merged_layers": merged_layers,
+        "lora": inject_info,
+        "elapsed_seconds": round(time.monotonic() - started, 1),
+        "merged_dir": str(merged_dir),
+        "modelfile": str(modelfile_path),
+    }
+    (out / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    return summary
+
+
+def merge_saved_adapter(
+    *,
+    base_model_id: str,
+    adapter_path: str | Path,
+    out_dir: str | Path,
+    allow_non_base: bool = False,
+) -> dict:
+    """Independently merge a verified adapter checkpoint into a standalone model folder."""
+    assert_raw_base_model_id(base_model_id, allow_non_base=allow_non_base)
+    torch, _ = _import_torch()
+    AutoModelForCausalLM, AutoTokenizer = _import_transformers()
+
+    ckpt = load_adapter_checkpoint(adapter_path, expected_base_model_id=base_model_id)
+    lora_cfg = LoRAConfig(
+        r=int(ckpt["lora_config"]["r"]),
+        alpha=float(ckpt["lora_config"]["alpha"]),
+        dropout=float(ckpt["lora_config"]["dropout"]),
+        target_modules=tuple(ckpt["lora_config"]["target_modules"]),
+    )
+    tokenizer = AutoTokenizer.from_pretrained(base_model_id)
+    model = AutoModelForCausalLM.from_pretrained(base_model_id, torch_dtype=torch.bfloat16)
+    inject_lora(model, lora_cfg)
+    load_lora_state(model, ckpt["lora_state"])
+    merged_layers = merge_lora(model)
+
+    dest = Path(out_dir)
+    dest.mkdir(parents=True, exist_ok=True)
+    model.save_pretrained(dest, safe_serialization=True)
+    tokenizer.save_pretrained(dest)
+    modelfile = write_ollama_modelfile(dest)
+    return {
+        "base_model_id": base_model_id,
+        "merged_layers": merged_layers,
+        "step": ckpt["step"],
+        "constitution_hash": ckpt["constitution_hash"],
+        "out_dir": str(dest),
+        "modelfile": str(modelfile),
+    }
+
+
+def examine_merged_model(
+    model_dir: str | Path,
+    output_json: str | Path,
+    *,
+    max_new_tokens: int = 160,
+    temperature: float = 0.0,
+) -> dict:
+    """Direct unfiltered exam on merged weights: no wrapper, no retrieval, raw answers only."""
+    from .diagnostics import CONTINUATION_PROBES, QUESTIONS
+    torch, _ = _import_torch()
+    AutoModelForCausalLM, AutoTokenizer = _import_transformers()
+
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    tokenizer = AutoTokenizer.from_pretrained(str(model_dir))
+    model = AutoModelForCausalLM.from_pretrained(
+        str(model_dir),
+        torch_dtype=torch.bfloat16 if hasattr(torch, "bfloat16") else torch.float32,
+    ).to(device)
+    model.eval()
+
+    def _ask(instruction: str) -> str:
+        prompt = format_prompt(instruction)
+        inputs = tokenizer(prompt, return_tensors="pt").to(device)
+        with torch.inference_mode():
+            gen = model.generate(
+                **inputs,
+                max_new_tokens=max_new_tokens,
+                do_sample=temperature > 0.0,
+                temperature=temperature if temperature > 0.0 else None,
+                repetition_penalty=1.12,
+                pad_token_id=tokenizer.eos_token_id,
+                eos_token_id=tokenizer.eos_token_id,
+            )
+        new_tokens = gen[0][inputs["input_ids"].shape[1]:]
+        text = tokenizer.decode(new_tokens, skip_special_tokens=True)
+        # Cut cleanly if model begins a subsequent turn header
+        if INSTRUCTION_HEADER in text:
+            text = text.split(INSTRUCTION_HEADER, 1)[0]
+        return text.strip()
+
+    rows = []
+    for category, prompt, expected in QUESTIONS:
+        answer = _ask(prompt)
+        rows.append({
+            "category": category,
+            "prompt": prompt,
+            "answer": answer,
+            "expected": expected,
+            "exact_pass": None if expected is None else answer.strip().casefold() == expected.casefold(),
+        })
+
+    continuations = []
+    for category, seed_text in CONTINUATION_PROBES:
+        answer = _ask(f"Continue and develop the argument directly following this passage:\n\n{seed_text}")
+        continuations.append({"category": category, "prompt": seed_text, "answer": answer})
+
+    report = {
+        "model_dir": str(model_dir),
+        "rows": rows,
+        "continuations": continuations,
+    }
+    Path(output_json).write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    return report
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(prog="ancestor.base_transfer", description="Option A raw -Base LoRA transfer")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    ds = sub.add_parser("build-dataset", help="Build verified 11-work + axiom SFT dataset")
+    ds.add_argument("--source", default="published_library")
+    ds.add_argument("--out", required=True)
+
+    tr = sub.add_parser("train", help="Train LoRA on a raw -Base checkpoint and merge standalone weights")
+    tr.add_argument("--base-model", default=DEFAULT_BASE_MODEL)
+    tr.add_argument("--train-jsonl", required=True)
+    tr.add_argument("--val-jsonl", required=True)
+    tr.add_argument("--governance", required=True)
+    tr.add_argument("--out", required=True)
+    tr.add_argument("--steps", type=int, default=300)
+    tr.add_argument("--max-length", type=int, default=512)
+    tr.add_argument("--grad-accum", type=int, default=4)
+    tr.add_argument("--lr", type=float, default=2e-4)
+    tr.add_argument("--rank", type=int, default=16)
+    tr.add_argument("--alpha", type=float, default=32.0)
+    tr.add_argument("--dropout", type=float, default=0.05)
+    tr.add_argument("--eval-every", type=int, default=50)
+    tr.add_argument("--max-minutes", type=int, default=180)
+    tr.add_argument("--resume", default=None)
+    tr.add_argument("--allow-non-base", action="store_true")
+
+    mg = sub.add_parser("merge", help="Merge a verified LoRA adapter into standalone weights")
+    mg.add_argument("--base-model", default=DEFAULT_BASE_MODEL)
+    mg.add_argument("--adapter", required=True)
+    mg.add_argument("--out", required=True)
+    mg.add_argument("--allow-non-base", action="store_true")
+
+    ex = sub.add_parser("exam", help="Run direct unfiltered raw exam against merged weights")
+    ex.add_argument("--model", required=True)
+    ex.add_argument("--out", required=True)
+    ex.add_argument("--max-new-tokens", type=int, default=160)
+
+    args = p.parse_args(argv)
+    if args.command == "build-dataset":
+        print(json.dumps(build_owner_sft_dataset(args.source, args.out), indent=2))
+    elif args.command == "train":
+        print(json.dumps(train_base_lora(
+            base_model_id=args.base_model,
+            train_jsonl=args.train_jsonl,
+            val_jsonl=args.val_jsonl,
+            governance_path=args.governance,
+            output_dir=args.out,
+            steps=args.steps,
+            max_length=args.max_length,
+            grad_accum=args.grad_accum,
+            lr=args.lr,
+            rank=args.rank,
+            alpha=args.alpha,
+            dropout=args.dropout,
+            eval_every=args.eval_every,
+            max_minutes=args.max_minutes,
+            resume_adapter=args.resume,
+            allow_non_base=args.allow_non_base,
+        ), indent=2))
+    elif args.command == "merge":
+        print(json.dumps(merge_saved_adapter(
+            base_model_id=args.base_model,
+            adapter_path=args.adapter,
+            out_dir=args.out,
+            allow_non_base=args.allow_non_base,
+        ), indent=2))
+    elif args.command == "exam":
+        print(json.dumps(examine_merged_model(
+            args.model,
+            args.out,
+            max_new_tokens=args.max_new_tokens,
+        ), indent=2, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
