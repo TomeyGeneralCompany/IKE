@@ -11,7 +11,6 @@ RoPE + SwiGLU causal language model in pure PyTorch with:
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-import inspect
 import json
 import math
 from pathlib import Path
@@ -22,7 +21,17 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-_SDPA_SUPPORTS_GQA = "enable_gqa" in inspect.signature(F.scaled_dot_product_attention).parameters
+def _probe_sdpa_gqa() -> bool:
+    try:
+        q = torch.zeros((1, 2, 1, 4))
+        k = torch.zeros((1, 1, 1, 4))
+        F.scaled_dot_product_attention(q, k, k, enable_gqa=True)
+        return True
+    except TypeError:
+        return False
+
+
+_SDPA_SUPPORTS_GQA = _probe_sdpa_gqa()
 
 
 @dataclass(frozen=True)
