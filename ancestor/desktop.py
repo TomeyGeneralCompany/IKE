@@ -53,7 +53,8 @@ def worker(jobs, results, stop, loader):
 
 
 BG, PANEL, INK = "#0c2024", "#142f34", "#eff8f5"
-TEAL, GOLD, MUTED = "#6ce2cb", "#efc672", "#adc8c7"
+# Tomey General website palette. Use soft red for text on dark panels.
+RED, RED_SOFT, TEAL, MUTED = "#d60d30", "#ffb3bf", "#08bfc1", "#adc8c7"
 
 
 class Desktop:
@@ -80,13 +81,14 @@ class Desktop:
         def button(parent, title, command, primary=False):
             return tk.Button(parent, text=title, command=command, relief="flat",
                              bg=TEAL if primary else PANEL, fg=BG if primary else INK,
-                             activebackground=GOLD, activeforeground=BG,
-                             disabledforeground="#688988", padx=12, pady=6,
+                             activebackground=RED, activeforeground=INK,
+                             disabledforeground="#29474a" if primary else MUTED, padx=12, pady=6,
                              highlightthickness=0, cursor="hand2")
 
         header = row()
-        label(header, "IKE", GOLD, 23).pack(side="left")
-        label(header, "   /   LOCAL CONSOLE").pack(side="left")
+        tk.Label(header, text="IKE", bg=RED, fg="white", padx=12,
+                 font=("Helvetica", 21, "bold")).pack(side="left")
+        label(header, "   /   LOCAL CONSOLE", TEAL).pack(side="left")
         self.clear = button(header, "Clear", self.reset)
         self.clear.pack(side="right")
         button(header, "Export text", self.export).pack(side="right", padx=6)
@@ -107,7 +109,7 @@ class Desktop:
                                 padx=20, pady=14, font=("Helvetica", 12), spacing2=4,
                                 height=1, width=1, state="disabled", highlightthickness=0)
         self.log.pack(fill="both", expand=True, padx=22, pady=8)
-        for name, color in (("YOU", GOLD), ("IKE", TEAL), ("note", MUTED)):
+        for name, color in (("YOU", RED_SOFT), ("IKE", TEAL), ("note", MUTED)):
             self.log.tag_configure(name, foreground=color, font=("Helvetica", 10, "bold"),
                                    spacing1=10, spacing3=5)
         controls = row()
@@ -185,7 +187,7 @@ class Desktop:
             self.send.config(state="disabled")
         else:
             self.status.config(text="Generating…")
-            self.send.config(text="Stop", command=self.cancel)
+            self.send.config(text="Stop", command=self.cancel, bg=RED, fg="white")
         self.jobs.put((kind, text, option))
 
     def cancel(self):
@@ -198,7 +200,7 @@ class Desktop:
         for widget in (self.open, self.quant, self.clear):
             widget.configure(state="normal")
         self.mode.configure(state="readonly")
-        self.send.config(text="Send", command=self.submit,
+        self.send.config(text="Send", command=self.submit, bg=TEAL, fg=BG,
                          state="normal" if self.loaded else "disabled")
 
     def newline(self, event):
