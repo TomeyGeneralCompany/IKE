@@ -61,17 +61,19 @@ class TestBaseTransferDatasetAndGuards(unittest.TestCase):
             with self.assertRaises(ValueError):
                 assert_raw_base_model_id(blocked)
 
-    def test_build_owner_sft_dataset_from_all_eleven_real_works(self):
+    def test_build_owner_sft_dataset_from_all_twelve_real_works(self):
         with tempfile.TemporaryDirectory() as td:
             out = Path(td) / "dataset"
             manifest = build_owner_sft_dataset(REPO_ROOT / "published_library", out)
-            self.assertEqual(manifest["documents"], 11)
+            self.assertEqual(manifest["documents"], 12)
             self.assertGreater(manifest["train_examples"], 1000)
             self.assertGreater(manifest["val_examples"], 50)
             self.assertGreater(manifest["qa_examples"], 500)
             self.assertGreater(manifest["continuation_examples"], 500)
 
             train_lines = (out / "owner_sft_train.jsonl").read_text(encoding="utf-8").splitlines()
+            actual = {json.loads(line)["source_id"].split(":")[0] for line in train_lines}
+            self.assertTrue({f"WORK-{i:03d}" for i in range(1,13)} <= actual)
             sample_records = [json.loads(line) for line in train_lines[:200]]
             # Confirm zero corporate AI disclaimers leaked into owner training targets
             for rec in sample_records:

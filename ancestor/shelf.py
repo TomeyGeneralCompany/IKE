@@ -37,7 +37,11 @@ def download(key):
     urls = ([f"https://www.gutenberg.org/cache/epub/{key}/pg{key}.txt",
              f"https://www.gutenberg.org/files/{key}/{key}-0.txt"] if isinstance(key, int)
             else [f"https://archive.org/download/{key}/{key}_djvu.txt"])
-    for url in urls:
+    if key in {"worksofjohnknox4knox","worksofjohnknox5knox","worksofjohnknox6knox"}:
+        volume=int(key[-5])
+        for ia in ["cu319240924630"+{4:"52",5:"60",6:"78"}[volume], f"worksknox0{volume}knox"]:
+            urls.insert(0,f"https://archive.org/download/{ia}/{ia}_djvu.txt")
+    for url in urls*2:
         try:
             with urlopen(url, timeout=35) as response:
                 raw = response.read(16000001)
@@ -151,6 +155,9 @@ def build():
     for i,(slug,title) in enumerate(KIRBY.items()):
         name=f"REF-Kirby{i+1}"
         add(name,"W. J. Torrance Kirby — "+title+" (excerpt)",MCGILL+slug+".pdf",[(name+":excerpt",excerpts[i])])
+    count=db.execute("select count(*) from books").fetchone()[0]
+    print("Total sources",count)
+    assert count==12+len(BOOKS)+len(KIRBY), "Incomplete research collection"
     db.commit()
     train(db)
     db.close()
