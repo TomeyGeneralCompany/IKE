@@ -642,7 +642,9 @@ IKE_STUDIO_HTML = r"""<!DOCTYPE html>
       });
     });
 
+    let turns = [];
     document.getElementById("clear-chat-btn").addEventListener("click", () => {
+      turns = [];
       chatLog.innerHTML = '<div class="empty-state" id="chat-empty">Conversation cleared. Enter a prompt below.</div>';
       chatMeta.textContent = "Ready";
     });
@@ -683,7 +685,7 @@ IKE_STUDIO_HTML = r"""<!DOCTYPE html>
         const resp = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ prompt, rail: railSelect.value || null }),
+          body: JSON.stringify({ prompt, turns, rail: railSelect.value || null }),
         });
         if (!resp.ok) {
           const err = await resp.json().catch(() => ({ error: resp.statusText }));
@@ -712,6 +714,7 @@ IKE_STUDIO_HTML = r"""<!DOCTYPE html>
             }
             if (payload.done && payload.stats) {
               const st = payload.stats;
+              if (st.review !== "Conversation") turns = [...turns, [prompt, fullText]].slice(-8);
               const statLine = (st.review ? st.review + " · " : "") + `${st.tokens_generated} tok · ${st.tok_per_sec} tok/s · TTFT ${st.ttft_ms} ms`;
               son.metaEl.textContent = statLine;
               chatMeta.textContent = statLine;
@@ -988,7 +991,11 @@ def make_handler(state: IkeWebState):
                 self.end_headers()
                 try:
                     with state.lock:
-                        stream, stats = state.runtime.stream(prompt, rail=rail)
+                        history = body.get("turns", [])
+                        opts = {}
+                        if isinstance(history, list) and history and getattr(state.runtime, "controller", None):
+                            opts["turns"] = [pair for pair in history[-8:] if isinstance(pair, list) and len(pair)==2 and all(isinstance(s,str) for s in pair)]
+                        stream, stats = state.runtime.stream(prompt, rail=rail, **opts)
                         for chunk in stream:
                             evt = f"data: {json.dumps({'chunk': chunk}, ensure_ascii=False)}\n\n"
                             self.wfile.write(evt.encode("utf-8"))

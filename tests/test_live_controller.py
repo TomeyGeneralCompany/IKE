@@ -132,16 +132,16 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(stats["review"], "Conflicting passages")
 
     def test_model_corrects_claim(self):
-        answer, stats = self.run_chat("What does a tidal clock measure?",
+        answer, stats = self.run_chat("Source: " + self.sentence + " Question: What does a tidal clock measure?",
             "[1] A tidal clock measures wind.", "[1] " + self.sentence)
         self.assertNotIn("wind", answer)
         self.assertIn(self.sentence, answer)
         self.assertEqual(stats["attempts"], 2)
-        self.assertIn("WORK-001:EXTRACT-000001", answer)
+        self.assertIn("[P1]", answer)
 
     def test_mixed_claims(self):
         bad = "[1] " + self.sentence + "\n[1] This proves the earth is flat."
-        answer, stats = self.run_chat("What does a tidal clock measure?", bad, "[9] " + self.sentence)
+        answer, stats = self.run_chat("Source: " + self.sentence + " Question: What does a tidal clock measure?", bad, "[9] " + self.sentence)
         self.assertNotIn("flat", answer)
         self.assertEqual(stats["review"], "Evidence only")
 
@@ -232,3 +232,27 @@ class ConversationTests(unittest.TestCase):
             self.assertIn("Hi! I'm IKE.", "".join(stream))
             self.assertEqual(stats["tokens_generated"], 0)
             self.assertNotIn("insulation", "".join(runtime._prepare_ids_and_cache("Hello")))
+
+
+class ContinuityTests(unittest.TestCase):
+    setUp = ReviewTests.setUp
+
+    def test_topic(self):
+        self.c.passages = (
+            ("WORK-001:1","WORK-001","Socialism: An Economic and Sociological Analysis."),
+            ("WORK-001:2","WORK-001","A source about this (Socialism, pts."),
+            ("WORK-001:3","WORK-001","The problem of socialist calculation concerns prices. There are many possible uses of resources. Prices allow competing uses of resources to be compared."),
+            ("WORK-001:4","WORK-001","An elaborate machine operates the television cassette."))
+        q = "why is socialism stupid"
+        first = "".join(self.c.review(q,None)[0])
+        self.assertIn("calculation", first)
+        self.assertNotIn("pts.", first)
+        turns = [(q, first)]
+        more = "".join(self.c.review("elaborate",None,turns=turns)[0])
+        self.assertIn("competing uses",more)
+        self.assertNotIn("cassette",more)
+        turns.append(("elaborate",more))
+        reply = "".join(self.c.review("how is an engineering document related to the question?",None,turns=turns)[0])
+        self.assertIn("connection",reply)
+        self.assertNotIn("cassette",reply)
+        self.assertIn("Which point", "".join(self.c.review("elaborate", None)[0]))

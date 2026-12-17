@@ -160,14 +160,16 @@ def words(text):
 
 class Index:
     def __init__(self, rows):
+        self.positions = {}
         self.records = []
         self.postings = defaultdict(list)
         self.counter = defaultdict(list)
         for row in rows:
             i = len(self.records)
+            self.positions[row] = i
             self.records.append(row)
             self.counter[self.signature(row.text)].append(i)
-            for word in words(row.text):
+            for word in words(row.text) | {re.sub(r"ists?$", "ism", w) for w in words(row.text) if w.endswith(("ist", "ists"))}:
                 self.postings[word].append(i)
 
     @staticmethod
@@ -236,7 +238,8 @@ def verify(answer, records):
     return tuple(dict.fromkeys(accepted)) if not errors else (), errors
 
 
-def review(question, controller, generate, cancelled):
+def review(question, controller, generate, cancelled, follow=None):
+    from .dialogue import select, usable, topic
     parsed = supplied(question)
     if parsed:
         records, query = parsed
@@ -257,6 +260,12 @@ def review(question, controller, generate, cancelled):
     if len(queries) > 6:
         return "Please ask up to six questions at a time.", "Withheld", ()
     groups = [index.find(part) for part in queries]
+    if not parsed:
+        for part, group in zip(queries, groups):
+            focus = topic(part) - set("stupid bad good wrong right important interesting dumb terrible better worse think really just question document related relevant".split())
+            group[:] = [row for row in group if usable(row.text) and
+                        (not focus or len(topic(row.text) & focus) * 2 >= len(focus))]
+            group.sort(key=lambda row: -len(topic(row.text) & focus))
     candidates = list(dict.fromkeys(row for group in groups for row in group))
     if not parsed and len(queries) == 1 and candidates:
         # Expand backwards to find the stated premises for matching implications.
@@ -283,6 +292,8 @@ def review(question, controller, generate, cancelled):
                 "“Source: … Question: …” and I’ll check it."), "Withheld", ()
     if any(not group for group in groups):
         return "I found only partial evidence. The full answer remains unresolved.", "Partial evidence", tuple(g[0] for g in groups if g)
+    if not parsed and len(groups) == 1:
+        return select(index, query, groups[0], follow)
     # Keep the selection prompt compact and never let model text supply citations.
     shortlist = list(dict.fromkeys([g[0] for g in groups] + candidates))[:6]
     listing = "\n".join(f"[{i}] {r.text}" for i, r in enumerate(shortlist, 1))

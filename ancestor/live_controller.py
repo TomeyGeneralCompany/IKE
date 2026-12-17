@@ -167,7 +167,7 @@ class LiveController(Controller):
                 score, best = rank, (key, self.documents[doc], sentence)
         return best
 
-    def review(self, question, draft, cancelled=lambda: False):
+    def review(self, question, draft, cancelled=lambda: False, turns=()):
         stats = {}
 
         original = question
@@ -179,6 +179,15 @@ class LiveController(Controller):
             if cancelled():
                 return
             reply, question = conversation(original)
+            from .dialogue import followup
+            follow = followup(question, turns)
+            if follow:
+                if follow[1] and "[WORK-" in follow[2] and not follow[1].startswith("/"):
+                    _, question = conversation(follow[1])
+                elif follow[0] == "challenge":
+                    reply = "I can’t establish a connection between that answer and your question."
+                else:
+                    reply = "Which point would you like me to expand on?"
             result = reply or deduction(question)
             number = calculation(question)
             mode = "Conversation" if reply else "Rule check" if result else "Arithmetic" if number else "Unverified draft"
@@ -202,8 +211,11 @@ class LiveController(Controller):
                 if path:
                     result += "\n\n" + "\n\n".join(row.render() for row in path)
             elif not result and number is None and audit.requires_review(question):
-                result, mode, path = audit.review(question, self, generate, cancelled)
-                if path:
+                result, mode, path = audit.review(question, self, generate, cancelled, follow)
+                if mode == "Source context":
+                    result += "\n\n" + " ".join(r.text for r in path)
+                    result += "\n\n" + path[0].title + " " + " ".join(dict.fromkeys(f"[{r.key}]" for r in path))
+                elif path:
                     result += "\n\n" + "\n\n".join(row.render() for row in path)
             if not result and number is None and audit.excerpt_request(question):
                 evidence = self.search(question)

@@ -75,7 +75,7 @@ def worker(jobs, results, stop, loader):
                 runtime.model.response_profile = profile
             options = {}
             if getattr(runtime, "controller", None) is not None:
-                options = dict(question=question, cancelled=stop.is_set)
+                options = dict(question=question, cancelled=stop.is_set, turns=turns)
             if turns:
                 question, option = conversation_prompt(runtime, question, turns, option)
             stream, stats = runtime.stream(question, rail=option, **options)

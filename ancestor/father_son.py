@@ -164,6 +164,7 @@ class FatherSonRuntime:
         *,
         rail: str | RailSpec | None = None,
         question=None,
+        turns=(),
         cancelled=lambda: False,
     ) -> tuple[Iterator[str], dict]:
         spec = self.select_rail(instruction, rail)
@@ -186,7 +187,7 @@ class FatherSonRuntime:
                     chunks.close()
                 return "".join(parts).strip(), metrics
 
-            return self.controller.review(current, draft, cancelled)
+            return self.controller.review(current, draft, cancelled, turns=turns)
         return self._draft_stream(instruction, spec, cancelled)
 
     def _draft_stream(self, instruction, spec, cancelled):
@@ -286,14 +287,18 @@ def main(argv=None) -> int:
         return 0
 
     print(f"Controller active. Father-Son native runtime ready (int8={args.int8}, prefix_cached={runtime._prefix_tokens} tok). Ctrl+D to exit.")
+    turns = []
     for line in sys.stdin:
         q = line.strip()
         if not q:
             continue
-        it, stats = runtime.stream(q, rail=args.rail)
+        it, stats = runtime.stream(q, rail=args.rail, turns=turns)
+        parts = []
         for chunk in it:
+            parts.append(chunk)
             sys.stdout.write(chunk)
             sys.stdout.flush()
+        turns = (turns + [(q, "".join(parts))])[-8:]
         sys.stdout.write(f"\n[{stats['review']} | {stats['tokens_generated']} tok | {stats['tok_per_sec']} tok/s | TTFT {stats['ttft_ms']} ms]\n")
         sys.stdout.flush()
     return 0
