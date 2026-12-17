@@ -1,6 +1,6 @@
 # IKE Desktop
 
-[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-evidence/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-evidence/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-evidence)
+[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-web/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-web/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-web)
 
 1. Extract the whole archive and keep its files together.
 2. Open **IKE.exe** on Windows or **IKE** on Linux. The CPU builds include Python and the inference runtime.
@@ -11,9 +11,25 @@ The downloaded model stays in `~/.ike/models/v2-preview/ike-sovereign.ike`. Subs
 
 The model uses modified [Qwen3-1.7B-Base](https://huggingface.co/Qwen/Qwen3-1.7B-Base) weights. See the [model release notice](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-preview) for attribution. This is an experimental model. Verify important answers independently.
 
+## Web research and saved PDFs
+
+Type one command into the desktop chat, Web Studio or interactive CLI.
+
+| Message | What IKE does |
+| --- | --- |
+| `/research Photosynthesis` | Searches for the topic, saves up to three pages from different hosts and returns matching passages with the URL, time and file location. |
+| `/pdf https://example.com/` | Saves the page as a searchable PDF. |
+| `/archive documentation` | Searches the most recent 100 saved pages offline. |
+
+Ordinary chat stays local. A research topic goes to DuckDuckGo and may also go to English Wikipedia. IKE requests matching public HTTPS pages directly. A direct PDF command contacts the specified site and follows public HTTPS redirects. Do not include secrets in topics or URLs.
+
+The app writes PDFs and JSON text indexes to `~/.ike/research/` on the computer running IKE. On Windows open `%USERPROFILE%\.ike\research` in Explorer. Keep each pair together. Remove both files to delete a capture. The index includes a SHA-256 checksum of the PDF. IKE skips missing or damaged PDFs when searching offline.
+
+Pages are converted to a readable text layout. Images, original styling and JavaScript-rendered content are excluded. Some scripts and symbols may not display correctly. Large pages, sign-in screens and sites blocking automated requests may be unavailable. Try a direct public page if topic search returns no matches. Passages are selected by word overlap. Inspect the originals before relying on a conclusion.
+
 ## Test evidence review
 
-Use the **Evidence review preview** linked above. The previous desktop builds do not update themselves. The v2 preview and evidence build share the same model cache. Look for **Controller active** when the model loads.
+Use the **Web research preview** linked above. The previous desktop builds do not update themselves. The v2 preview and evidence build share the same model cache. Look for **Controller active** when the model loads.
 
 Try each message separately. Include the premises and the question together in a single message. You can paste multiple sentences and use Shift+Enter for line breaks.
 
@@ -29,7 +45,7 @@ Try each message separately. Include the premises and the question together in a
 
 - Supplied statements are assumptions. IKE checks what follows from them under a limited set of rules. Use plain positive or negative facts, simple class statements, or “If X and Y then Z” rules. Keep the same wording for each fact. Supply up to 100 premises. A failed derivation leaves a claim unresolved.
 - Library questions search the eleven bundled works offline. IKE can retry a rejected selection once. When it cannot establish a conclusion it may show relevant excerpts or withhold the answer. Record ranges identify passages that span line breaks. Whitespace is normalized.
-- Source selection uses word overlap. Only certain forms of conflict are detected, including explicit negation and different numbers in otherwise matching statements. Check context, reliability and competing interpretations yourself. The controller does not browse the web or verify arbitrary prose.
+- Source selection uses word overlap. Only certain forms of conflict are detected, including explicit negation and different numbers in otherwise matching statements. Check context, reliability and competing interpretations yourself. The controller uses web access only for explicit research commands. It cannot verify arbitrary prose.
 - Creative writing, code and casual conversation can still produce unverified drafts. Responses appear after review. Review metadata, including source IDs and attempt counts, stays in `~/.ike/reviews.jsonl`. The ledger excludes chat text.
 - The same review runs in desktop, Web Studio and the interactive command line. Raw model benchmarks run separately.
 
