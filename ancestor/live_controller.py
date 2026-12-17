@@ -36,6 +36,8 @@ STOP = set("what where when which from does about give show with this that your 
 
 
 def calculation(question):
+    question = re.sub(r"^(?:please |(?:can|could) you )", "", question.strip(), flags=re.I)
+    question = re.sub(r"^what['’]?s\s+", "what is ", question, flags=re.I)
     match = re.fullmatch(r"(?:give only the number:\s*)?(?:(?:what is|calculate|compute)\s+)?"
                          + EXPR + r"\s*(?:equals|=)?[?.]?", question.strip(), re.I)
     if match:
@@ -174,6 +176,76 @@ class LiveController(Controller):
         return best
 
     def review(self, question, draft, cancelled=lambda: False, turns=()):
+        from . import routing, turn_plan
+        stats = {}
+
+        def run():
+            if cancelled():
+                return
+            if self.constitution.digest() != self.digest:
+                raise ValueError("Controller governance changed. Reload IKE.")
+            start = time.perf_counter()
+            offline = bool(routing.OFFLINE.match(question))
+            raw = routing.OFFLINE.sub("", question, count=1)
+            cat = categorize(raw, turns)
+            completed = turn_plan.complete_request(cat, turns)
+            if completed:
+                # A clarification never grants permission to send a prior turn online.
+                stream, info = self._review_one("/offline " + completed, draft, cancelled, turns)
+                for answer in stream:
+                    stats.update(info, resolved_clarification=True)
+                    yield answer
+                return
+            tasks = turn_plan.independent(cat.payload, turns)
+            if not tasks:
+                recall = turn_plan.recall(cat.payload, turns, calculation, re.compile(EXPR, re.I))
+                if recall is None:
+                    stream, info = self._review_one(question, draft, cancelled, turns)
+                    for result in stream:
+                        stats.update(info)
+                        yield result
+                    return
+                result, strategy = recall
+                category = {"math_engine": "calculation", "clarify": "clarification",
+                            "recall": "followup_recall"}[strategy]
+                mode = "Arithmetic" if strategy == "math_engine" else "Conversation"
+                reports = []
+                family = "analytical" if strategy == "math_engine" else "followup"
+            else:
+                replies, reports = [], []
+                for part in tasks:
+                    if cancelled():
+                        return
+                    # A private or offline turn must stay local after splitting.
+                    prefix = "/offline " if offline or routing.PRIVATE.search(raw) else ""
+                    stream, info = self._review_one(prefix + part, draft, cancelled, turns, record=False)
+                    answer = "".join(stream)
+                    if not answer or cancelled():
+                        return
+                    replies.append(f"{len(replies)+1}. {answer}")
+                    reports.append(info)
+                result = "\n".join(replies)
+                mode, category, family, strategy = "Multiple answers", "compound", "compound", "independent_tasks"
+                if all(r["review"] == "Arithmetic" for r in reports):
+                    mode, category, family, strategy = "Arithmetic", "calculation", "analytical", "math_engine"
+            if cancelled():
+                return
+            elapsed = max(time.perf_counter() - start, 1e-6)
+            totals = {key: sum(r[key] for r in reports) for key in ("attempts", "search_count", "tokens_generated")}
+            sources = [key for r in reports for key in r["sources"]]
+            categories = [r["category"] for r in reports]
+            self.ledger.append(dict(type="CHAT_REVIEW", review=mode, category=category,
+                                    category_family=family, attempts=totals["attempts"], source_id=None,
+                                    sources=sources, tasks=categories))
+            stats.update(category=category, category_family=family, tasks=categories,
+                         category_confidence=cat.confidence, response_strategy=strategy,
+                         web_lookup=any(r["web_lookup"] for r in reports), review=mode, sources=sources,
+                         ttft_ms=round(elapsed*1000, 2), elapsed_s=elapsed, stopped_by="controller",
+                         tok_per_sec=round(totals["tokens_generated"]/elapsed, 2), **totals)
+            yield result
+        return run(), stats
+
+    def _review_one(self, question, draft, cancelled, turns, record=True):
         stats = {}
 
         original = question
@@ -385,10 +457,11 @@ class LiveController(Controller):
                 return
             if topic and not web_mode.startswith("Web") and web_mode!="Conflicting sources" and mode!="Web unavailable":
                 result+="\n\nI couldn’t reach a matching web source. This answer uses local material."
-            self.ledger.append(dict(type="CHAT_REVIEW", review=mode, category=cat.category,
-                                    category_family=cat.family, attempts=attempts,
-                                    source_id=evidence[0] if evidence else None,
-                                    sources=[row.key for row in path]))
+            if record:
+                self.ledger.append(dict(type="CHAT_REVIEW", review=mode, category=cat.category,
+                                        category_family=cat.family, attempts=attempts,
+                                        source_id=evidence[0] if evidence else None,
+                                        sources=[row.key for row in path]))
             elapsed = max(time.perf_counter() - start, 1e-6)
             stats.update(category=cat.category, category_family=cat.family,
                          category_confidence=cat.confidence, response_strategy=cat.response_plan.strategy,
@@ -398,4 +471,3 @@ class LiveController(Controller):
             yield result
 
         return run(), stats
-

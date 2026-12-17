@@ -21,6 +21,8 @@ def followup(question, turns):
     seen = []
     for idx in range(len(turns) - 1, -1, -1):
         previous, answer = turns[idx]
+        if categorize(previous, turns[max(0,idx-2):idx]).category.startswith("social_"):
+            continue
         seen.append(answer)
         if not kind(previous, turns[:idx]):
             return intent, previous, "\n".join(seen)

@@ -430,7 +430,7 @@ _TASK_COMPLEMENT = re.compile(
     r"(?:feeling|think|feel) about|(?:up|going on|new) (?:with|in|about|for) (?!you\b))\b")
 _INCOMPLETE = re.compile(
     r"(?:what|who|where|when|how|which|why)(?: (?:is|are|do|does|can|the|a|an))*"
-    r"|(?:can|could|will|would) you(?: please)?|(?:explain|describe|compare|define|summarize) (?:it|that|this)")
+    r"|(?:can|could|will|would) you(?: please)?|(?:explain|describe|compare|define|summarize)(?: (?:it|that|this))?")
 
 
 def _inline_preface(text, ctx):
@@ -612,7 +612,9 @@ def _score_clause(clause: str, ctx: ConversationContext) -> tuple[dict[str, floa
             add("followup_challenge", 9.6, "order:deictic+challenge+ctx")
         elif ok_disagree or (n <= 6 and any(t.norm in {"disagree", "irrelevant", "unrelated", "prove"} for t in tokens)):
             add("followup_challenge", 8.5, "order:disagree_or_prove+ctx")
-        elif n <= 9 and any(t.norm in {"sure", "wrong", "incorrect", "believe"} for t in tokens) and any(t.roles & {"SECOND_PERSON", "DEICTIC", "FIRST_PERSON"} for t in tokens):
+        elif re.fullmatch(r"(?:are you (?:really )?sure(?: about (?:this|that))?|"
+                          r"(?:you|that|this) (?:are|re|is|s) (?:wrong|incorrect)|"
+                          r"why should i believe (?:you|that|this))", " ".join(t.norm for t in tokens)):
             add("followup_challenge", 7.8, "order:doubt_prior_turn+ctx")
 
         # 7c. Follow-up elaboration ("tell me more", "go on", "why?", "how so?", "can you break that down?")
@@ -1067,4 +1069,3 @@ def generate_social_response(cat: Categorization, turns: Sequence[tuple[str, str
         return "Sounds good."
 
     return None
-

@@ -23,7 +23,8 @@ def messages(kind, event):
     if kind == "workflow_dispatch":
         return [], [event["inputs"]["message"]]
     return [], ["How are you?", "I’m doing pretty good, thanks!", "Hey Ike, how’re you doing today?",
-                "hey hows it going", "hey hows it going what is 17 times 19?", "hmm",
+                "hey hows it going", "hey hows it going what is 17 times 19?", "thanks", "now add 5", "hmm",
+                "What is 12 times 3? And who are you?", "What was the second one?", "What do you believe?",
                 "What is evolution?", "Look up photosynthesis", "Where did you get that?", "That doesn’t follow.", "Look up plate tectonics", "What is your worldview?", "Does God's love mean that he must be inclusive and tolerant of sin?",
                 "Elaborate", "What is justification by faith?", "Explain the role of prayer in the Christian life.", "What is 17 times 19?",
                 "Why is socialism stupid?", "Compare Knox and Calvin on faith.",
@@ -57,6 +58,14 @@ def main():
             assert "the controller" not in answer.casefold()
             if question == "hey hows it going what is 17 times 19?":
                 assert answer == "323" and stats["attempts"] == 0
+            if question == "now add 5":
+                assert answer == "328" and not stats["attempts"]
+            if question == "What is 12 times 3? And who are you?":
+                assert "1. 36" in answer and "2. I’m IKE" in answer and not stats["attempts"]
+            if question == "What was the second one?":
+                assert "I’m IKE" in answer and stats["category"] == "followup_recall"
+            if question == "What do you believe?":
+                assert "Reformed Protestant" in answer
             if question == "hmm":
                 assert stats["response_strategy"] == "clarify" and not stats["attempts"] and not stats["sources"]
             if question in questions[:4]:
