@@ -77,6 +77,30 @@ def terms(text):
     return set(re.findall(r"\b[\w'-]{3,}\b", text.casefold())) - STOP
 
 
+GREETING = re.compile(
+    r"^(?:hi+|hey+|hello+|yo+|howdy|greetings|good (?:morning|afternoon|evening))"
+    r"\b(?:[,\s]+(?:there|ike|buddy|man|dude)\b)?[\s,!.?:👋]*", re.I)
+
+
+def conversation(text):
+    """Consume only a salutation. Leave any actual question for normal review."""
+    text = text.strip()
+    greeting = GREETING.match(text)
+    rest = text[greeting.end():].strip() if greeting else text
+    key = " ".join(rest.casefold().replace("’", "'").rstrip(" .!?👋").split())
+    if greeting and not key:
+        return "Hi! I'm IKE. What's on your mind?", ""
+    if key in {"how are you", "how are you doing", "how's it going", "what's up", "whats up", "sup"}:
+        return "I'm here and ready to help. What's up?", ""
+    if key in {"who are you", "what's your name", "what is your name"}:
+        return "I'm IKE, Tomey General Company's local AI assistant.", ""
+    if key in {"thanks", "thank you", "thanks ike", "thank you ike"}:
+        return "You're welcome!", ""
+    if key in {"bye", "goodbye", "see you later"}:
+        return "See you later!", ""
+    return None, rest
+
+
 class LiveController(Controller):
     @classmethod
     def startup(cls, source=None, home=None):
@@ -146,13 +170,18 @@ class LiveController(Controller):
     def review(self, question, draft, cancelled=lambda: False):
         stats = {}
 
+        original = question
+
         def run():
             start = time.perf_counter()
             if self.constitution.digest() != self.digest:
                 raise ValueError("Controller governance changed. Reload IKE.")
-            result = deduction(question)
+            if cancelled():
+                return
+            reply, question = conversation(original)
+            result = reply or deduction(question)
             number = calculation(question)
-            mode = "Rule check" if result else "Arithmetic" if number else "Unverified draft"
+            mode = "Conversation" if reply else "Rule check" if result else "Arithmetic" if number else "Unverified draft"
             evidence = None
             attempts = tokens = 0
             path = ()
@@ -167,7 +196,7 @@ class LiveController(Controller):
                 return answer
 
             from . import research
-            request = research.COMMAND.fullmatch(question)
+            request = research.COMMAND.fullmatch(original)
             if request:
                 result, mode, path = research.run(request, cancelled)
                 if path:

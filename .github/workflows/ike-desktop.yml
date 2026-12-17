@@ -75,7 +75,7 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
-      TAG: ike-desktop-v2-web
+      TAG: ike-desktop-v2-chat
     steps:
       - name: Publish verified desktop builds using the existing preview model
         run: |
@@ -91,11 +91,11 @@ jobs:
           cat > notes.md <<'NOTES'
           Extract the entire archive and launch IKE. On Linux run ./IKE/IKE from the extracted folder. On Windows run IKE.exe.
           This build reuses the v2-preview weights, cache and model terms. First launch requires internet if the model is missing.
-          Look for Controller active. Try "Source: All humans are mortal. Ada is a human. Claim: Ada is mortal." Try "Quote WORK-001" or "A -> B; B; therefore A".
+          Look for Controller active. Greetings and common social replies are handled locally without generating tokens. Try "Source: All humans are mortal. Ada is a human. Claim: Ada is mortal." Try "Quote WORK-001" or "A -> B; B; therefore A".
           The controller reviews private drafts before display. It checks simple integer arithmetic, single-symbol implication chains and exact excerpts from eleven local works. A matching excerpt does not prove a conclusion. Questions use local retrieval and citation checking. Explicit facts, conjunctions, simple class rules and implications support cited deductions. Conflicts or missing evidence can block answers. Creative writing, chat and code remain unverified. Use /research followed by a topic for online search or /pdf followed by an HTTPS URL to save a page. Text PDFs and metadata are saved in ~/.ike/research. Search offline with /archive followed by a topic.
           Review metadata is stored in ~/.ike/reviews.jsonl without chat text.
           NOTES
-          gh release create "$TAG" --target main --prerelease --title "IKE Desktop v2 • Web research preview" --notes-file notes.md IKE-Windows.zip IKE-Linux.tar.gz SHA256SUMS.txt
+          gh release create "$TAG" --target main --prerelease --title "IKE Desktop v2 • Chat preview" --notes-file notes.md IKE-Windows.zip IKE-Linux.tar.gz SHA256SUMS.txt
 
   first-launch:
     needs: publish
@@ -105,7 +105,7 @@ jobs:
     steps:
       - name: Download public Linux desktop without credentials
         run: |
-          url=https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-web
+          url=https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-chat
           curl -fsSL --retry 3 "$url/IKE-Linux.tar.gz" -o IKE-Linux.tar.gz
           curl -fsSL --retry 3 "$url/SHA256SUMS.txt" | grep '  IKE-Linux.tar.gz$' | sha256sum -c -
           tar -xzf IKE-Linux.tar.gz
@@ -140,13 +140,24 @@ jobs:
             test -s "$HOME/.ike/models/v2-preview/ike-sovereign.ike"
             [[ "$text" == *"ike-sovereign.ike"*"/   CPU"* ]]
             xdotool mousemove --window "$id" 180 575 click 1
+            xdotool type --delay 15 'hi'
+            xdotool key Return
+            for i in {1..10}; do
+              sleep .3
+              xdotool mousemove --window "$id" 200 210 click 1
+              text=$(read_window)
+              if [[ "$text" == *"Conversation   ·   0 tokens"* ]]; then break; fi
+            done
+            echo "$text" | tail -6
+            [[ "$text" == *"Hi! I'm IKE."* && "$text" == *"Conversation   ·   0 tokens"* && "$text" != *"insulation"* ]]
+            xdotool mousemove --window "$id" 180 575 click 1
             xdotool type --delay 15 'Give only the number: what is 17 times 19?'
             xdotool key Return
             for i in {1..30}; do
               sleep 2
               xdotool mousemove --window "$id" 200 210 click 1
               text=$(read_window)
-              if [[ "$text" == *"tok/s"* ]]; then break; fi
+              if [[ "$text" == *"Arithmetic"* ]]; then break; fi
             done
             echo "${text:0:1200}"
             [[ "$text" == *"tok/s"* ]]

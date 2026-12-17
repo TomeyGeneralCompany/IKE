@@ -198,3 +198,37 @@ class WebTests(unittest.TestCase):
         from ancestor.research import Page
         p = Page('<a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com">Site</a>')
         self.assertEqual(p.links, ["https://example.com"])
+
+
+class ConversationTests(unittest.TestCase):
+    setUp = ReviewTests.setUp
+
+    def test_social(self):
+        for q in ("Hi", "yo", "Hi, IKE!", "hey there", "Hello 👋", "Good evening", "hi! how are you?", "thanks", "bye"):
+            chunks, stats = self.c.review(q, None)
+            self.assertTrue("".join(chunks))
+            self.assertEqual(stats["attempts"], 0)
+            self.assertEqual(stats["tokens_generated"], 0)
+
+    def test_greeting_with_task(self):
+        chunks, stats = self.c.review("Hey IKE, what is 17 times 19?", lambda q: ("323", {"tokens_generated": 1}))
+        self.assertEqual("".join(chunks), "323")
+        self.assertEqual(stats["review"], "Arithmetic")
+        chunks, _ = self.c.review("Hi, A -> B; B; therefore A", None)
+        self.assertIn("does not follow", "".join(chunks))
+
+    def test_history(self):
+        import importlib.util
+        if not importlib.util.find_spec("torch"):
+            self.skipTest("requires torch")
+        from ancestor.father_son import FatherSonRuntime
+        tok = Mock()
+        tok.encode.side_effect = lambda s, **kw: list(s)
+        for profile in ("raw", "editor", "plain", "brief"):
+            model = Mock(response_profile=profile)
+            runtime = FatherSonRuntime(model, tok, controller=self.c, use_prefix_cache=False)
+            runtime._stream_once = Mock(side_effect=AssertionError)
+            stream, stats = runtime.stream("Conversation so far:\nIKE: insulation\nCurrent question: hi", question="hi")
+            self.assertIn("Hi! I'm IKE.", "".join(stream))
+            self.assertEqual(stats["tokens_generated"], 0)
+            self.assertNotIn("insulation", "".join(runtime._prepare_ids_and_cache("Hello")))

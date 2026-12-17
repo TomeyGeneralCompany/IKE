@@ -309,7 +309,7 @@ class Desktop:
                 self.log.see("end")
             else:
                 self.add("\n")
-                if value is not None and self.answer.strip():
+                if value is not None and self.answer.strip() and value.get("review") != "Conversation":
                     self.turns.append((self.question, self.answer))
                 metrics = ("Stopped" if value is None else
                            f"{value['tokens_generated']} tokens   ·   {value['tok_per_sec']} tok/s"

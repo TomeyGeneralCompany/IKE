@@ -123,6 +123,11 @@ class FatherSonRuntime:
         from .response_style import prefix
         suffix_text = f"{instruction.strip()}{RESPONSE_SUFFIX}"
         examples = prefix(mode, getattr(self.model, "response_profile", "raw"))
+        if examples and mode == "direct" and hasattr(self.controller, "review"):
+            import re
+            task = instruction.rsplit("\nCurrent question: ", 1)[-1].strip()
+            if not re.match(r"(?i)^(?:please\s+)?(?:write|rewrite|edit|draft|compose|explain|make this)\b", task):
+                examples = ""
         if examples:
             sample = self.tokenizer.encode(examples + suffix_text, add_special_tokens=False)
             if len(self._prefix_ids) + len(sample) + DEFAULT_RAILS.get(mode, DEFAULT_RAILS["deep"]).max_new_tokens <= self.max_seq_len:
