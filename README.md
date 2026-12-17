@@ -1,6 +1,6 @@
 # IKE Desktop
 
-[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-dialogue/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-dialogue/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-dialogue)
+[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-reasoning/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-reasoning/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-reasoning)
 
 1. Extract the whole archive and keep its files together.
 2. Open **IKE.exe** on Windows or **IKE** on Linux. The CPU builds include Python and the inference runtime.
@@ -29,7 +29,7 @@ Pages are converted to a readable text layout. Images, original styling and Java
 
 ## Test evidence review
 
-Use the **Conversation preview** linked above. The previous desktop builds do not update themselves. The v2 builds share the same model cache. Keep **Include recent replies** enabled to follow a library answer with **elaborate**. Clear starts a fresh conversation. Look for **Controller active** when the model loads.
+Use the **Reasoning preview** linked above. The previous desktop builds do not update themselves. The v2 builds share the same model cache. Keep **Include recent replies** enabled to follow a library answer with **elaborate**. Clear starts a fresh conversation. Look for **Controller active** when the model loads.
 
 Try each message separately. Include the premises and the question together in a single message. You can paste multiple sentences and use Shift+Enter for line breaks.
 
@@ -44,7 +44,7 @@ Try each message separately. Include the premises and the question together in a
 **How to interpret results**
 
 - Supplied statements are assumptions. IKE checks what follows from them under a limited set of rules. Use plain positive or negative facts, simple class statements, or “If X and Y then Z” rules. Keep the same wording for each fact. Supply up to 100 premises. A failed derivation leaves a claim unresolved.
-- Library questions search the eleven bundled works offline. IKE can retry a rejected selection once. When it cannot establish a conclusion it may show relevant excerpts or withhold the answer. Record ranges identify passages that span line breaks. Whitespace is normalized.
+- Library questions search the twelve bundled works offline, including [On the Communal Nature of Commerce](ancestor/books/commerce.txt) as WORK-012. Use **Add book** to index DOCX, TXT and Markdown files locally in `~/.ike/manuscripts`. Ordinary questions can receive an unsourced draft when the library has no match. Explicit requests for sources still require evidence. IKE can retry a rejected selection once. When it cannot establish a conclusion it may show relevant excerpts or withhold the answer. Record ranges identify passages that span line breaks. Whitespace is normalized.
 - Source selection uses word overlap. Only certain forms of conflict are detected, including explicit negation and different numbers in otherwise matching statements. Check context, reliability and competing interpretations yourself. The controller uses web access only for explicit research commands. It cannot verify arbitrary prose.
 - Creative writing, code and casual conversation can still produce unverified drafts. Responses appear after review. Review metadata, including source IDs and attempt counts, stays in `~/.ike/reviews.jsonl`. The ledger excludes chat text.
 - The same review runs in desktop, Web Studio and the interactive command line. Raw model benchmarks run separately.
