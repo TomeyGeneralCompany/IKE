@@ -52,7 +52,7 @@ class ReviewTests(unittest.TestCase):
         self.assertNotIn("fake", text)
 
     def test_math(self):
-        self.assertEqual(self.run_chat("Give only the number: what is 17 times 19?", "4", "3")[0], "323")
+        self.assertEqual(self.run_chat("Give only the number: what is 17 times 19?")[0], "323")
         self.assertIsNone(calculation("2 + 3 * 4"))
 
     def test_logic(self):
@@ -408,3 +408,4 @@ class RoutingTests(unittest.TestCase):
             self.assertIn("site0.edu","".join(follow))
             self.assertEqual(info["review"],"Prior evidence")
             self.assertEqual(gather.call_count,1)
+

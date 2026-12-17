@@ -5,7 +5,7 @@ mkdir -p "$install_dir"
 cd "$install_dir"
 stage=$(mktemp -d "$install_dir/.stage.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
-url=https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-inquiry-r3
+url=https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-clauses
 (
   cd "$stage"
   curl --retry 3 -fL "$url/IKE-Linux.tar.gz" -o IKE-Linux.tar.gz
@@ -31,7 +31,3 @@ Type=Application
 Terminal=false
 Categories=Utility;
 Icon=applications-science
-EOF
-chmod +x "$HOME/.local/share/applications/ike.desktop"
-echo "Starting IKE. Keep this terminal open for diagnostics."
-"$install_dir/IKE/IKE" --int8 2>&1 | tee -a "$install_dir/ike.log"

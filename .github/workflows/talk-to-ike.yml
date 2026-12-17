@@ -13,6 +13,8 @@ on:
     paths:
       - .github/workflows/talk-to-ike.yml
       - ancestor/github_chat.py
+      - ancestor/categorizer.py
+      - ancestor/live_controller.py
       - ancestor/foundations.py
 permissions:
   contents: read

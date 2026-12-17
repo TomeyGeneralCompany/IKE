@@ -43,6 +43,17 @@ def calculation(question):
         return str(OPS[op.lower()](int(a), int(b)))
 
 
+def calculation_list(question):
+    """Answer only if each complete clause is supported by the exact calculator."""
+    parts = re.split(r"(?:[?;]+\s*|\s+(?:and then|and|then)\s+)(?:and\s+)?", question.rstrip(" ?"), flags=re.I)
+    values = [calculation(re.sub(r"^(?:please |(?:can|could) you )", "", part.strip(), flags=re.I))
+              for part in parts]
+    if values and all(value is not None for value in values):
+        if len(values) == 1:
+            return values[0]
+        return "\n".join(f"{i}. {value}" for i, value in enumerate(values, 1))
+
+
 def deduction(question):
     """Positive atomic facts and single-antecedent rules only."""
     pieces = re.split(r"[;.\n]+", question.strip().rstrip(".?"))
@@ -198,8 +209,10 @@ class LiveController(Controller):
                 else:
                     reply = "Which point would you like me to expand on?"
             result = reply or deduction(question)
-            number = calculation(question)
+            number = calculation_list(question) if cat.category == "calculation" else calculation(question)
             mode = "Conversation" if reply else "Rule check" if result else "Arithmetic" if number else "Unverified draft"
+            if number is not None:
+                result = number
             evidence = None
             attempts = tokens = 0
             path = ()
@@ -331,7 +344,7 @@ class LiveController(Controller):
                 mode = "Exact local excerpt"
             elif number is None and cat.response_plan.prompt_directive:
                 prompt = f"{question}\n{cat.response_plan.prompt_directive}"
-            while not result and attempts < 2:
+            while not result and draft is not None and attempts < 2:
                 if cancelled():
                     return
                 attempts += 1
@@ -352,11 +365,6 @@ class LiveController(Controller):
                         result = f'“{sentence}”\n{title} [{key}]'
                     else:
                         prompt = f"Your quotation differed from the source. Return only this exact text.\n{sentence}"
-                elif number is not None:
-                    if answer.removesuffix(".") == number:
-                        result = number
-                    else:
-                        prompt = f"{question}\nRecalculate independently. Return just the integer."
                 elif CITATION.search(answer) and cat.category != "coding_technical" and not re.search(r"\b(python|code|javascript)\b", question, re.I):
                     # A model-generated reference alone cannot substantiate an assertion.
                     prompt = question + "\nRemove unsupported citations. If evidence is required, say you cannot verify it."
@@ -371,8 +379,6 @@ class LiveController(Controller):
                 if evidence:
                     result = f'“{sentence}”\n{title} [{key}]'
                     mode = "Local excerpt fallback"
-                elif number is not None:
-                    result, mode = number, "Arithmetic corrected"
                 else:
                     result, mode = "I couldn't verify my answer. Please provide a source or narrower question.", "Withheld"
             if cancelled():
@@ -392,3 +398,4 @@ class LiveController(Controller):
             yield result
 
         return run(), stats
+

@@ -167,6 +167,52 @@ class ControllerCategorizationIntegrationTests(unittest.TestCase):
         c.documents = {"WORK-001": "Test work"}
         c.passages = (("WORK-001:EXTRACT-000001", "WORK-001", "A tidal clock measures the movement of water."),)
 
+    def test_unpunctuated_and_compound_calculations(self):
+        for text, expected in [
+            ("hey hows it going what is 17 times 19?", "323"),
+            ("How are you? What is 2+5? What is 6 times 3?", "1. 7\n2. 18"),
+            ("hey man what is 12 minus 4 and what is 9 plus 4", "1. 8\n2. 13"),
+        ]:
+            with self.subTest(text=text):
+                chunks, stats = self.c.review(text, None)
+                self.assertEqual("".join(chunks), expected)
+                self.assertEqual(stats["attempts"], 0)
+                self.assertEqual(stats["category"], "calculation")
+
+    def test_keep_second_task_and_quoted_text(self):
+        for payload in ['Write a Python function.\nPrint "Hi! How are you?"',
+                        "What is inflation? How is it measured?",
+                        "What is 2+2? Explain why.", "/pdf https://example.com/file.pdf",
+                        "Source: A. Question: A?", "Explain gravity and compare it to magnetism."]:
+            with self.subTest(payload=payload):
+                self.assertEqual(categorize("hey hows it going " + payload).payload, payload)
+        from ancestor.live_controller import calculation_list
+        self.assertIsNone(calculation_list("What is 2+2? Explain why."))
+
+    def test_no_accidental_small_talk(self):
+        for q in ("How are things made?", "How is it going to work?", "How are you feeling about this?",
+                  "How are you going to fix the printer?", "I was wondering why prices rise"):
+            with self.subTest(q=q):
+                self.assertEqual(categorize(q).category, "knowledge_question")
+        q = "How are you going to fix it?"
+        self.assertEqual(categorize(q).category, "clarification")
+        self.assertEqual(categorize(q, [("The printer jams", "Check the rollers.")]).category,
+                         "knowledge_question")
+
+    def test_unclear_turns_do_not_retrieve_or_generate(self):
+        self.c.online = True
+        with patch("ancestor.evidence.review", side_effect=AssertionError), \
+             patch("ancestor.routing.collect", side_effect=AssertionError), \
+             patch("ancestor.inquiry.answer", side_effect=AssertionError):
+            for text, fragment in [("hmm", "what"), ("what is", "what"),
+                                   ("hey hows it going", "doing"),
+                                   ("I just got home", "tell me more"),
+                                   ("How are you going to fix it?", "which problem")]:
+                with self.subTest(text=text):
+                    chunks, stats = self.c.review(text, lambda _: self.fail("unexpected generation"))
+                    self.assertIn(fragment, "".join(chunks).lower())
+                    self.assertFalse(stats["sources"] or stats["web_lookup"] or stats["attempts"])
+
     def test_controller_records_category_stats_and_ledger_across_turns(self):
         turns: list[tuple[str, str]] = []
 
@@ -227,3 +273,4 @@ class ControllerCategorizationIntegrationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

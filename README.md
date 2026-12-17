@@ -6,9 +6,11 @@ In the issue, post `/ike What do you believe?` and wait for IKE to reply before 
 
 For a single question, open [Talk to IKE in Actions](https://github.com/TomeyGeneralCompany/IKE/actions/workflows/talk-to-ike.yml), select **Run workflow**, enter a message, then open the completed run summary. Both paths use the desktop CPU INT8 model and live controller. Files imported on your own computer stay there.
 
+Try `hey hows it going what is 17 times 19?` or `What is 2+2 and what is 6 times 3?`. The controller separates conversational openings from requests, answers supported integer expressions directly, and asks for context when it cannot identify a request.
+
 The desktop and GitHub session apply the owner’s Reformed Protestant premises. The controller can answer certain questions directly from its configured positions and numbered sources. Other answers use model generation, local sources, or explicit reasoning rules.
 
-[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-inquiry-r3/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-inquiry-r3/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-inquiry-r3)
+[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-clauses/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-clauses/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-clauses)
 
 1. Extract the whole archive and keep its files together.
 2. Open **IKE.exe** on Windows or **IKE** on Linux. The CPU builds include Python and the inference runtime.
@@ -72,7 +74,7 @@ The checkout launcher installs the research library automatically. To verify or 
 
 ## Test evidence review
 
-Use the **Research and conversation memory** preview linked above. The previous desktop builds do not update themselves. The v2 builds share the same model cache. Keep **Include recent replies** enabled to follow a library answer with **elaborate**. Clear starts a fresh conversation. Look for **Controller active** when the model loads.
+Use the **Conversation and compound questions** preview linked above. The previous desktop builds do not update themselves. The v2 builds share the same model cache. Keep **Include recent replies** enabled to follow a library answer with **elaborate**. Clear starts a fresh conversation. Look for **Controller active** when the model loads.
 
 Try each message separately. Include the premises and the question together in a single message. You can paste multiple sentences and use Shift+Enter for line breaks.
 

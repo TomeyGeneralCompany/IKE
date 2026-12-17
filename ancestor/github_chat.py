@@ -23,6 +23,7 @@ def messages(kind, event):
     if kind == "workflow_dispatch":
         return [], [event["inputs"]["message"]]
     return [], ["How are you?", "I’m doing pretty good, thanks!", "Hey Ike, how’re you doing today?",
+                "hey hows it going", "hey hows it going what is 17 times 19?", "hmm",
                 "What is evolution?", "Look up photosynthesis", "Where did you get that?", "That doesn’t follow.", "Look up plate tectonics", "What is your worldview?", "Does God's love mean that he must be inclusive and tolerant of sin?",
                 "Elaborate", "What is justification by faith?", "Explain the role of prayer in the Christian life.", "What is 17 times 19?",
                 "Why is socialism stupid?", "Compare Knox and Calvin on faith.",
@@ -54,7 +55,11 @@ def main():
             print(answer, stats["review"], stats.get("search_count"), "links", len(set(re.findall(r"https://[^/ ]+",answer))), flush=True)
             assert not re.search(r"\b(?:thus|therefore|however)[., ]*$", answer, re.I)
             assert "the controller" not in answer.casefold()
-            if question in questions[:3]:
+            if question == "hey hows it going what is 17 times 19?":
+                assert answer == "323" and stats["attempts"] == 0
+            if question == "hmm":
+                assert stats["response_strategy"] == "clarify" and not stats["attempts"] and not stats["sources"]
+            if question in questions[:4]:
                 assert stats["attempts"]==0 and stats["review"]=="Conversation" and not stats["web_lookup"]
                 if question.startswith("I’m"):
                     assert "Glad" in answer

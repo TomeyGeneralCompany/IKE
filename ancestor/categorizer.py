@@ -199,7 +199,7 @@ SOCIAL_PREFACE_STRIPPABLE = frozenset({
 
 _TOKEN_RE = re.compile(r"[A-Za-z0-9_]+(?:'[A-Za-z]+)?|->|=>|[+\-*/=<>?!.,;:]")
 _WORK_ID_RE = re.compile(r"\b(?:WORK|LOCAL|REF)-\d+\b", re.I)
-_COMMAND_RE = re.compile(r"^\s*(/research|/fetch|/archive|research:|search the web for)\s+\S", re.I)
+_COMMAND_RE = re.compile(r"^\s*(/research|/pdf|/fetch|/archive|save as pdf:|research:|search the web for)\s+\S", re.I)
 _EMAIL_OR_URL_RE = re.compile(r"\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b")
 _ARITH_EXPR_RE = re.compile(r"\b\d+\s*(?:[+\-*/×÷]|plus|minus|times|multiplied by|divided by)\s*\d+\b", re.I)
 _LOGIC_ARROW_RE = re.compile(r"->|→|\b(?:premises?|source|claim)\s*:", re.I)
@@ -416,6 +416,45 @@ _CONJUNCTION_TASK_SPLIT = re.compile(
 
 
 _LEADING_GREETING_SEP = re.compile(r"^([^?!.,;—\n]{1,40}?)(?:\s*[?!.,;—]+\s+|\s+-\s+)(.+)$", re.S)
+
+
+# Candidate boundaries only. A task word in quoted material, an existing
+# request or an unfinished check-in is not enough to discard the prefix.
+_TASK_START = re.compile(
+    r"(?:\s*[,;!?—.]+\s*|\s+)(?:(?:and|but|also|so|now)\s+)?"
+    r"(?=(?:what|why|where|when|who|which|how|can|could|would|will|please|"
+    r"explain|compare|tell|show|look up|research|calculate|compute|write|draft|"
+    r"rewrite|translate|summarize|quote|cite|fix|debug|source|premises)\b|/|\d)", re.I)
+_TASK_COMPLEMENT = re.compile(
+    r"\b(?:going to|trying to|supposed to|able to|(?:doing|do|fix|handle|solve|make) (?:it|that|this)|"
+    r"(?:feeling|think|feel) about|(?:up|going on|new) (?:with|in|about|for) (?!you\b))\b")
+_INCOMPLETE = re.compile(
+    r"(?:what|who|where|when|how|which|why)(?: (?:is|are|do|does|can|the|a|an))*"
+    r"|(?:can|could|will|would) you(?: please)?|(?:explain|describe|compare|define|summarize) (?:it|that|this)")
+
+
+def _inline_preface(text, ctx):
+    # Bound work on long pasted documents. Keep the original suffix verbatim.
+    choice = None
+    for match in _TASK_START.finditer(text, 0, 180):
+        head = text[:match.start()].strip()
+        if not head or any(c in head for c in '"“”\x60:/=0123456789'):
+            continue
+        if re.search(r"(?i)\b(?:what|how|when|why|who|where|which|can|will|could|would)(?: (?:is|are|you please|you|do|does))?$", head) and not re.search(r"(?i)\bhow (?:are )?you$", head):
+            continue
+        scores, _ = _score_clause(head, ctx)
+        category, _ = _best_category(scores)
+        if category in SOCIAL_PREFACE_STRIPPABLE:
+            tail = text[match.end():].strip()
+            choice = head, tail
+            # Only keep peeling if the next clause itself starts socially.
+            if not re.match(r"(?i)^(?:how|what|can|could|would|will)\b", tail):
+                break
+            next_clause = _TASK_START.split(tail[:180], maxsplit=1)[0]
+            next_scores, _ = _score_clause(next_clause, ctx)
+            if _best_category(next_scores)[0] not in SOCIAL_PREFACE_STRIPPABLE:
+                break
+    return choice
 
 
 def split_clauses(text: str) -> list[str]:
@@ -720,6 +759,29 @@ def _score_clause(clause: str, ctx: ConversationContext) -> tuple[dict[str, floa
     else:
         add("general_statement", 2.0 + min(2.0, 0.3 * substantive_count), "declarative_statement")
 
+    # A predicate or topic following a social-looking subject changes the
+    # function of the clause. Do not let a check-in outvote the actual request.
+    normalized = " ".join(t.norm for t in tokens)
+    if is_question and (domain_count or _TASK_COMPLEMENT.search(normalized)) and not (
+            "help_opener" in scores and re.search(r"\bask (?:you )?(?:something|a question)$", normalized)):
+        for label in ("social_checkin", "help_opener", "capability_inquiry", "identity_inquiry"):
+            scores.pop(label, None)
+        scores.setdefault("knowledge_question", 5.8)
+    if (_INCOMPLETE.fullmatch(normalized) and not scores.keys() & SOCIAL_CATEGORIES
+            and not (has_ctx and (normalized == "why" or normalized.endswith((" this", " that", " it"))))):
+        add("clarification", 10, "missing_question_object")
+    if not ctx.has_prior_substantive and re.fullmatch(
+            r"how (?:are you|is it|do you) (?:going to )?(?:fix|solve|handle|do|doing|change|repair) (?:it|this|that)", normalized):
+        add("clarification", 12, "missing_referent")
+    if not has_ctx and normalized in {"elaborate", "expand", "continue", "tell me more", "go on"}:
+        add("clarification", 10, "missing_previous_turn")
+    if tokens[0].norm in {"translate", "reformat", "condense"}:
+        add("writing_editing", 10, "transformation_request")
+    if re.match(r"^(?:i (?:want|need) to know|i wonder|tell me about|i was wondering)\b", normalized):
+        add("knowledge_question", 7, "indirect_request")
+    if tokens[0].norm in {"discuss", "analyze", "analyse", "evaluate", "teach", "verify", "prove", "solve"}:
+        add("knowledge_question", 5, "task_verb")
+
     return scores, signals
 
 
@@ -756,6 +818,8 @@ def _family_for(category: str) -> str:
 
 
 def _response_plan_for(category: str) -> ResponsePlan:
+    if category in {"general_statement", "clarification"}:
+        return ResponsePlan("clarify", "conversational", False, False, False)
     if category in SOCIAL_CATEGORIES:
         return ResponsePlan(
             strategy="direct_social",
@@ -847,7 +911,8 @@ def categorize(text: str, turns: Sequence[tuple[str, str]] = ()) -> Categorizati
     """Classify ANY user input using clause structure, ordered grammatical roles, and conversation context."""
     original = (text or "").strip()
     ctx = build_context(turns)
-    clauses = split_clauses(original)
+    inline = None if _COMMAND_RE.match(original) else _inline_preface(original, ctx)
+    clauses = list(inline) if inline else split_clauses(original)
     if not clauses:
         plan = _response_plan_for("general_statement")
         return Categorization(
@@ -903,8 +968,10 @@ def categorize(text: str, turns: Sequence[tuple[str, str]] = ()) -> Categorizati
             payload = " ".join(x[0] for x in remaining).strip()
             best_cat, conf, sc, sigs = winner[1], winner[2], winner[3], list(winner[4])
         else:
-            # Join remaining non-social clauses and score holistically so multi-sentence questions stay intact
-            payload = " ".join(x[0] for x in remaining).strip()
+            start = 0
+            for part in preface_parts:
+                start = original.index(part, start) + len(part)
+            payload = original[start:].lstrip(" ,;!?—.") if start else original
             sc, sigs = _score_clause(payload, ctx)
             best_cat, conf = _best_category(sc)
             if preface_parts:
@@ -927,6 +994,18 @@ def categorize(text: str, turns: Sequence[tuple[str, str]] = ()) -> Categorizati
 
 def generate_social_response(cat: Categorization, turns: Sequence[tuple[str, str]] = ()) -> str | None:
     """Produce a natural, context-aware reply for social/conversational categories."""
+    if cat.response_plan.strategy == "clarify":
+        if re.match(r"(?i)^(?:i(?:['’]m| am| just| got| have| had| feel| was)|my |we )", cat.payload):
+            return "Tell me more. How’s that going for you?"
+        if "clarification:missing_referent" in cat.signals:
+            return "Which problem are you referring to?"
+        if re.search(r"(?i)\bhelp (?:me )?with\b", cat.payload):
+            return "Sure. What are you trying to do, and where are you getting stuck?"
+        if "clarification:missing_previous_turn" in cat.signals:
+            return "Which point would you like me to expand on?"
+        if cat.category == "clarification":
+            return "What would you like me to explain?"
+        return "What would you like to know or do with that?"
     if not cat.response_plan.is_direct_social:
         return None
     ctx = build_context(turns)
@@ -988,3 +1067,4 @@ def generate_social_response(cat: Categorization, turns: Sequence[tuple[str, str
         return "Sounds good."
 
     return None
+
