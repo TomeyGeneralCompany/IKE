@@ -23,7 +23,7 @@ def messages(kind, event):
     if kind == "workflow_dispatch":
         return [], [event["inputs"]["message"]]
     return [], ["How are you?", "I’m doing pretty good, thanks!", "Hey Ike, how’re you doing today?",
-                "What is evolution?", "Look up photosynthesis", "What is your worldview?", "Does God's love mean that he must be inclusive and tolerant of sin?",
+                "What is evolution?", "Look up photosynthesis", "Where did you get that?", "That doesn’t follow.", "Look up plate tectonics", "What is your worldview?", "Does God's love mean that he must be inclusive and tolerant of sin?",
                 "Elaborate", "What is justification by faith?", "Explain the role of prayer in the Christian life.", "What is 17 times 19?",
                 "Why is socialism stupid?", "Compare Knox and Calvin on faith.",
                 "Compare Kirby and Hooker on eternal law.", "What does Knight say about uncertainty?",
@@ -62,6 +62,12 @@ def main():
                 assert stats["web_lookup"] and "https://" in answer,answer
             if question=="Look up photosynthesis":
                 assert re.search(r"(?m)^“[^\n]*photosynthesis[^\n]*[.!?]”$",answer,re.I),answer
+            if question in ("Look up photosynthesis","Look up plate tectonics"):
+                assert len(stats["sources"])>=2 and stats["search_count"]<=4,answer
+            if question=="Where did you get that?":
+                assert stats["review"]=="Prior evidence" and not stats["web_lookup"]
+            if question=="That doesn’t follow.":
+                assert stats["search_count"] and "photosynthesis" in answer.lower()
             if "worldview" in question:
                 assert "Reformed Protestant" in answer
             if "inclusive" in question:

@@ -218,7 +218,7 @@ def relevance(query, sent):
     return 4*hits+6*definition+int(65<=len(sent)<=350)+int(bool(re.search(r"\b(?:because|therefore|through|allows|causes)\b",lead)))
 
 
-def run(match, cancelled, root=None, *, automatic=False):
+def run(match, cancelled, root=None, *, automatic=False, study=None):
     root = root or Path.home() / ".ike" / "research"
     cmd, query = match[1].lower(), match[2]
     direct = query.startswith("https://")
@@ -238,6 +238,8 @@ def run(match, cancelled, root=None, *, automatic=False):
         from .routing import MIS, GEN, BIO
         import itertools
         deadline = time.monotonic() + (14 if automatic else 40)
+        if study:
+            deadline=min(deadline,study[1])
         seeds = {"socialism":[MIS,"https://www.econlib.org/library/Enc/Socialism.html"], "evolution":[GEN,BIO]}.get(query.casefold(), [])
         urls = [query] if direct else itertools.chain(seeds,discover(query,deadline,cancelled))
         for url in urls:
@@ -251,8 +253,12 @@ def run(match, cancelled, root=None, *, automatic=False):
                 title, lines = Page(raw).content()
                 if not direct and url not in seeds and not words(query).intersection(words(" ".join(lines))):
                     continue
-                if automatic and not any(relevance(query,part) for line in lines for part in re.split(r"(?<=[.!?])\s+",line)):
+                if automatic and not study and not any(relevance(query,part) for line in lines for part in re.split(r"(?<=[.!?])\s+",line)):
                     continue
+                if study:
+                    from .inquiry import rank_context
+                    if not rank_context(study[0],lines):
+                        continue
                 pages.append(save(root, final, title or host, lines))
                 seen.add(host)
                 if len(pages) >= (1 if automatic and seeds else 3):
@@ -263,6 +269,12 @@ def run(match, cancelled, root=None, *, automatic=False):
     ranked = []
     terms = words(query)
     for pdf, meta in pages:
+        if study:
+            from .inquiry import rank_context
+            for score,i,sent in rank_context(study[0],meta["lines"]):
+                ranked.append((score,Record(f"{pdf.stem} · paragraph {i}",
+                    f"{meta['title']}\n{meta['url']}\n{meta['captured']}\n{pdf}",sent)))
+            continue
         best = None
         for i, line in enumerate(meta["lines"], 1):
             for sent in re.split(r"(?<=[.!?])\s+", line):
@@ -276,7 +288,7 @@ def run(match, cancelled, root=None, *, automatic=False):
             return f"Saved {meta['title']}\n{meta['url']}\n{pdf}", "PDF saved", ()
         if best and best[0]:
             ranked.append(best)
-    rows = tuple(r for _, r in sorted(ranked, key=lambda pair: -pair[0])[:3])
+    rows = tuple(r for _, r in sorted(ranked, key=lambda pair: -pair[0])[:36 if study else 3])
     if not rows:
         return "No matching passages found. Try a shorter topic or /pdf followed by a public HTTPS link.", "No match", ()
     if contradictions(rows):

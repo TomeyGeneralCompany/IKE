@@ -176,8 +176,11 @@ class LiveController(Controller):
             offline=bool(routing.OFFLINE.match(original))
             raw=routing.OFFLINE.sub("",original,count=1)
             reply, question = conversation(raw, turns)
+            from . import inquiry
+            memory=inquiry.Memory.read(turns)
+            revisit=bool(memory.topic and (inquiry.MORE.match(question) or inquiry.OBJECT.match(question) or inquiry.CITE.match(question)))
             from .dialogue import followup
-            follow = None if reply else followup(question, turns)
+            follow = None if reply or revisit else followup(question, turns)
             if follow:
                 if follow[1] and ("[WORK-" in follow[2] or "[LOCAL-" in follow[2] or "[REF-" in follow[2] or " · paragraph " in follow[2]) and not follow[1].startswith("/"):
                     offline = offline or bool(routing.OFFLINE.match(follow[1]))
@@ -215,7 +218,20 @@ class LiveController(Controller):
             online = not offline and getattr(self,"online",False)
             topic = routing.topic(question) if online and not (request or result or number or audit.supplied(question)) else ""
             web,web_mode=(),""
-            if topic:
+            queries=[]
+            study=memory.topic if revisit else ""
+            if request and not offline and request[1].lower() in ("/research","research:","search the web for") and not request[2].startswith("https://") and draft is not None:
+                study=request[2]
+                request=None
+                online=True
+            elif online and topic and not routing.subject(question):
+                study=topic
+            if study and not result:
+                result,mode,path,queries=inquiry.answer(study,question,turns,generate if draft else None,cancelled,online)
+                result=inquiry.render(result,mode,path)
+                web_mode="Web study"
+                topic=study if queries else ""
+            elif topic:
                 web_mode,web=routing.collect(topic,cancelled)
                 if cancelled():
                     return
@@ -279,6 +295,13 @@ class LiveController(Controller):
                     result, mode = None, "Unverified draft"
                 elif path:
                     result += "\n\n" + "\n\n".join(row.render() for row in path)
+            if not result and online and not topic and not number and not audit.supplied(question) and not authors(question):
+                extra=inquiry.public_question(question)
+                if extra and mode=="Unverified draft":
+                    topic=extra
+                    result,mode,path,queries=inquiry.answer(extra,question,turns,generate if draft else None,cancelled)
+                    result=inquiry.render(result,mode,path)
+                    web_mode="Web study"
             if web:
                 if not result or mode in ("Withheld","Source context"):
                     result=None if follow else routing.stance(question,web) or (routing.web_answer(question,web,generate,cancelled,follow) if draft else None)
@@ -352,7 +375,7 @@ class LiveController(Controller):
                                     source_id=evidence[0] if evidence else None,
                                     sources=[row.key for row in path]))
             elapsed = max(time.perf_counter() - start, 1e-6)
-            stats.update(web_lookup=bool(topic), review=mode, attempts=attempts, sources=[row.key for row in path], tokens_generated=tokens,
+            stats.update(search_count=len(queries),web_lookup=bool(topic), review=mode, attempts=attempts, sources=[row.key for row in path], tokens_generated=tokens,
                          ttft_ms=round(elapsed * 1000, 2), elapsed_s=elapsed,
                          tok_per_sec=round(tokens / elapsed, 2), stopped_by="controller")
             yield result

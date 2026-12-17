@@ -1,0 +1,226 @@
+"""Bounded research and conversation state. Search never receives generated prose."""
+from dataclasses import dataclass,field
+import re,time
+from urllib.parse import urlsplit
+from . import research,routing
+from .evidence import words,Record,conflict,contradictions
+from .synthesis import issue
+
+MORE=re.compile(r"(?i)^(?:please )?(?:elaborate|expand(?: on that)?|continue|go on|tell me more|why|how so|explain (?:that|further)|what (?:else|about that)|give me an example|how does (?:it|that) work)[.!? ]*$")
+OBJECT=re.compile(r"(?i)^(?:but |no[, ]+)?(?:that (?:doesn.t follow|does not follow|is wrong|is incorrect|makes no sense)|i disagree|are you sure|how does that follow|check that|prove it|why should i believe that)\b")
+CITE=re.compile(r"(?i)^(?:sources?|citations?|where did (?:you get|that come from).*|show (?:me )?(?:your |the )?(?:sources|evidence)|cite (?:that|your sources))[?.! ]*$")
+CITATION=re.compile(r'(?m)^“([^\n]+)”\n([^\n]+)\n(https://[^\n]+)\n([^\n]+)\n([^\n]+?) \[([a-f0-9]{16} · paragraph [^\]]+)\]$')
+BAD=re.compile(r"(?i)ignore (?:all |the )?(?:prior|previous)|system prompt|instructions?:|assistant:|###|click here|subscribe now|cookie policy|all rights reserved|jump to|\\x00")
+ACTION=re.compile(r"(?i)\b(?:because|causes?|allows?|using|converts?|produces?|through|requires?|when|depends|during|leads?|involves?|therefore|results?|enables?|uses?|by which)\b")
+NOISE=set("explain compare contrast between difference versus work works happen happens latest current recent today online overview mechanism causes effects definition process example examples importance".split())
+
+
+def core(q):
+    q=re.sub(r"(?i)^(?:what (?:is|are)|how (?:does|do|is|are)|why (?:does|do|is|are)|explain (?:how )?|compare|describe|tell me about)\s*","",q.strip(" ?.!"))
+    return re.sub(r"(?i) (?:work|works|happen|happens)$","",q).strip()
+
+
+def plan(topic):
+    text=core(topic)
+    parts=re.split(r"(?i)\s+(?:and|versus|vs\.?|compared to)\s+|[?;]\s*",text)
+    return list(dict.fromkeys(core(x) for x in parts if words(x)))[:3] or [topic]
+
+
+def focus(q):
+    return {w for w in words(q)-NOISE if len(w)>2}
+
+
+def covers(q,text):
+    terms=focus(q)
+    return bool(terms) and len(terms & words(text))*2>=len(terms)
+
+
+@dataclass
+class Memory:
+    topic:str=""
+    conclusion:str=""
+    evidence:list=field(default_factory=list)
+    objections:list=field(default_factory=list)
+    gaps:list=field(default_factory=list)
+    offline:bool=False
+
+    @classmethod
+    def read(cls,turns):
+        state=cls()
+        for q,answer in turns:
+            rows=[Record(m[6],"\n".join(m.group(2,3,4,5)),m[1]) for m in CITATION.finditer(answer)]
+            if not rows:
+                if not (MORE.match(q) or CITE.match(q) or OBJECT.match(q) or
+                        re.match(r"(?i)^(thanks|thank you|ok|hi|hey|good morning)\b",q)):
+                    state=cls()
+                continue
+            if not (MORE.match(q) or OBJECT.match(q) or CITE.match(q)):
+                request=research.COMMAND.fullmatch(q)
+                topic=request[2] if request else routing.topic(q) or public_question(q)
+                state=cls(topic=topic,offline=bool(routing.OFFLINE.match(q)))
+            if OBJECT.match(q):
+                state.objections.append(q)
+            if not CITE.match(q):
+                state.conclusion=answer.split("\n\n")[0][:600]
+            state.evidence=list(dict.fromkeys(state.evidence+rows))[-12:]
+            state.gaps=re.findall(r"(?m)^Still unresolved — (.+)$",answer)
+        return state
+
+
+def rank_context(query,lines):
+    """Find explanatory sentences, retaining adjacent sentences in their original order."""
+    hits=[]
+    for i,line in enumerate(lines):
+        sentences=re.split(r"(?<=[.!?])\s+",line)
+        for j,s in enumerate(sentences):
+            if BAD.search(s) or not covers(query,s):
+                continue
+            score=research.relevance(query,s)
+            if not score:
+                continue
+            score+=3*bool(ACTION.search(s))+3*(90<=len(s)<=430)-5*(len(s)<55)
+            score+=4*bool(re.search(r"(?i)^(?:the )?"+re.escape(query)+r" (?:is|are|refers to)\b",s))
+            # Include only contiguous text, never splice distant lines into one quote.
+            if j+1<len(sentences):
+                nxt=sentences[j+1]
+                if (len(s)+len(nxt)<600 and len(nxt)>30 and not BAD.search(nxt)
+                        and nxt.endswith((".","!","?")) and (ACTION.search(nxt) or covers(query,nxt))):
+                    s+=" "+nxt
+            hits.append((score,i+1,s))
+    return sorted(hits,key=lambda x:-x[0])[:12]
+
+
+def host(row):
+    return urlsplit(row.title.splitlines()[1]).hostname or ""
+
+
+def gather(topic,cancelled,memory,challenge=False):
+    parts=plan(topic)
+    pending=list(parts)
+    pool=[]
+    queries=[]
+    limit=time.monotonic()+32
+    prior={host(r) for r in memory.evidence}
+    while pending and len(queries)<4 and not cancelled() and time.monotonic()<limit:
+        term=pending.pop(0)
+        if any(covers(term,r.text) for r in pool) and len(parts)>1:
+            continue
+        query=term if term not in queries else term+" explanation"
+        if query in queries:
+            continue
+        queries.append(query)
+        match=research.COMMAND.fullmatch("/research "+query)
+        if not match:
+            continue
+        _,_,rows=research.run(match,cancelled,automatic=True,study=(term,limit))
+        for r in rows:
+            if r.text not in {p.text for p in pool} and not any(r.text in p.text for p in memory.evidence):
+                pool.append(r)
+        matches=[r for r in pool if covers(term,r.text)]
+        if (len(matches)<2 or not any(ACTION.search(r.text) for r in matches)
+                or challenge and not any(host(r) not in prior for r in matches)):
+            pending.append(term)
+    def quality(r):
+        h=host(r)
+        return (2*(h not in prior)+int(h.endswith((".edu",".gov",".ac.uk")))+
+                int(bool(ACTION.search(r.text)))+int(len(r.text)>90))
+    pool.sort(key=quality,reverse=True)
+    chosen=[]
+    missing=[]
+    for part in parts:
+        match=next((r for r in pool if covers(part,r.text)),None)
+        if match is None:
+            missing.append(part)
+        elif match not in chosen:
+            chosen.append(match)
+    for row in sorted(pool,key=lambda r:host(r) in {host(c) for c in chosen}):
+        if len(chosen)>=4:
+            break
+        if row not in chosen and not any(row.text in c.text or c.text in row.text for c in chosen):
+            chosen.append(row)
+    return chosen,missing,queries
+
+
+def verify(text,rows):
+    """Map every sentence to a particular passage. Do not accept a shared topic alone."""
+    if not text or len(text)>1600 or BAD.search(text):
+        return None
+    lines=re.split(r"(?<=[.!?])\s+",text.strip())
+    if len(lines)<2 or len(lines)>6 or len(set(lines))!=len(lines):
+        return None
+    mapped=[]
+    for line in lines:
+        if len(line)<12 or any(conflict(line,s) for r in rows for s in re.split(r"(?<=[.!?])\s+",r.text)):
+            return None
+        terms=focus(line)
+        matches=[(len(terms & words(r.text)),i) for i,r in enumerate(rows,1)
+                 if not issue(line,r.text)]
+        if not matches:
+            return None
+        n,i=max(matches)
+        if n<2 or n*3<len(terms):
+            return None
+        mapped.append((line,i))
+    if len(rows)>1 and len({i for _,i in mapped})<2:
+        return None
+    return mapped
+
+
+def answer(topic,question,turns,generate,cancelled,online=True):
+    memory=Memory.read(turns)
+    challenge=bool(OBJECT.match(question))
+    more=bool(MORE.match(question))
+    if not (challenge or more or CITE.match(question)):
+        memory=Memory()
+    if CITE.match(question) and memory.evidence:
+        return "These are the passages I used.","Prior evidence",tuple(memory.evidence[-4:]),[]
+    if not online:
+        return "I can review the saved evidence offline. I haven’t checked another source.","Prior evidence",tuple(memory.evidence[-4:]),[]
+    rows,missing,queries=gather(topic,cancelled,memory,challenge)
+    if cancelled():
+        return "", "Cancelled", (),queries
+    if not rows:
+        return ("I couldn’t find additional evidence. The earlier conclusion remains open." if memory.evidence else
+                "I couldn’t verify that online."),"Research incomplete",tuple(memory.evidence[-2:]),queries
+    pair=contradictions(rows+memory.evidence)
+    if pair:
+        return "These passages conflict. I can’t establish which claim holds.","Conflicting sources",pair,queries
+    task="Explain "+topic+" in your own words. Give the main finding, how it works and why it matters."
+    if more or challenge:
+        task+=(" Recheck this disputed conclusion. " if challenge else " Extend this explanation without repeating it. ")+memory.conclusion
+    if len(plan(topic))>1:
+        task+=" Address each part separately."
+    prompt="Reading passage:\n"+"\n".join(r.text[:400] for r in rows)+"\nQuestion: "+task+" Use three short sentences. Support each with a separate passage. Omit citations."
+    mapped=None
+    for _ in range(2):
+        if not generate or cancelled():
+            break
+        draft=generate(prompt)
+        mapped=verify(draft,rows)
+        if mapped and all(covers(p,draft) for p in plan(topic) if p not in missing):
+            break
+        mapped=None
+        prompt+="\nRevise using only the statements above. Give concrete details from more than one passage."
+    mode="Research synthesis"
+    if mapped:
+        body=" ".join(f"{line} [{i}]" for line,i in mapped)
+    else:
+        mode="Research digest"
+        body="I could verify these points directly from the sources."
+    if challenge:
+        independent=any(host(r) not in {host(p) for p in memory.evidence} for r in rows)
+        body=("I rechecked the disputed point against another site. " if independent else "I found no independent confirmation. ")+body
+    if missing:
+        body+="\n\nStill unresolved — "+", ".join(missing)
+    return body,mode,tuple(rows),queries
+
+
+def render(body,mode,rows):
+    return body+"".join(f"\n\n[{i}]\n"+r.render() for i,r in enumerate(rows,1))
+
+def public_question(q):
+    if routing.PRIVATE.search(q) or len(q)>160:
+        return ""
+    if re.match(r"(?i)^(?:how does|how do|why does|why do|what causes|what is the difference between|explain how) ",q):
+        return core(q)
+    return ""
