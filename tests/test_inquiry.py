@@ -63,3 +63,16 @@ class Research(unittest.TestCase):
             p.write_text('{"format":"ike-chat-1","turns":[[1,"x"]]}')
             with self.assertRaises(ValueError):
                 session.load(p)
+
+    def test_targeted_retry(self):
+        answers=iter([A.text,B.text])
+        prompts=[]
+        def draft(prompt):
+            prompts.append(prompt)
+            return next(answers)
+        with patch.object(i,"gather",return_value=([A,B],[],["evaporation","condensation"])):
+            body,mode,_,_=i.answer("evaporation and condensation","research",[],draft,lambda:False)
+            self.assertEqual(mode,"Research synthesis")
+            self.assertIn(B.text,prompts[1])
+            self.assertNotIn(A.text,prompts[1])
+            self.assertIn("[2]",body)

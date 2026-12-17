@@ -241,10 +241,16 @@ def run(match, cancelled, root=None, *, automatic=False, study=None):
         if study:
             deadline=min(deadline,study[1])
         seeds = {"socialism":[MIS,"https://www.econlib.org/library/Enc/Socialism.html"], "evolution":[GEN,BIO]}.get(query.casefold(), [])
+        if study and re.fullmatch(r"[a-zA-Z][a-zA-Z -]{2,60}",study[0]):
+            slug="-".join(study[0].lower().split())
+            seeds += ["https://education.nationalgeographic.org/resource/"+slug+"/",
+                      "https://www.britannica.com/science/"+slug]
         urls = [query] if direct else itertools.chain(seeds,discover(query,deadline,cancelled))
         for url in urls:
             if cancelled() or time.monotonic() >= deadline:
                 break
+            if study and urlsplit(url).hostname in study[2]:
+                continue
             try:
                 final, raw = fetch(url, deadline, cancelled)
                 host = urlsplit(final).hostname

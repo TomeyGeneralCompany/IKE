@@ -8,7 +8,7 @@ For a single question, open [Talk to IKE in Actions](https://github.com/TomeyGen
 
 The desktop and GitHub session apply the owner’s Reformed Protestant premises. The controller can answer certain questions directly from its configured positions and numbered sources. Other answers use model generation, local sources, or explicit reasoning rules.
 
-[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-inquiry/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-inquiry/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-inquiry)
+[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-inquiry-r2/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-inquiry-r2/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-inquiry-r2)
 
 1. Extract the whole archive and keep its files together.
 2. Open **IKE.exe** on Windows or **IKE** on Linux. The CPU builds include Python and the inference runtime.
@@ -43,7 +43,7 @@ You can also use these commands.
 | `/pdf https://example.com/` | Saves the page as a searchable PDF. |
 | `/archive documentation` | Searches the most recent 100 saved pages offline. |
 
-Automatic lookups send search terms, which may include the question, to DuckDuckGo and potentially English Wikipedia. Some questions go directly to reference sites. Chat history and manuscript text are excluded from automatic search queries. IKE requests matching public HTTPS pages directly. A direct PDF command contacts the specified site and follows public HTTPS redirects. Do not include secrets in topics or URLs.
+Automatic lookups send search terms, which may include the question, to DuckDuckGo and potentially English Wikipedia. Some questions go directly to reference sites, including National Geographic Education and Britannica for short topics. Chat history and manuscript text are excluded from automatic search queries. IKE requests matching public HTTPS pages directly. A direct PDF command contacts the specified site and follows public HTTPS redirects. Do not include secrets in topics or URLs.
 
 The app writes PDFs and JSON text indexes to `~/.ike/research/` on the computer running IKE. On Windows open `%USERPROFILE%\.ike\research` in Explorer. Keep each pair together. Remove both files to delete a capture. The index includes a SHA-256 checksum of the PDF. IKE skips missing or damaged PDFs when searching offline.
 

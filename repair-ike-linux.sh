@@ -5,7 +5,7 @@ mkdir -p "$install_dir"
 cd "$install_dir"
 stage=$(mktemp -d "$install_dir/.stage.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
-url=https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-inquiry
+url=https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-inquiry-r2
 (
   cd "$stage"
   curl --retry 3 -fL "$url/IKE-Linux.tar.gz" -o IKE-Linux.tar.gz

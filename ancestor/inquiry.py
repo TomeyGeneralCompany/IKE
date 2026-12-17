@@ -121,17 +121,18 @@ def gather(topic,cancelled,memory,challenge=False):
         match=research.COMMAND.fullmatch("/research "+query)
         if not match:
             continue
-        _,_,rows=research.run(match,cancelled,automatic=True,study=(term,limit))
+        _,_,rows=research.run(match,cancelled,automatic=True,study=(term,limit,{host(r) for r in pool if covers(term,r.text)}))
         for r in rows:
             if r.text not in {p.text for p in pool} and not any(r.text in p.text for p in memory.evidence):
                 pool.append(r)
         matches=[r for r in pool if covers(term,r.text)]
-        if (len(matches)<2 or not any(ACTION.search(r.text) for r in matches)
+        if (len({host(r) for r in matches})<2 or not any(ACTION.search(r.text) for r in matches)
                 or challenge and not any(host(r) not in prior for r in matches)):
             pending.append(term)
     def quality(r):
         h=host(r)
-        return (2*(h not in prior)+int(h.endswith((".edu",".gov",".ac.uk")))+
+        anchor=any(re.match(re.escape(t)+r"(?:\[.*?\])? (?:is|are|refers|describes|involves)\b",r.text,re.I) for t in parts)
+        return (4*anchor+2*(h not in prior)+int(h.endswith((".edu",".gov",".ac.uk")))+
                 int(bool(ACTION.search(r.text)))+int(len(r.text)>90))
     pool.sort(key=quality,reverse=True)
     chosen=[]
@@ -142,7 +143,11 @@ def gather(topic,cancelled,memory,challenge=False):
             missing.append(part)
         elif match not in chosen:
             chosen.append(match)
-    for row in sorted(pool,key=lambda r:host(r) in {host(c) for c in chosen}):
+    remaining=list(pool)
+    while remaining:
+        seen={host(c) for c in chosen}
+        row=max(remaining,key=lambda r:(host(r) not in seen,quality(r)))
+        remaining.remove(row)
         if len(chosen)>=4:
             break
         if row not in chosen and not any(row.text in c.text or c.text in row.text for c in chosen):
@@ -227,7 +232,16 @@ def answer(topic,question,turns,generate,cancelled,online=True):
         if mapped and all(covers(p,draft) for p in plan(topic) if p not in missing):
             break
         mapped=None
-        prompt+="\nRevise using only the statements above. Give concrete details from more than one passage."
+        if supported:
+            first=rows[next(iter(supported))-1]
+            unused=[r for i,r in enumerate(rows,1) if i not in supported]
+            if not unused:
+                break
+            next_row=max(unused,key=lambda r:(host(r)!=host(first),bool(ACTION.search(r.text))))
+            prompt=("Reading passage:\n"+next_row.text+"\nQuestion: Explain this aspect of "+topic+
+                    " in one clear sentence. Name the subject and show how it works. Use the passage's terms. No citations.")
+        else:
+            prompt+="\nRevise using only the statements above. Give concrete details from more than one passage."
     mode="Research synthesis"
     if not mapped and len(supported)>=2:
         combined=" ".join(supported.values())
@@ -242,6 +256,8 @@ def answer(topic,question,turns,generate,cancelled,online=True):
             body+=" I could only support part of the explanation."
         else:
             body="I found relevant evidence but couldn’t establish a complete explanation."
+    if len({host(r) for r in rows})==1 and not challenge:
+        body+="\n\nThe cited passages come from one site."
     if challenge:
         independent=any(host(r) not in {host(p) for p in memory.evidence} for r in rows)
         body=("I rechecked the disputed point against another site. " if independent else "I found no independent confirmation. ")+body
