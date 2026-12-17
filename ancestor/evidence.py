@@ -321,17 +321,24 @@ def review(question, controller, generate, cancelled, follow=None):
     # Keep the selection prompt compact and never let model text supply citations.
     shortlist = list(dict.fromkeys([g[0] for g in groups] + candidates))[:6]
     listing = "\n".join(f"[{i}] {r.text}" for i, r in enumerate(shortlist, 1))
+    from .synthesis import issue
     prompt = (f"Question: {query}\nPassages:\n{listing}\n"
-              "Copy the relevant complete lines exactly, including their [number]. One per line.")
+              "Give a complete conclusion and explain how it follows from the premises. The controller will supply quotations and citations.")
     for _ in range(2):
         if cancelled():
             break
         answer = generate(prompt)
         if answer is None:
             break
+        if answer and not re.search(r"\[\d+\]",answer):
+            problem=issue(answer," ".join(r.text for r in shortlist))
+            if not problem and all(any(words(answer)&words(row.text) for row in g) for g in groups):
+                return answer, "Source-based draft", tuple(dict.fromkeys(g[0] for g in groups))
+            prompt += "\nRevise. " + (problem or "Explain each premise.")
+            continue
         accepted, errors = verify(answer, shortlist)
         if accepted and all(any(row in g for row in accepted) for g in groups):
-            return "The following passages address your question. Any further inference is unverified.", "Cited passages", accepted
+            return "The relevant evidence is below.", "Cited passages", accepted
         feedback = ", ".join(dict.fromkeys(errors)) or "Missing evidence for part of the question"
         prompt = f"{feedback}. Recheck the passages and try again.\n{prompt}"
     return ("I couldn’t verify a complete answer. These are the closest passages I found.",

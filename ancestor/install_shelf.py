@@ -8,6 +8,7 @@ from urllib.request import urlopen
 ROOT=Path(__file__).parent/"books"
 BASE="https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-sources-50047347620/"
 HASHES={
+    "owner.pt":"addc24ec700f409fd1f3fe2c3868dc92f50a5aa0628728032b7779cf0c6698bb",
     "sources.db":"0f74352b78d6ab2ef9d68e0af094b6561cd0f14f2e052cc5beae975e3ef2c1f5",
     "router.pt":"a3d6829aa36847995d7b06390262ded3d76b57104643c04a825519d35fdece7b",
 }

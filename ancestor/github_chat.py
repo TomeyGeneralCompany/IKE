@@ -25,7 +25,8 @@ def messages(kind, event):
     return [], ["What is your worldview?", "Does God's love mean that he must be inclusive and tolerant of sin?",
                 "Elaborate", "What is justification by faith?", "Explain the role of prayer in the Christian life.", "What is 17 times 19?",
                 "Why is socialism stupid?", "Compare Knox and Calvin on faith.",
-                "Compare Kirby and Hooker on eternal law.", "What does Knight say about uncertainty?"]
+                "Compare Kirby and Hooker on eternal law.", "What does Knight say about uncertainty?",
+                "How do Fetter and Wieser explain value?"]
 
 
 def main():
@@ -34,6 +35,8 @@ def main():
     kind = os.environ["GITHUB_EVENT_NAME"]
     turns, questions = messages(kind, json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text()))
     runtime, _ = load_runtime(fetch(), True)
+    if kind=="push":
+        assert runtime.model.owner_adapter_active
     runtime.model.response_profile = "editor"
     output = []
     for q in questions:
@@ -57,6 +60,8 @@ def main():
                 assert "faith alone" in answer and "WORK-011" in answer and "¶12" in answer
             if question.startswith("Compare"):
                 assert answer.count("[REF-")>=2 and "“" in answer
+                assert stats["review"] in ("Source-based draft","Interpretation")
+                assert len(answer.split("“")[0].split())>12
             if "socialism" in question:
                 assert "WORK-012" in answer and "market prices" in answer
             if "Knight" in question:

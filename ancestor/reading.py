@@ -3,15 +3,18 @@ import re
 import sqlite3
 from functools import lru_cache
 from .evidence import Record, words
+from .arguments import anchors
+from .notes import EXCERPTS, reference
 from .shelf import PACK, ROOT, features
 
 AUTHORS = {
+    **{name.split()[-1].lower():name for name in EXCERPTS},
     "knox": "John Knox", "calvin": "John Calvin", "hooker": "Richard Hooker",
     "kirby": "W. J. Torrance Kirby", "knight": "Frank Knight", "fetter": "Frank Fetter",
     "wieser": "Friedrich von Wieser", "bawerk": "Eugen von Böhm-Bawerk",
     "laughlin": "J. Laurence Laughlin", "bunyan": "John Bunyan",
 }
-SKIP = set("john richard frank friedrich eugen von böhm bohm torrance laurence compare contrast views view believe think argue arguments teachings teach teaches also between relate relationship differ differences position account own both draw using reason conclusion conclusions support implications follows follow mean means understand author authors discuss elaborate about into under".split())
+SKIP = set("milton ludwig carl john richard frank friedrich eugen von böhm bohm torrance laurence compare contrast views view believe think argue arguments teachings teach teaches also between relate relationship differ differences position account own both draw using reason conclusion conclusions support implications follows follow mean means understand author authors discuss elaborate about into under".split())
 
 
 def authors(q):
@@ -36,7 +39,8 @@ def predict(query):
 
 def lookup(query,seen="",pack=PACK,router=predict):
     if not pack.is_file():
-        return []
+        return [r for name in authors(query) if name in EXCERPTS
+                and (r:=reference(name,query)) and f"[{r.key}]" not in seen]
     names=authors(query)
     tokens=sorted(set(re.findall(r"[a-z]{3,}", " ".join(words(query))))-SKIP-set(AUTHORS)-{"tomey","view","writings","works","work","definition","regarding"})[:16]
     if not tokens:
@@ -47,6 +51,11 @@ def lookup(query,seen="",pack=PACK,router=predict):
         titles={d:(t,url) for d,t,url in db.execute("SELECT id,title,url FROM books")}
         found=[]
         for name in names or [""]:
+            if name in EXCERPTS:
+                row=reference(name,query)
+                if row and f"[{row.key}]" not in seen:
+                    found.append(row)
+                continue
             pool=[]
             match=" OR ".join('"'+t+'"' for t in tokens)
             ids=[d for d,(t,url) in titles.items() if not name or t.startswith(name+" —") or d==name or (name=="OWNER" and d.startswith("WORK-"))]
@@ -54,19 +63,27 @@ def lookup(query,seen="",pack=PACK,router=predict):
                    AND doc IN ("""+",".join("?" for d in ids)+") ORDER BY rank LIMIT 100"
             if not ids:
                 continue
-            for doc,ref,body,rank in db.execute(sql,[match,*ids]):
+            phrases=[needle for doc in ids for needle in anchors(doc,query)] if name else []
+            priority=" OR ".join('"'+p+'"' for p in phrases)
+            rows=list(db.execute(sql,[priority,*ids])) if priority else []
+            rows.extend(db.execute(sql,[match,*ids]))
+            for doc,ref,body,rank in rows:
                 if f"[{ref}]" in seen or len(body)<45:
                     continue
                 lines=re.split(r"(?<=[.!?])\s+",body)
                 def hits(line):
                     return len(set(tokens)&words(line))
-                best=max(lines,key=lambda line:(hits(line),len(line)>55))
+                def relevance(line):
+                    pinned=any(p.casefold() in line.casefold() for p in anchors(doc,query)) if name else False
+                    definition=any(re.search(r"\b"+t+r" (is|means|consists|requires|depends|rests|refers|implies)\b",line,re.I) for t in tokens)
+                    return hits(line)+2*pinned+.35*definition+.1*(len(line)>55)
+                best=max(lines,key=relevance)
                 if hits(best)<max(1,(len(tokens)+2)//3):
                     continue
                 title,url=titles[doc]
                 if url:
                     title+=" · "+url
-                score=.2*min(len(best)/150,1)+hits(best)+.45*scores.get(doc,0)+.2*doc.startswith("WORK-")+.1*min(1,-rank)
+                score=.2*min(len(best)/150,1)+relevance(best)+.45*scores.get(doc,0)+.2*doc.startswith("WORK-")+.1*min(1,-rank)
                 pool.append((score,Record(ref,title,best if len(best)<=650 else best[:645].rsplit(" ",1)[0]+"…")))
             if pool:
                 found.append(max(pool,key=lambda item:item[0])[1])

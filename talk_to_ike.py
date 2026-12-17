@@ -32,6 +32,11 @@ def environment(desktop):
     if subprocess.call([python, "-c", probe], stderr=subprocess.DEVNULL):
         print("Installing IKE dependencies into .venv. The first run needs internet.", flush=True)
         subprocess.run([python, "-m", "pip", "install", "-e", str(ROOT)], check=True)
+    from ancestor.install_shelf import HASHES, ROOT as books
+    if not all((books/name).is_file() for name in HASHES):
+        print("Installing the offline source library…",flush=True)
+        if subprocess.call([python,"-m","ancestor.install_shelf"],cwd=ROOT):
+            print("Could not install the research pack. Continuing with the bundled manuscripts.",flush=True)
     return python
 
 

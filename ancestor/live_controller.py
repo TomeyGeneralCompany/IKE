@@ -213,7 +213,12 @@ class LiveController(Controller):
             def generate(prompt):
                 nonlocal tokens, attempts
                 attempts += 1
-                output = draft(prompt)
+                from .source_adapter import ACTIVE
+                token=ACTIVE.set(prompt.startswith("Reading passage:"))
+                try:
+                    output = draft(prompt)
+                finally:
+                    ACTIVE.reset(token)
                 if output is None:
                     return None
                 answer, metrics = output
@@ -238,9 +243,15 @@ class LiveController(Controller):
                 if mode == "Source context":
                     from .synthesis import explain, causal_answer
                     direct = causal_answer(question, path) if len(path)==1 else None
+                    from .arguments import interpret
+                    reading = interpret(question,path) if draft is not None and not follow else None
                     answer = direct or (explain(question, path, generate, cancelled, follow) if draft is not None else None)
                     if answer:
-                        mode = "Causal explanation" if direct else "Source-based draft"
+                        reading = None
+                    elif reading:
+                        answer = reading
+                    if answer:
+                        mode = "Causal explanation" if direct else "Interpretation" if reading else "Source-based draft"
                         result = answer
                         result += "\n\n" + support(path,question+" "+answer)
                     else:

@@ -2,9 +2,9 @@ import sqlite3
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+
 from ancestor import reading
-from ancestor.evidence import Record
+
 from ancestor.synthesis import explain, issue
 
 
@@ -31,6 +31,16 @@ class TestReading(unittest.TestCase):
                 return "Faith depends on God’s promise. Thus our confidence has a foundation outside ourselves."
             self.assertIn("confidence",explain(q,rows,draft,lambda:False,None))
 
+    def test_cross_author_requires_evidence(self):
+        from ancestor.arguments import interpret
+        from ancestor.evidence import Record
+        q="Compare Knox and Calvin on faith."
+        rows=[Record("REF-48250:1","Knox","The Kirk ought to do nothing that is not of faith."),
+              Record("REF-45001:1","Calvin","Thus faith believes the veracity of God.")]
+        self.assertIn("authority",interpret(q,rows))
+        self.assertIsNone(interpret(q,[rows[0],Record("REF-45001:1","Calvin","A chapter about faith.")]))
+        self.assertIsNone(interpret(q+" What about baptism?",rows))
+
     def test_draft_checks(self):
         self.assertIsNotNone(issue("Prices are fixed. Penguins swim.","Prices are fixed."))
         self.assertIsNotNone(issue("Prices rose by 50 percent.","Prices rose."))
@@ -46,3 +56,23 @@ class TestReading(unittest.TestCase):
                 rows=reading.lookup(q)
                 print(q,[r.key for r in rows])
                 self.assertEqual(len(rows),n)
+
+    def test_residual_scope(self):
+        from ancestor.live_controller import LiveController
+        from ancestor.source_adapter import ACTIVE
+        from ancestor.governance import Constitution
+        from ancestor.ledger import LearningLedger
+        from ancestor.public_training_setup import OWNER_THREE_AXIOMS
+        with TemporaryDirectory() as tmp:
+            c=object.__new__(LiveController)
+            c.ledger=LearningLedger(Path(tmp)/"events")
+            c.constitution=Constitution(OWNER_THREE_AXIOMS)
+            c.digest=c.constitution.digest()
+            c.documents={"WORK-001":"Test"}
+            c.passages=(("WORK-001:1","WORK-001","Trade connects the buyers to the sellers."),)
+            def draft(prompt):
+                self.assertTrue(ACTIVE.get())
+                return "Trade brings buyers and sellers together.", {"tokens_generated":7}
+            reply,_=c.review("Explain trade.",draft)
+            self.assertIn("buyers and sellers","".join(reply))
+            self.assertFalse(ACTIVE.get())

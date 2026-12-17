@@ -89,6 +89,8 @@ class FatherSonRuntime:
     @classmethod
     def live(cls, model, tokenizer):
         from .live_controller import LiveController
+        from .source_adapter import attach
+        model.owner_adapter_active = attach(model, {"payload_sha256":getattr(tokenizer,"ike_payload",None)})
         return cls(model, tokenizer, controller=LiveController.startup())
 
     def warm_prefix_cache(self) -> int:

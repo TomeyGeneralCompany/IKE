@@ -8,7 +8,7 @@ For a single question, open [Talk to IKE in Actions](https://github.com/TomeyGen
 
 The desktop and GitHub session apply the owner’s Reformed Protestant premises. The controller can answer certain questions directly from its configured positions and numbered sources. Other answers use model generation, local sources, or explicit reasoning rules.
 
-[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-confessional/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-confessional/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-confessional)
+[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-library/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-library/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-library)
 
 1. Extract the whole archive and keep its files together.
 2. Open **IKE.exe** on Windows or **IKE** on Linux. The CPU builds include Python and the inference runtime.
@@ -35,9 +35,30 @@ The app writes PDFs and JSON text indexes to `~/.ike/research/` on the computer 
 
 Pages are converted to a readable text layout. Images, original styling and JavaScript-rendered content are excluded. Some scripts and symbols may not display correctly. Large pages, sign-in screens and sites blocking automated requests may be unavailable. Try a direct public page if topic search returns no matches. Passages are selected by word overlap. Inspect the originals before relying on a conclusion.
 
+## Research library
+
+The [offline source pack](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-sources-50047347620) includes 49,129 blocks. The source selector trained for six passes over every block. It helps choose passages. The language model drafts an explanation, and the controller supplies the quoted text and its locator. **Interpretation** identifies a controller-written fallback that depends on matching text. **Source context** means only passages are available. A source-based draft is an inference. Check that the cited evidence supports it.
+
+| Collection | Included material |
+| --- | --- |
+| Tomey | All 12 works, 15,885 extracted blocks. WORK-012 is the economics manuscript. |
+| John Knox | *Works* I–VI, *History of the Reformation in Scotland* with the Confession and Book of Discipline, *The First Blast* |
+| John Calvin and John Bunyan | Both volumes of Calvin’s *Institutes* and Bunyan’s *Grace Abounding* |
+| Richard Hooker and W. J. Torrance Kirby | Book I of *Of the Laws of Ecclesiastical Polity* and three brief Kirby excerpts with McGill links |
+| Austrian economics | Fetter on principles and modern problems, Böhm-Bawerk on capital and interest, Wieser on natural value |
+| Chicago economics and monetary history | Knight on risk, uncertainty and profit, Laughlin on bimetallism |
+
+The [language adapter](https://github.com/TomeyGeneralCompany/IKE/actions/runs/50048193975) uses rank 16 on the final feed-forward output. It trained on up to four 128-token continuation samples from each of the twelve manuscripts. It runs only while the model reads selected passages. A [global merge](https://github.com/TomeyGeneralCompany/IKE/actions/runs/50046952588) lost one coding test. The conditional version preserved all four coding tasks, six math tasks and the reading check. This tests general capabilities separately from the quality of the cited answers.
+
+Four additional short excerpts with links are available by author in [notes.py](ancestor/notes.py). They cover Mises on calculation, Menger on subjective value, Hayek on local knowledge and Friedman on monetary policy. The linked books and articles remain on the publishers’ sites.
+
+Use `/ike Compare Knox and Calvin on faith.` in [GitHub chat](https://github.com/TomeyGeneralCompany/IKE/issues/60). On desktop omit the prefix. Try `Compare Kirby and Hooker on eternal law.` or `Compare WORK-012 and Knight on profit.` Ask for `Quote Knox on faith` to see just the passage. Reference § numbers count blocks in the pinned extraction. They are independent of printed page numbers. Check scanned editions for OCR errors.
+
+The checkout launcher installs the research library automatically. To verify or restore the files, run `python -m ancestor.install_shelf` after installing dependencies. The installer checks each file against the release digest. The SQLite books table contains source IDs, titles, download URLs and normalized text hashes. Run `python -m ancestor.shelf` only to rebuild and train a new source selector from upstream editions.
+
 ## Test evidence review
 
-Use the **Christian foundations preview** linked above. The previous desktop builds do not update themselves. The v2 builds share the same model cache. Keep **Include recent replies** enabled to follow a library answer with **elaborate**. Clear starts a fresh conversation. Look for **Controller active** when the model loads.
+Use the **Twelve manuscripts and research library** preview linked above. The previous desktop builds do not update themselves. The v2 builds share the same model cache. Keep **Include recent replies** enabled to follow a library answer with **elaborate**. Clear starts a fresh conversation. Look for **Controller active** when the model loads.
 
 Try each message separately. Include the premises and the question together in a single message. You can paste multiple sentences and use Shift+Enter for line breaks.
 
@@ -53,7 +74,7 @@ Try each message separately. Include the premises and the question together in a
 
 - Supplied statements are assumptions. IKE checks what follows from them under a limited set of rules. Use plain positive or negative facts, simple class statements, or “If X and Y then Z” rules. Keep the same wording for each fact. Supply up to 100 premises. A failed derivation leaves a claim unresolved.
 - Library questions search the twelve bundled works offline, including [On the Communal Nature of Commerce](ancestor/books/commerce.txt) as WORK-012. Use **Add book** to index DOCX, TXT and Markdown files locally in `~/.ike/manuscripts`. Ordinary questions can receive an unsourced draft when the library has no match. Explicit requests for sources still require evidence. IKE can retry a rejected selection once. When it cannot establish a conclusion it may show relevant excerpts or withhold the answer. Record ranges identify passages that span line breaks. Whitespace is normalized.
-- Source selection uses word overlap. Only certain forms of conflict are detected, including explicit negation and different numbers in otherwise matching statements. Check context, reliability and competing interpretations yourself. The controller uses web access only for explicit research commands. It cannot verify arbitrary prose.
+- Source selection uses keyword matching, subject scores and a learned source selector for reference searches. Only certain forms of conflict are detected, including explicit negation and different numbers in otherwise matching statements. Check context, reliability and competing interpretations yourself. The controller uses web access only for explicit research commands. It cannot verify arbitrary prose.
 - Creative writing, code and casual conversation can still produce unverified drafts. Responses appear after review. Review metadata, including source IDs and attempt counts, stays in `~/.ike/reviews.jsonl`. The ledger excludes chat text.
 - The same review runs in desktop, Web Studio and the interactive command line. Raw model benchmarks run separately.
 

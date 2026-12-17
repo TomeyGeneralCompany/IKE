@@ -139,6 +139,13 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(stats["attempts"], 2)
         self.assertIn("[P1]", answer)
 
+    def test_inference_from_supplied_text(self):
+        answer,stats=self.run_chat("Source: A tidal clock measures the movement of water. Question: What does a tidal clock measure?",
+                                   "It tracks water movement. Therefore it can indicate changes over time.")
+        self.assertIn("Therefore",answer)
+        self.assertIn("[P1]",answer)
+        self.assertEqual(stats["review"],"Source-based draft")
+
     def test_mixed_claims(self):
         bad = "[1] " + self.sentence + "\n[1] This proves the earth is flat."
         answer, stats = self.run_chat("Source: " + self.sentence + " Question: What does a tidal clock measure?", bad, "[9] " + self.sentence)

@@ -1039,6 +1039,7 @@ def load_ike_model(
     for mod in model.modules():
         if isinstance(mod, RMSNorm):
             mod.weight.data = mod.weight.data.to(device=dev, dtype=torch.float32)
+    tokenizer.ike_payload = header["payload_sha256"]
     return model, tokenizer, header
 
 
