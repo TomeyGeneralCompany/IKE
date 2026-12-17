@@ -1,0 +1,36 @@
+name: IKE twelve-work language adapter
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [ancestor/owner_adapter.py, .github/workflows/owner-adapter.yml]
+permissions:
+  contents: read
+jobs:
+  train:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.ike/models/v2-preview
+          key: ike-published-v2-preview-chat-1
+      - run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+          python -m pip install -e .
+      - run: python -u -m ancestor.owner_adapter
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: owner-candidate
+          path: |
+            ancestor/books/owner.pt
+            result.json
+            inputs/owner_sft_train.jsonl
+            inputs/owner_sft_val.jsonl

@@ -94,7 +94,7 @@ def _file_sha256(path: Path) -> str:
 
 
 # ---------------------------------------------------------------------------
-# 1. Owner-governed dataset construction (11 verified works + locked axioms)
+# 1. Owner-governed dataset construction (12 verified works + locked axioms)
 # ---------------------------------------------------------------------------
 
 def _constitutional_qa_pairs(constitution: Constitution) -> list[dict]:
@@ -280,8 +280,12 @@ def build_owner_sft_records(
     for _ in range(8):
         records.extend(core_qa)
 
-    for doc_id, title, _, _ in PUBLISHED_SOURCES:
-        paras = corpus.list_paragraphs(doc_id)
+    from .manuscripts import commerce_rows
+    from .corpus import SourceRecord
+    titles["WORK-012"] = "On the Communal Nature of Commerce"
+    for doc_id, title in titles.items():
+        paras = ([SourceRecord(r.key, doc_id, i, r.text) for i,r in enumerate(commerce_rows(),1)]
+                 if doc_id == "WORK-012" else corpus.list_paragraphs(doc_id))
         if not paras:
             continue
         buf: list[str] = []
@@ -350,7 +354,7 @@ def build_owner_sft_dataset(
     val_fraction: float = 0.05,
     seed: int = 1729,
 ) -> dict:
-    """Verify all 11 works + lock Constitution and emit train/val JSONL for -Base SFT."""
+    """Verify all 12 works + lock Constitution and emit train/val JSONL for -Base SFT."""
     source_root = Path(source_root)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -391,7 +395,7 @@ def build_owner_sft_dataset(
     heldout_path.write_text(HELDOUT_ENGLISH, encoding="utf-8")
 
     manifest = {
-        "documents": len(PUBLISHED_SOURCES),
+        "documents": len(PUBLISHED_SOURCES) + 1,
         "train_examples": len(train_records),
         "val_examples": len(val_records),
         "qa_examples": sum(1 for r in train_records if r["kind"] == "qa"),
@@ -2370,7 +2374,7 @@ def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="ancestor.base_transfer", description="Option A raw -Base LoRA transfer")
     sub = p.add_subparsers(dest="command", required=True)
 
-    ds = sub.add_parser("build-dataset", help="Build verified 11-work + axiom SFT dataset")
+    ds = sub.add_parser("build-dataset", help="Build verified 12-work + axiom SFT dataset")
     ds.add_argument("--source", default="published_library")
     ds.add_argument("--out", required=True)
 

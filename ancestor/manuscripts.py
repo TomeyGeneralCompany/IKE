@@ -40,7 +40,7 @@ def install(home, path):
     return len(doc["blocks"])
 
 
-def rows(home):
+def commerce_rows():
     book = Path(__file__).parent / "books" / "commerce.txt"
     if book.exists():
         text = book.read_text(encoding="utf-8")
@@ -52,6 +52,10 @@ def rows(home):
                 key = "¶" + m[1] if m else "block-" + str(i)
                 yield Record("WORK-012:" + key, "On the Communal Nature of Commerce", block[m.end():] if m else block)
 
+
+
+def rows(home):
+    yield from commerce_rows()
     for path in sorted((home / "manuscripts").glob("*.json")):
         doc = json.loads(path.read_text(encoding="utf-8"))
         for i, block in enumerate(doc["blocks"], 1):
