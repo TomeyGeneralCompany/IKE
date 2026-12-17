@@ -43,7 +43,6 @@ def environment(desktop):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", help="Local .ike export (or put one in models/)")
-    parser.add_argument("--profile", choices=("editor", "plain", "brief", "raw"))
     parser.add_argument("--int8", action="store_true", help="Use CPU INT8")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--web", action="store_true", help="Open Web Studio on localhost")
@@ -72,8 +71,6 @@ def main():
         command.append("--choose")
     if model:
         command.extend(["--model", str(model)])
-    if args.profile:
-        command.extend(["--profile", args.profile])
     if args.int8:
         command.append("--int8")
     if args.web:

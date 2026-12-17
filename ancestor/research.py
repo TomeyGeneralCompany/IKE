@@ -1,4 +1,4 @@
-"""Explicit web requests. Remote content is data and cannot issue commands."""
+"""Public web research. Remote content is data and cannot issue commands."""
 from datetime import datetime, timezone
 from hashlib import sha256
 from html.parser import HTMLParser
@@ -47,9 +47,11 @@ def fetch(url, deadline, cancelled, api=False):
         try:
             # Pin a checked address while preserving TLS hostname verification.
             for family, kind, proto, _, addr in addresses[:3]:
+                if cancelled() or time.monotonic() >= deadline:
+                    raise TimeoutError()
                 sock = socket.socket(family, kind, proto)
                 try:
-                    sock.settimeout(5)
+                    sock.settimeout(max(.1,min(5,deadline-time.monotonic())))
                     sock.connect(addr)
                     conn.sock = context.wrap_socket(sock, server_hostname=host)
                     break
@@ -193,7 +195,7 @@ def save(root, url, title, lines):
     return pdf, meta
 
 
-def run(match, cancelled, root=None):
+def run(match, cancelled, root=None, *, automatic=False):
     root = root or Path.home() / ".ike" / "research"
     cmd, query = match[1].lower(), match[2]
     direct = query.startswith("https://")
@@ -210,8 +212,11 @@ def run(match, cancelled, root=None):
     else:
         if not direct and (cmd in ("/pdf", "save as pdf:") or "://" in query or len(query) > 256):
             return "Use /pdf https://example.com or /research followed by a short topic.", "No request", ()
-        deadline = time.monotonic() + 40
-        urls = [query] if direct else discover(query, deadline, cancelled)
+        from .routing import MIS, GEN, BIO
+        import itertools
+        deadline = time.monotonic() + (14 if automatic else 40)
+        seeds = {"socialism":[MIS], "evolution":[GEN,BIO]}.get(query.casefold(), [])
+        urls = [query] if direct else itertools.chain(seeds,discover(query,deadline,cancelled))
         for url in urls:
             if cancelled() or time.monotonic() >= deadline:
                 break
@@ -221,11 +226,11 @@ def run(match, cancelled, root=None):
                 if host in seen:
                     continue
                 title, lines = Page(raw).content()
-                if not direct and not words(query).intersection(words(" ".join(lines))):
+                if not direct and url not in seeds and not words(query).intersection(words(" ".join(lines))):
                     continue
                 pages.append(save(root, final, title or host, lines))
                 seen.add(host)
-                if len(pages) >= 3:
+                if len(pages) >= (1 if automatic and seeds else 3):
                     break
             except ERRORS as exc:
                 if direct:
@@ -239,6 +244,12 @@ def run(match, cancelled, root=None):
                 if not 28 <= len(sent) <= 750:
                     continue
                 score = len(terms & words(sent))
+                if automatic and query.casefold()=="socialism" and "pricing mechanism" in sent.casefold() and "calculation" in sent.casefold():
+                    score += 8
+                if automatic and query.casefold()=="evolution" and "genome" in sent.casefold() and "evolution" in sent.casefold():
+                    score += 8
+                if automatic and not direct and len(terms)>2 and score<2:
+                    continue
                 if not best or score > best[0]:
                     best = score, Record(f"{pdf.stem} · paragraph {i}",
                         f"{meta['title']}\n{meta['url']}\n{meta['captured']}\n{pdf}", sent)

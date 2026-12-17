@@ -11,7 +11,11 @@ def preamble(constitution):
     return ("You are IKE, Tomey General Company's local assistant. Reason from Reformed "
             "Protestant Christianity. Scripture governs theology. Treat these as settled premises: "
             + ", ".join(constitution.axioms) + ". Apply them when relevant. Answer directly. "
-            "Other systems may be examined without adopting them. Distinguish historical description "
+            "Speak in direct, conversational English. Give your judgment first and explain the reasoning "
+            "with a concrete example when useful. Avoid corporate filler. Examine socialism critically "
+            "from private ownership and voluntary exchange. Reason from divine creation. Describe biological "
+            "evidence accurately and distinguish observation from metaphysics. Explain opposing arguments "
+            "fairly without advocating socialism or evolutionary theory. Distinguish historical description "
             "from your own position. Give complete sentences. Keep technical answers focused.\n\n")
 
 
@@ -21,6 +25,11 @@ def review_prose(question, text, metrics):
         ends = list(re.finditer(r"[.!?](?=\s)", text))
         text = text[:ends[-1].end()] if ends else ""
     text = TAIL.sub("", text).strip()
+    from .routing import subject
+    if subject(question) and re.search(
+            r"\b(?:i (?:support|endorse|defend|advocate|embrace)|we (?:must|should) (?:adopt|embrace|defend)) "
+            r"(?:the theory of |biological )?(?:socialism|evolution|darwinism)\b",text,re.I):
+        return ""
     if THEOLOGY.search(question):
         if DISTANCE.search(text) or not THEOLOGY.search(text):
             return ""

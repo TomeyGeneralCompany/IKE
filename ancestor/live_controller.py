@@ -77,28 +77,7 @@ def terms(text):
     return set(re.findall(r"\b[\w'-]{3,}\b", text.casefold())) - STOP
 
 
-GREETING = re.compile(
-    r"^(?:hi+|hey+|hello+|yo+|howdy|greetings|good (?:morning|afternoon|evening))"
-    r"\b(?:[,\s]+(?:there|ike|buddy|man|dude)\b)?[\s,!.?:👋]*", re.I)
-
-
-def conversation(text):
-    """Consume only a salutation. Leave any actual question for normal review."""
-    text = text.strip()
-    greeting = GREETING.match(text)
-    rest = text[greeting.end():].strip() if greeting else text
-    key = " ".join(rest.casefold().replace("’", "'").rstrip(" .!?👋").split())
-    if greeting and not key:
-        return "Hi! I'm IKE. What's on your mind?", ""
-    if key in {"how are you", "how are you doing", "how's it going", "what's up", "whats up", "sup"}:
-        return "I'm here and ready to help. What's up?", ""
-    if key in {"who are you", "what's your name", "what is your name"}:
-        return "I'm IKE, Tomey General Company's local AI assistant.", ""
-    if key in {"thanks", "thank you", "thanks ike", "thank you ike"}:
-        return "You're welcome!", ""
-    if key in {"bye", "goodbye", "see you later"}:
-        return "See you later!", ""
-    return None, rest
+from .conversation import conversation
 
 
 class LiveController(Controller):
@@ -112,6 +91,7 @@ class LiveController(Controller):
         instance = cls(Corpus(temp.name), ContextBuilder(ByteBPE([]), constitution, 2048),
                        LearningLedger((home or Path.home() / ".ike") / "reviews.jsonl"), constitution)
         instance.home = home or Path.home() / ".ike"
+        instance.online = True
         instance._temp = temp
         instance.snapshot()
         instance.corpus.db.close()
@@ -192,12 +172,16 @@ class LiveController(Controller):
                 raise ValueError("Controller governance changed. Reload IKE.")
             if cancelled():
                 return
-            reply, question = conversation(original)
+            from . import routing
+            offline=bool(routing.OFFLINE.match(original))
+            raw=routing.OFFLINE.sub("",original,count=1)
+            reply, question = conversation(raw, turns)
             from .dialogue import followup
-            follow = followup(question, turns)
+            follow = None if reply else followup(question, turns)
             if follow:
-                if follow[1] and ("[WORK-" in follow[2] or "[LOCAL-" in follow[2] or "[REF-" in follow[2]) and not follow[1].startswith("/"):
-                    _, question = conversation(follow[1])
+                if follow[1] and ("[WORK-" in follow[2] or "[LOCAL-" in follow[2] or "[REF-" in follow[2] or " · paragraph " in follow[2]) and not follow[1].startswith("/"):
+                    offline = offline or bool(routing.OFFLINE.match(follow[1]))
+                    _, question = conversation(routing.OFFLINE.sub("",follow[1]))
                 elif follow[1] and follow[0] == "more" and not follow[1].startswith("/"):
                     question = "Explain further in a complete paragraph. " + follow[1]
                 elif follow[0] == "challenge":
@@ -227,17 +211,47 @@ class LiveController(Controller):
 
             from . import research, foundations
             from .reading import authors, support, lookup
-            doctrine = None if result or audit.supplied(question) or authors(question) else foundations.position(self, question, follow)
+            request = research.COMMAND.fullmatch(question)
+            online = not offline and getattr(self,"online",False)
+            topic = routing.topic(question) if online and not (request or result or number or audit.supplied(question)) else ""
+            web,web_mode=(),""
+            if topic:
+                web_mode,web=routing.collect(topic,cancelled)
+                if cancelled():
+                    return
+            doctrine = None if request or result or web or audit.supplied(question) or authors(question) else foundations.position(self, question, follow)
             if doctrine:
                 result, path = doctrine
                 mode = "Governing premises"
                 if path:
                     result += "\n\n" + support(path,question+" "+result)
-            request = research.COMMAND.fullmatch(original)
-            if request:
+            if request and offline and request[1].lower()!="/archive":
+                result,mode="That request needs the web. Remove /offline to run it.","Offline"
+            elif request:
                 result, mode, path = research.run(request, cancelled)
+                if mode=="Web evidence" and path and draft is not None:
+                    answer=routing.stance(request[2],path) or routing.web_answer(request[2],path,generate,cancelled,follow)
+                    if answer:
+                        result,mode=answer,"Web analysis"
                 if path:
                     result += "\n\n" + "\n\n".join(row.render() for row in path)
+            elif web and web_mode=="Conflicting sources":
+                result,mode,path="These sources disagree. I’d check that discrepancy first.",web_mode,web
+                result+="\n\n"+"\n\n".join(r.render() for r in web)
+                web=()
+            elif web and (topic!="socialism" or routing.LOOKUP.match(question)):
+                path=web
+                result=None if follow else routing.stance(question,web)
+                mode="Web interpretation"
+                if not result and draft is not None:
+                    result=routing.web_answer(question,web,generate,cancelled,follow)
+                    mode="Web analysis"
+                if not result:
+                    mode,result="Web evidence","Here’s what I found."
+                result+="\n\n"+"\n\n".join(r.render() for r in path)
+                web=()
+            elif topic and not web and (routing.CURRENT.search(question) or routing.LOOKUP.match(question)):
+                result,mode="I couldn’t verify that online. Try a more specific search or send a public link.","Web unavailable"
             elif not result and number is None and audit.requires_review(question):
                 result, mode, path = audit.review(question, self, generate, cancelled, follow)
                 if mode == "Source context":
@@ -265,6 +279,14 @@ class LiveController(Controller):
                     result, mode = None, "Unverified draft"
                 elif path:
                     result += "\n\n" + "\n\n".join(row.render() for row in path)
+            if web:
+                if not result or mode in ("Withheld","Source context"):
+                    result=None if follow else routing.stance(question,web) or (routing.web_answer(question,web,generate,cancelled,follow) if draft else None)
+                    path=()
+                    mode="Web analysis" if result else "Web evidence"
+                    result=result or "Here’s what I found."
+                result+="\n\n"+"\n\n".join(r.render() for r in web)
+                path=(*path,*web)
             if not result and number is None and audit.excerpt_request(question):
                 references = lookup(question) if authors(question) else []
                 if references:
@@ -324,11 +346,13 @@ class LiveController(Controller):
                     result, mode = "I couldn't verify my answer. Please provide a source or narrower question.", "Withheld"
             if cancelled():
                 return
+            if topic and not web_mode.startswith("Web") and web_mode!="Conflicting sources" and mode!="Web unavailable":
+                result+="\n\nI couldn’t reach a matching web source. This answer uses local material."
             self.ledger.append(dict(type="CHAT_REVIEW", review=mode, attempts=attempts,
                                     source_id=evidence[0] if evidence else None,
                                     sources=[row.key for row in path]))
             elapsed = max(time.perf_counter() - start, 1e-6)
-            stats.update(review=mode, attempts=attempts, sources=[row.key for row in path], tokens_generated=tokens,
+            stats.update(web_lookup=bool(topic), review=mode, attempts=attempts, sources=[row.key for row in path], tokens_generated=tokens,
                          ttft_ms=round(elapsed * 1000, 2), elapsed_s=elapsed,
                          tok_per_sec=round(tokens / elapsed, 2), stopped_by="controller")
             yield result

@@ -4,11 +4,11 @@
 
 In the issue, post `/ike What do you believe?` and wait for IKE to reply before sending the next comment. A new issue starts fresh. The workflow takes up to six prior exchanges from the same author in the thread. Owners, members and collaborators can use it. Every question starts a CPU job, so allow a few minutes. Comments and workflow output are public. Leave private information out.
 
-For a single question, open [Talk to IKE in Actions](https://github.com/TomeyGeneralCompany/IKE/actions/workflows/talk-to-ike.yml), select **Run workflow**, enter a message, then open the completed run summary. Both paths use the desktop CPU INT8 model, Editor profile, and live controller. Files imported on your own computer stay there.
+For a single question, open [Talk to IKE in Actions](https://github.com/TomeyGeneralCompany/IKE/actions/workflows/talk-to-ike.yml), select **Run workflow**, enter a message, then open the completed run summary. Both paths use the desktop CPU INT8 model and live controller. Files imported on your own computer stay there.
 
 The desktop and GitHub session apply the owner’s Reformed Protestant premises. The controller can answer certain questions directly from its configured positions and numbered sources. Other answers use model generation, local sources, or explicit reasoning rules.
 
-[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-library-r3/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-library-r3/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-library-r3)
+[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-conversation/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-conversation/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-conversation)
 
 1. Extract the whole archive and keep its files together.
 2. Open **IKE.exe** on Windows or **IKE** on Linux. The CPU builds include Python and the inference runtime.
@@ -21,7 +21,13 @@ The model uses modified [Qwen3-1.7B-Base](https://huggingface.co/Qwen/Qwen3-1.7B
 
 ## Web research and saved PDFs
 
-Type one command into the desktop chat, Web Studio or interactive CLI.
+The controller handles greetings, check-ins and short replies locally. Ask “How are you?” and answer the question back. A message like “Hey Ike, how are you? What is 17 times 19?” goes straight to the arithmetic task. IKE uses one conversational voice across chat interfaces.
+
+Automatic web research starts enabled. Try “Look up photosynthesis”, “What is evolution?” or “Why is socialism stupid?” The controller recognizes lookup requests, questions about recent information, biological evolution and socialism. It can combine manuscript evidence with online passages. A quotation represents the source’s view. IKE answers from its Reformed Christian premises and evaluates economic claims from private ownership and voluntary exchange.
+
+Disable **Automatic web research** in desktop or Web Studio, or start an individual message with `/offline ` to keep it local. Explicit online commands still work with automatic lookup off. GitHub questions and answers remain public.
+
+You can also use these commands.
 
 | Message | What IKE does |
 | --- | --- |
@@ -29,7 +35,7 @@ Type one command into the desktop chat, Web Studio or interactive CLI.
 | `/pdf https://example.com/` | Saves the page as a searchable PDF. |
 | `/archive documentation` | Searches the most recent 100 saved pages offline. |
 
-Ordinary chat stays local. A research topic goes to DuckDuckGo and may also go to English Wikipedia. IKE requests matching public HTTPS pages directly. A direct PDF command contacts the specified site and follows public HTTPS redirects. Do not include secrets in topics or URLs.
+Automatic lookups send search terms, which may include the question, to DuckDuckGo and potentially English Wikipedia. Some questions go directly to reference sites. Chat history and manuscript text are excluded from automatic search queries. IKE requests matching public HTTPS pages directly. A direct PDF command contacts the specified site and follows public HTTPS redirects. Do not include secrets in topics or URLs.
 
 The app writes PDFs and JSON text indexes to `~/.ike/research/` on the computer running IKE. On Windows open `%USERPROFILE%\.ike\research` in Explorer. Keep each pair together. Remove both files to delete a capture. The index includes a SHA-256 checksum of the PDF. IKE skips missing or damaged PDFs when searching offline.
 
@@ -58,7 +64,7 @@ The checkout launcher installs the research library automatically. To verify or 
 
 ## Test evidence review
 
-Use the **Twelve manuscripts and research library** preview linked above. The previous desktop builds do not update themselves. The v2 builds share the same model cache. Keep **Include recent replies** enabled to follow a library answer with **elaborate**. Clear starts a fresh conversation. Look for **Controller active** when the model loads.
+Use the **Conversation and web research** preview linked above. The previous desktop builds do not update themselves. The v2 builds share the same model cache. Keep **Include recent replies** enabled to follow a library answer with **elaborate**. Clear starts a fresh conversation. Look for **Controller active** when the model loads.
 
 Try each message separately. Include the premises and the question together in a single message. You can paste multiple sentences and use Shift+Enter for line breaks.
 
@@ -74,7 +80,7 @@ Try each message separately. Include the premises and the question together in a
 
 - Supplied statements are assumptions. IKE checks what follows from them under a limited set of rules. Use plain positive or negative facts, simple class statements, or “If X and Y then Z” rules. Keep the same wording for each fact. Supply up to 100 premises. A failed derivation leaves a claim unresolved.
 - Library questions search the twelve bundled works offline, including [On the Communal Nature of Commerce](ancestor/books/commerce.txt) as WORK-012. Use **Add book** to index DOCX, TXT and Markdown files locally in `~/.ike/manuscripts`. Ordinary questions can receive an unsourced draft when the library has no match. Explicit requests for sources still require evidence. IKE can retry a rejected selection once. When it cannot establish a conclusion it may show relevant excerpts or withhold the answer. Record ranges identify passages that span line breaks. Whitespace is normalized.
-- Source selection uses keyword matching, subject scores and a learned source selector for reference searches. Only certain forms of conflict are detected, including explicit negation and different numbers in otherwise matching statements. Check context, reliability and competing interpretations yourself. The controller uses web access only for explicit research commands. It cannot verify arbitrary prose.
+- Source selection uses keyword matching, subject scores and a learned source selector for reference searches. Only certain forms of conflict are detected, including explicit negation and different numbers in otherwise matching statements. Check context, reliability and competing interpretations yourself. The controller can also retrieve public sources automatically. It cannot verify arbitrary prose.
 - Creative writing, code and casual conversation can still produce unverified drafts. Responses appear after review. Review metadata, including source IDs and attempt counts, stays in `~/.ike/reviews.jsonl`. The ledger excludes chat text.
 - The same review runs in desktop, Web Studio and the interactive command line. Raw model benchmarks run separately.
 
@@ -88,7 +94,7 @@ The public v1 download uses a fixed, verified export. Training runs retain their
 
 The preview caches its own 3.42 GB export in `~/.ike/models/v2-preview/`. It keeps all 28 layers of Qwen3-1.7B-Base and narrows the feed-forward width from 6,144 to 6,080. The 24 block-wise optimizer steps used a peak learning rate of 0.000004 and changed all 310 parameter tensors. Training sampled each of the eleven works, plus governing material and public MBPP, GSM8K and SQuAD training records. It did not process every paragraph in this pass.
 
-Desktop defaults to CPU INT8. Use `--native` at startup or turn off CPU INT8 and reopen the .ike file to compare. Editor provides general short-answer and writing examples and retries explicit sentence counts. Raw removes those examples and retries. Use Clear or turn off recent replies for independent tests.
+Desktop defaults to CPU INT8. Use `--native` at startup or turn off CPU INT8 and reopen the .ike file to compare. The controller selects task budgets automatically. Use Clear or turn off recent replies for independent tests.
 
 [Final native and INT8 evaluation](https://github.com/TomeyGeneralCompany/IKE/actions/runs/49908902290) passed all four Python tasks (14 assertions), six exact math prompts and one reading prompt with Editor. The [raw comparison](https://github.com/TomeyGeneralCompany/IKE/actions/runs/49884741374) did not pass. The two writing responses have no automatic grade. Native produced a correct three-sentence compound-interest example. INT8 misstated a dollar figure by one cent. These questions were used to select the runtime and are not an independent estimate of general performance.
 

@@ -330,3 +330,54 @@ class GovernanceTests(unittest.TestCase):
         answer, stats = self.c.review("What is grace?",lambda p:(next(drafts), {"tokens_generated":10}))
         self.assertIn("Christ", "".join(answer))
         self.assertEqual(stats["attempts"],2)
+
+
+class RoutingTests(unittest.TestCase):
+    setUp = ReviewTests.setUp
+
+    def test_conversation_chain(self):
+        from unittest.mock import patch
+        self.c.online=True
+        with patch("ancestor.routing.collect", side_effect=AssertionError("unexpected web request")):
+            for q in ["How are you?", "Ike, how are you doing today?", "Hi! How’re you doing, buddy?",
+                      "Yo, how ya doing?", "Good morning, Ike. How's your day going?", "Are you there?",
+                      "Thanks so much!", "Can I ask you something?", "Good night"]:
+                with self.subTest(q=q):
+                    chunks,stats=self.c.review(q,None)
+                    self.assertTrue("".join(chunks))
+                    self.assertEqual(stats["review"],"Conversation")
+                    self.assertEqual(stats["attempts"],0)
+            turns=[("How are you?", "I’m doing pretty well, thanks. How are you?")]
+            self.assertIn("Glad", "".join(self.c.review("I'm doing pretty good, thanks!",None,turns=turns)[0]))
+            self.assertIn("long day", "".join(self.c.review("I'm exhausted",None,turns=turns)[0]))
+            self.assertEqual("".join(self.c.review("Hey, how are you? What is 17 times 19?",lambda _:("323",{"tokens_generated":1}))[0]),"323")
+
+    def test_routing_privacy(self):
+        from ancestor.routing import topic
+        for text in ["How are you today?", "My password is secret", "Research my account details",
+                     "Explain the evolution of software", "Write Python code to simulate evolution",
+                     "Quote WORK-012", "Source: socialism. Claim: socialism.", "Look up user@example.org"]:
+            self.assertFalse(topic(text),text)
+        self.assertEqual(topic("Why is socialism stupid?"),"socialism")
+        self.assertEqual(topic("What is evolution?"),"evolution")
+        self.assertEqual(topic("Look up Frank Knight"),"Frank Knight")
+        self.assertTrue(topic("What is the latest inflation rate?"))
+
+    def test_web_integration(self):
+        from unittest.mock import patch
+        from ancestor.routing import GEN
+        from ancestor.evidence import Record
+        self.c.online=True
+        evidence=(Record("ref","Genetics\n"+GEN,"Evolution involves changes in the genome."),)
+        with patch("ancestor.routing.collect",return_value=("Web evidence",evidence)) as web:
+            chunks,stats=self.c.review("What is evolution?",None)
+            answer="".join(chunks)
+            self.assertIn("Creator",answer)
+            self.assertIn(GEN,answer)
+            self.assertTrue(stats["web_lookup"])
+            self.assertEqual(web.call_args.args[0],"evolution")
+            draft=lambda _:("Evolution involves genetic changes.", {"tokens_generated":5})
+            list(self.c.review("/offline What is evolution?",draft)[0])
+            self.c.online=False
+            list(self.c.review("What is evolution?",draft)[0])
+            self.assertEqual(web.call_count,1)

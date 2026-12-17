@@ -504,14 +504,8 @@ IKE_STUDIO_HTML = r"""<!DOCTYPE html>
       </nav>
 
       <div class="rail-box">
-        <label class="rail-box-title" for="rail-select">Father Rail</label>
-        <select id="rail-select" class="rail-select">
-          <option value="">Auto (Father selects)</option>
-          <option value="direct">Direct (130 tok)</option>
-          <option value="code">Code (180 tok)</option>
-          <option value="concise">Concise (24 tok)</option>
-          <option value="deep">Deep (220 tok)</option>
-        </select>
+        <label><input type="checkbox" id="online" checked> Automatic web research</label>
+        <div class="sidebar-meta">Search terms go to public sites. Use /offline for a local answer.</div>
         <div class="sidebar-meta" id="sidebar-model-meta">
           Loading engine info...
         </div>
@@ -632,7 +626,7 @@ IKE_STUDIO_HTML = r"""<!DOCTYPE html>
     const chatLog = document.getElementById("chat-log");
     const promptInput = document.getElementById("prompt-input");
     const sendBtn = document.getElementById("send-btn");
-    const railSelect = document.getElementById("rail-select");
+    const online = document.getElementById("online");
     const chatMeta = document.getElementById("chat-meta");
 
     document.querySelectorAll(".quick-btn").forEach((b) => {
@@ -685,7 +679,7 @@ IKE_STUDIO_HTML = r"""<!DOCTYPE html>
         const resp = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ prompt, turns, rail: railSelect.value || null }),
+          body: JSON.stringify({ prompt, turns, online: online.checked }),
         });
         if (!resp.ok) {
           const err = await resp.json().catch(() => ({ error: resp.statusText }));
@@ -973,7 +967,7 @@ def make_handler(state: IkeWebState):
                             (origin and urlparse(origin).netloc != self.headers.get("Host"))):
                         self._send_json(HTTPStatus.FORBIDDEN, {"error": "Use the local IKE interface"})
                         return
-                rail = body.get("rail") or None
+                rail = None
                 if not prompt:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Prompt cannot be empty"})
                     return
@@ -993,6 +987,8 @@ def make_handler(state: IkeWebState):
                     with state.lock:
                         history = body.get("turns", [])
                         opts = {}
+                        if getattr(state.runtime,"controller",None) is not None:
+                            state.runtime.controller.online = body.get("online",True) is True
                         if isinstance(history, list) and history and getattr(state.runtime, "controller", None):
                             opts["turns"] = [pair for pair in history[-8:] if isinstance(pair, list) and len(pair)==2 and all(isinstance(s,str) for s in pair)]
                         stream, stats = state.runtime.stream(prompt, rail=rail, **opts)
@@ -1040,7 +1036,6 @@ def main(argv=None) -> int:
         description="Tomey General Company — IKE Sovereign Web Studio (White Edition, zero-HF).",
     )
     parser.add_argument("--model", default=None, help="Path to standalone .ike binary file (optional)")
-    parser.add_argument("--profile", choices=("editor", "plain", "brief", "raw"), default="editor")
     parser.add_argument("--int8", action="store_true", help="Enable dynamic int8 CPU quantization")
     parser.add_argument("--artifacts-dir", default=None, help="Directory with option-a-summary.json & ike-capability-exam.json")
     parser.add_argument("--host", default="127.0.0.1")
@@ -1061,7 +1056,6 @@ def main(argv=None) -> int:
         model, tokenizer = load_sovereign_lm(args.model, device=device)
         if args.int8 and device.type == "cpu":
             model = quantize_int8_cpu(model, inplace=True)
-        model.response_profile = args.profile
         runtime = FatherSonRuntime.live(model, tokenizer)
         model_label = Path(args.model).name
 

@@ -89,6 +89,7 @@ class FatherSonRuntime:
     @classmethod
     def live(cls, model, tokenizer):
         from .live_controller import LiveController
+        model.response_profile = "editor"
         from .source_adapter import attach
         model.owner_adapter_active = attach(model, {"payload_sha256":getattr(tokenizer,"ike_payload",None)})
         return cls(model, tokenizer, controller=LiveController.startup())
@@ -272,9 +273,7 @@ def main(argv=None) -> int:
         description="Local Father-Son native streaming runtime (zero transformers, zero wrapper).",
     )
     parser.add_argument("--model", required=True, help="Standalone .ike binary file, model directory, or bootstrap model ID")
-    parser.add_argument("--profile", choices=("editor", "plain", "brief", "raw"), default="editor")
     parser.add_argument("--int8", action="store_true", help="Enable dynamic int8 CPU quantization for faster laptop speed")
-    parser.add_argument("--rail", choices=tuple(DEFAULT_RAILS.keys()), default=None)
     parser.add_argument("--prompt", default=None, help="Run a single prompt and exit")
     parser.add_argument("--threads", type=int, default=0)
     args = parser.parse_args(argv)
@@ -285,11 +284,10 @@ def main(argv=None) -> int:
     model, tokenizer = load_sovereign_lm(args.model, device=device)
     if args.int8 and device.type == "cpu":
         model = quantize_int8_cpu(model, inplace=True)
-    model.response_profile = args.profile
     runtime = FatherSonRuntime.live(model, tokenizer)
 
     if args.prompt:
-        it, stats = runtime.stream(args.prompt, rail=args.rail)
+        it, stats = runtime.stream(args.prompt, rail=None)
         for chunk in it:
             sys.stdout.write(chunk)
             sys.stdout.flush()
@@ -303,7 +301,7 @@ def main(argv=None) -> int:
         q = line.strip()
         if not q:
             continue
-        it, stats = runtime.stream(q, rail=args.rail, turns=turns)
+        it, stats = runtime.stream(q, rail=None, turns=turns)
         parts = []
         for chunk in it:
             parts.append(chunk)

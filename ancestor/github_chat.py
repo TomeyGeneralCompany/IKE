@@ -22,7 +22,8 @@ def messages(kind, event):
         return turns[-6:], [event["comment"]["body"][5:].strip()]
     if kind == "workflow_dispatch":
         return [], [event["inputs"]["message"]]
-    return [], ["What is your worldview?", "Does God's love mean that he must be inclusive and tolerant of sin?",
+    return [], ["How are you?", "I’m doing pretty good, thanks!", "Hey Ike, how’re you doing today?",
+                "What is evolution?", "Look up photosynthesis", "What is your worldview?", "Does God's love mean that he must be inclusive and tolerant of sin?",
                 "Elaborate", "What is justification by faith?", "Explain the role of prayer in the Christian life.", "What is 17 times 19?",
                 "Why is socialism stupid?", "Compare Knox and Calvin on faith.",
                 "Compare Kirby and Hooker on eternal law.", "What does Knight say about uncertainty?",
@@ -53,6 +54,12 @@ def main():
             print(answer, stats["review"], flush=True)
             assert not re.search(r"\b(?:thus|therefore|however)[., ]*$", answer, re.I)
             assert "the controller" not in answer.casefold()
+            if question in questions[:3]:
+                assert stats["attempts"]==0 and stats["review"]=="Conversation" and not stats["web_lookup"]
+                if question.startswith("I’m"):
+                    assert "Glad" in answer
+            if question in ("What is evolution?", "Look up photosynthesis", "Why is socialism stupid?"):
+                assert stats["web_lookup"] and "https://" in answer,answer
             if "worldview" in question:
                 assert "Reformed Protestant" in answer
             if "inclusive" in question:

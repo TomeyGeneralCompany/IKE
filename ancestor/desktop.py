@@ -92,11 +92,12 @@ def worker(jobs, results, stop, loader):
                 count = runtime.controller.add_manuscript(Path(text))
                 results.put(("imported", f"Added {count} paragraphs from {Path(text).name}"))
                 continue
-            question, turns, profile = text
+            question, turns, online = text
             if hasattr(runtime, "model"):
-                runtime.model.response_profile = profile
+                runtime.model.response_profile = "editor"
             options = {}
             if getattr(runtime, "controller", None) is not None:
+                runtime.controller.online = online
                 options = dict(question=question, cancelled=stop.is_set, turns=turns)
             if turns:
                 question, option = conversation_prompt(runtime, question, turns, option)
@@ -189,16 +190,11 @@ class Desktop:
             self.log.tag_configure(name, foreground=color, font=("Helvetica", 10, "bold"),
                                    spacing1=10, spacing3=5)
         controls = row()
-        label(controls, "Response mode").pack(side="left")
-        self.mode = ttk.Combobox(controls, state="readonly", width=10,
-                                 values=("Auto", "Direct", "Concise", "Deep", "Code"))
-        self.mode.current(0)
-        self.mode.pack(side="left", padx=10)
-        label(controls, "Examples").pack(side="left")
-        self.profile = ttk.Combobox(controls, state="readonly", width=8,
-                                    values=("Editor", "Plain", "Brief", "Raw"))
-        self.profile.current(0)
-        self.profile.pack(side="left", padx=8)
+        self.online = tk.BooleanVar(value=True)
+        self.web = tk.Checkbutton(controls, text="Automatic web research", variable=self.online,
+                                  bg=BG, fg=INK, selectcolor=PANEL, activebackground=BG,
+                                  activeforeground=TEAL, highlightthickness=0)
+        self.web.pack(side="left")
         self.status = label(controls, "Choose a model to start", TEAL)
         self.status.pack(side="right")
         compose = row()
@@ -239,7 +235,7 @@ class Desktop:
         if self.loaded:
             self.add(self.model.cget("text") + "\n", "note")
             if "Controller active" in self.model.cget("text"):
-                self.add("Online   /research topic   ·   /pdf https://example.com     Offline   /archive topic\n", "note")
+                self.add("Research sends search terms to public sites. Use /offline for a local answer.\n", "note")
         else:
             self.add("Open IKE\n", "IKE")
             self.add("Choose Open .ike / ZIP to use a local model or Get IKE to install the default model.\n")
@@ -287,7 +283,7 @@ class Desktop:
         self.busy = True
         self.import_doc.config(state="disabled")
         self.stop.clear()
-        for widget in (self.get_model, self.open, self.quant, self.clear, self.memory, self.mode, self.profile):
+        for widget in (self.get_model, self.open, self.quant, self.clear, self.memory, self.web):
             widget.configure(state="disabled")
         if kind == "load":
             self.status.config(text="Loading model…")
@@ -308,11 +304,9 @@ class Desktop:
     def idle(self):
         self.busy = False
         self.import_doc.config(state="normal" if self.loaded else "disabled")
-        for widget in (self.open, self.quant, self.clear, self.memory):
+        for widget in (self.open, self.quant, self.clear, self.memory, self.web):
             widget.configure(state="normal")
         self.get_model.config(state="disabled" if self.loaded else "normal")
-        self.mode.configure(state="readonly")
-        self.profile.configure(state="readonly")
         self.send.config(text="Send", command=self.submit, bg=TEAL, fg=BG,
                          state="normal" if self.loaded else "disabled")
         if not self.loaded and self.pending:
@@ -329,15 +323,14 @@ class Desktop:
             self.status.config(text="Message queued")
             return "break"
         if self.loaded and not self.busy and prompt:
-            mode = self.mode.get()
             self.entry.delete("1.0", "end")
             self.add("YOU\n", "YOU")
             self.add(prompt + "\n")
-            self.add("IKE   /   " + mode.upper() + "   /   " + self.profile.get().upper() + "\n", "IKE")
+            self.add("IKE" + "\n", "IKE")
             self.log.see("end")
             self.question, self.answer = prompt, ""
             turns = tuple(self.turns) if self.chat.get() else ()
-            self.start("ask", (prompt, turns, self.profile.get().lower()), None if mode == "Auto" else mode.lower())
+            self.start("ask", (prompt, turns, self.online.get()), None)
         return "break"
 
     def poll(self):
@@ -406,12 +399,10 @@ def main():
     precision = parser.add_mutually_exclusive_group()
     precision.add_argument("--int8", action="store_true", default=True)
     precision.add_argument("--native", action="store_false", dest="int8")
-    parser.add_argument("--profile", choices=("editor", "plain", "brief", "raw"), default="editor")
     args = parser.parse_args()
     root = tk.Tk()
     app = Desktop(root)
     app.int8.set(args.int8)
-    app.profile.set(args.profile.title())
     if args.model:
         app.load(args.model)
     elif not args.choose:
