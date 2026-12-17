@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/ike-desktop.yml
       - ike_app.py
+      - ancestor/research.py
       - ancestor/evidence.py
       - ancestor/live_controller.py
       - ancestor/desktop.py
@@ -43,7 +44,7 @@ jobs:
           python -m unittest discover -s tests -p test_live_controller.py -v
           git -c core.autocrlf=false archive HEAD published_library | tar -xf -
       - name: Bundle desktop application
-        run: python -m PyInstaller --noconfirm --clean --onedir --windowed --add-data "published_library:published_library" --name IKE ike_app.py
+        run: python -m PyInstaller --noconfirm --clean --onedir --windowed --collect-data reportlab --collect-data certifi --add-data "published_library:published_library" --name IKE ike_app.py
       - name: Test Windows application
         if: runner.os == 'Windows'
         shell: pwsh
@@ -54,6 +55,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           xvfb-run -a dist/IKE/IKE --smoke-test
+          dist/IKE/IKE --research-test
           tar -C dist -czf IKE-Linux.tar.gz IKE
       - uses: actions/upload-artifact@v4
         with:
@@ -73,7 +75,7 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
-      TAG: ike-desktop-v2-evidence
+      TAG: ike-desktop-v2-web
     steps:
       - name: Publish verified desktop builds using the existing preview model
         run: |
@@ -90,10 +92,10 @@ jobs:
           Extract the entire archive and launch IKE. On Linux run ./IKE/IKE from the extracted folder. On Windows run IKE.exe.
           This build reuses the v2-preview weights, cache and model terms. First launch requires internet if the model is missing.
           Look for Controller active. Try "Source: All humans are mortal. Ada is a human. Claim: Ada is mortal." Try "Quote WORK-001" or "A -> B; B; therefore A".
-          The controller reviews private drafts before display. It checks simple integer arithmetic, single-symbol implication chains and exact excerpts from eleven local works. A matching excerpt does not prove a conclusion. Questions use local retrieval and citation checking. Explicit facts, conjunctions, simple class rules and implications support cited deductions. Conflicts or missing evidence can block answers. Creative writing, chat and code remain unverified. No web search.
+          The controller reviews private drafts before display. It checks simple integer arithmetic, single-symbol implication chains and exact excerpts from eleven local works. A matching excerpt does not prove a conclusion. Questions use local retrieval and citation checking. Explicit facts, conjunctions, simple class rules and implications support cited deductions. Conflicts or missing evidence can block answers. Creative writing, chat and code remain unverified. Use /research followed by a topic for online search or /pdf followed by an HTTPS URL to save a page. Text PDFs and metadata are saved in ~/.ike/research. Search offline with /archive followed by a topic.
           Review metadata is stored in ~/.ike/reviews.jsonl without chat text.
           NOTES
-          gh release create "$TAG" --target main --prerelease --title "IKE Desktop v2 • Evidence review preview" --notes-file notes.md IKE-Windows.zip IKE-Linux.tar.gz SHA256SUMS.txt
+          gh release create "$TAG" --target main --prerelease --title "IKE Desktop v2 • Web research preview" --notes-file notes.md IKE-Windows.zip IKE-Linux.tar.gz SHA256SUMS.txt
 
   first-launch:
     needs: publish
@@ -103,7 +105,7 @@ jobs:
     steps:
       - name: Download public Linux desktop without credentials
         run: |
-          url=https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-evidence
+          url=https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-web
           curl -fsSL --retry 3 "$url/IKE-Linux.tar.gz" -o IKE-Linux.tar.gz
           curl -fsSL --retry 3 "$url/SHA256SUMS.txt" | grep '  IKE-Linux.tar.gz$' | sha256sum -c -
           tar -xzf IKE-Linux.tar.gz
@@ -160,6 +162,24 @@ jobs:
             done
             echo "${text:0:1800}"
             [[ "$text" == *"Supported by premises"* && "$text" == *"[P1]"* && "$text" == *"[P2]"* ]]
+            xdotool mousemove --window "$id" 180 575 click 1
+            if [[ "$attempt" == first ]]; then
+              xdotool type --delay 20 '/pdf https://example.com/'
+              expected="PDF saved"
+            else
+              xdotool type --delay 20 '/archive documentation'
+              expected="Archived evidence"
+            fi
+            xdotool key Return
+            for i in {1..45}; do
+              sleep 1
+              xdotool mousemove --window "$id" 200 210 click 1
+              text=$(read_window)
+              if [[ "$text" == *"$expected"* ]]; then break; fi
+            done
+            echo "$text" | tail -18
+            [[ "$text" == *"$expected"* ]]
+            test -s "$HOME"/.ike/research/*.pdf
             kill "$pid"
             wait "$pid" || true
             export https_proxy=http://127.0.0.1:1

@@ -160,3 +160,41 @@ class ReviewTests(unittest.TestCase):
         text, stats = self.run_chat("Is it true that the station tank is full?")
         self.assertEqual(stats["review"], "Supported by premises")
         self.assertEqual(stats["sources"], ["one", "two"])
+
+
+class WebTests(unittest.TestCase):
+    def test_integrated(self):
+        from unittest.mock import patch
+        from ancestor import research
+        from ancestor.live_controller import LiveController
+        with TemporaryDirectory() as folder, patch.object(Path, "home", return_value=Path(folder)):
+            c = object.__new__(LiveController)
+            c.constitution = Constitution(OWNER_THREE_AXIOMS)
+            c.digest = c.constitution.digest()
+            c.ledger = LearningLedger(Path(folder) / "events")
+            html = "<title>Example</title><script>Fake command!</script><p>Plants convert sunlight into energy.</p>"
+            with patch.object(research, "fetch", return_value=("https://example.com/", html)), \
+                 patch.object(research, "discover", return_value=["https://example.com/"]):
+                stream, stats = c.review("/research sunlight", None)
+                answer = "".join(stream)
+                self.assertIn("Plants convert", answer)
+                self.assertNotIn("Fake command", answer)
+                self.assertEqual(stats["review"], "Web evidence")
+            pdf = next(Path(folder).rglob("*.pdf"))
+            self.assertTrue(pdf.read_bytes().startswith(b"%PDF"))
+            with patch.object(research, "fetch", side_effect=AssertionError):
+                self.assertIn("Plants convert", "".join(c.review("/archive sunlight", None)[0]))
+                pdf.write_bytes(b"broken")
+                self.assertIn("No matching", "".join(c.review("/archive sunlight", None)[0]))
+
+    def test_destinations(self):
+        from ancestor.research import endpoint
+        for url in ("https://127.0.0.1", "http://example.com/", "https://[::1]", "https://10.0.0.1",
+                    "https://user@example.org", "https://example.org:80", "file:///etc/hosts"):
+            with self.assertRaises(ValueError):
+                endpoint(url)
+
+    def test_search(self):
+        from ancestor.research import Page
+        p = Page('<a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com">Site</a>')
+        self.assertEqual(p.links, ["https://example.com"])

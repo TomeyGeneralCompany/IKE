@@ -6,7 +6,17 @@ import sys
 if __name__ == "__main__":
     freeze_support()
     from ancestor.desktop import main
-    if sys.argv[1:] == ["--smoke-test"]:
+    if sys.argv[1:] == ["--research-test"]:
+        from ancestor.research import run, COMMAND
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        with TemporaryDirectory() as folder:
+            for cmd in ("/pdf https://example.com/", "/archive documentation", "/research Photosynthesis"):
+                text, mode, rows = run(COMMAND.fullmatch(cmd), lambda: False, Path(folder))
+                print(mode, text, [r.title[:120] for r in rows], flush=True)
+                if mode not in ("PDF saved", "Archived evidence", "Web evidence"):
+                    raise RuntimeError("Research test failed")
+    elif sys.argv[1:] == ["--smoke-test"]:
         from ancestor.father_son import FatherSonRuntime
         from ancestor.native_engine import load_ike_model
         from ancestor.training import resolve_device

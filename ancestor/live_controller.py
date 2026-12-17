@@ -166,7 +166,13 @@ class LiveController(Controller):
                 tokens += metrics["tokens_generated"]
                 return answer
 
-            if not result and number is None and audit.requires_review(question):
+            from . import research
+            request = research.COMMAND.fullmatch(question)
+            if request:
+                result, mode, path = research.run(request, cancelled)
+                if path:
+                    result += "\n\n" + "\n\n".join(row.render() for row in path)
+            elif not result and number is None and audit.requires_review(question):
                 result, mode, path = audit.review(question, self, generate, cancelled)
                 if path:
                     result += "\n\n" + "\n\n".join(row.render() for row in path)

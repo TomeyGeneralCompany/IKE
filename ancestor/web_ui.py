@@ -550,7 +550,7 @@ IKE_STUDIO_HTML = r"""<!DOCTYPE html>
           </div>
 
           <form class="composer" id="chat-form">
-            <textarea id="prompt-input" placeholder="Enter an instruction, math problem, or Python coding task... (Ctrl+Enter to send)"></textarea>
+            <textarea id="prompt-input" placeholder="Ask IKE, /research topic, /pdf https://example.com or /archive topic"></textarea>
             <div class="composer-bar">
               <div class="quick-prompts">
                 <button class="btn btn-ghost quick-btn" type="button" data-prompt="State the three governing imperatives.">Three Imperatives</button>
@@ -963,6 +963,13 @@ def make_handler(state: IkeWebState):
                     self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid JSON body"})
                     return
                 prompt = str(body.get("prompt", "")).strip()
+                from .research import COMMAND
+                if COMMAND.fullmatch(prompt):
+                    origin = self.headers.get("Origin")
+                    if (self.headers.get_content_type() != "application/json" or
+                            (origin and urlparse(origin).netloc != self.headers.get("Host"))):
+                        self._send_json(HTTPStatus.FORBIDDEN, {"error": "Use the local IKE interface"})
+                        return
                 rail = body.get("rail") or None
                 if not prompt:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Prompt cannot be empty"})
