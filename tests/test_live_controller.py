@@ -84,3 +84,10 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(list(stream), ["2 + 2 = 4"])
         self.assertEqual(stats["attempts"], 2)
         self.assertEqual(stats["review"], "Unverified draft")
+
+    def test_wrapped_lines(self):
+        self.c.passages = (("one", "WORK-001", "A tidal clock measures"),
+                           ("two", "WORK-001", "the movement of water."))
+        key, _, text = self.c.search("quote the tidal clock")
+        self.assertEqual(text, self.sentence)
+        self.assertEqual(key, "one to two")

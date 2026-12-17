@@ -5,6 +5,8 @@ import operator
 import re
 import time
 from pathlib import Path
+from itertools import groupby
+from bisect import bisect_right
 from tempfile import TemporaryDirectory
 
 from .context import ContextBuilder
@@ -96,6 +98,32 @@ class LiveController(Controller):
             "SELECT id,document_id,exact_text FROM records WHERE kind='paragraph' ORDER BY id"))
         self.digest = self.constitution.digest()
 
+    def sentences(self, ids):
+        # Some PDF extractions have a block break at every printed line.
+        for doc, rows in groupby(self.passages, key=lambda row: row[1]):
+            if ids and doc not in ids:
+                continue
+            chunks, keys, offsets = [], [], []
+            length = 0
+            for key, _, block in rows:
+                keys.append(key)
+                offsets.append(length)
+                chunks.append(block)
+                length += len(block) + 2
+            text = "\n\n".join(chunks)
+            previous = 0
+            for match in re.finditer(r"""[.!?]+[”"’)]*(?=\s|$)""", text):
+                raw = text[previous:match.end()].strip()
+                previous = match.end()
+                raw = re.split(r"\[\d+\]\s+", raw)[-1]
+                sentence = " ".join(raw.split())
+                if not 30 <= len(sentence) <= 650:
+                    continue
+                start = match.end() - len(raw)
+                first = keys[bisect_right(offsets, start) - 1]
+                last = keys[bisect_right(offsets, match.end() - 1) - 1]
+                yield first if first == last else f"{first} to {last}", doc, sentence
+
     def search(self, question):
         query = terms(question)
         ids = set(re.findall(r"\bWORK-\d+", question.upper()))
@@ -103,20 +131,15 @@ class LiveController(Controller):
         if not query and not ids:
             return None
         best, score = None, 0
-        for key, doc, text in self.passages:
-            if ids and doc not in ids:
+        for key, doc, sentence in self.sentences(ids):
+            hits = query & terms(sentence)
+            if query and (not hits or len(hits) * 2 < len(query)):
                 continue
-            if len(text) < 30:
-                continue
-            for sentence in re.split(r"(?<=[.!?])\s+|\n+", text):
-                if not 30 <= len(sentence) <= 650:
-                    continue
-                hits = query & terms(sentence)
-                if query and (not hits or len(hits) * 2 < len(query)):
-                    continue
-                rank = 1 + len(hits) + len(hits & terms(self.documents[doc])) / 10
-                if rank > score:
-                    score, best = rank, (key, self.documents[doc], sentence)
+            rank = 1 + len(hits) + len(hits & terms(self.documents[doc])) / 10
+            if sentence[0].isupper() and len(sentence) < 360:
+                rank += 0.05
+            if rank > score:
+                score, best = rank, (key, self.documents[doc], sentence)
         return best
 
     def review(self, question, draft, cancelled=lambda: False):
