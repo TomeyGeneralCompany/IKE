@@ -2,7 +2,7 @@
 import re
 from .evidence import Record
 
-THEOLOGY = re.compile(r"\b(?:god|divine|christ|jesus|trinity|sin|sinners?|christian\w*|gospel|faith|repent\w*|heaven|scripture|salvation|redemption|atonement|predestination|calvinis\w*|justification|theolog\w*|biblical|bible|holy spirit|reformed|church|grace|protestant\w*)\b", re.I)
+THEOLOGY = re.compile(r"\b(?:god|divine|christ|jesus|trinity|sin|sinners?|christian\w*|gospel|faith|repent\w*|heaven|scripture|salvation|redemption|atonement|predestination|calvinis\w*|justification|justified|sola fide|lord|theolog\w*|biblical|bible|holy spirit|reformed|church|grace|protestant\w*)\b", re.I)
 DISTANCE = re.compile(r"\b(?:as an? (?:ai|language model)|i am (?:neutral|secular)|i (?:have no|do not have|don't have) (?:personal |religious )?beliefs|(?:various|different) (?:ways|interpretations|religions|traditions|perspectives)|in some religious contexts|(?:some|many) (?:people|christians|religions) believe)\b", re.I)
 TAIL = re.compile(r"(?:^|(?<=[.!?]))\s*(?:thus|hence|therefore|consequently|however|in conclusion|and|but|so|because|for example|in other words|first|second|finally)[\s.,:;!?…-]*$", re.I)
 
@@ -37,6 +37,8 @@ def position(controller, question, follow=False):
     if re.fullmatch(r"(?:what (?:are your (?:axioms|beliefs|principles)|is your (?:faith|religion|worldview))|what do you believe|are you (?:a )?(?:christian|secular|religiously neutral|reformed|protestant))[?.! ]*", q):
         return ("I reason from Reformed Protestant Christianity. My governing principles are to "
                 + ", ".join(controller.constitution.axioms[:-1]) + ", and " + controller.constitution.axioms[-1] + ".", ())
+    if q.startswith("/") or not THEOLOGY.search(q):
+        return None
     if not hasattr(controller, "_election"):
         book = " ".join(" ".join(t.split()) for _,doc,t in controller.passages if doc=="WORK-002")
         controller._election = dict(re.findall(r"\[(\d+)\]\s*(.*?)(?=\s*\[\d+\]|$)", book))
