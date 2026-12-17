@@ -708,7 +708,7 @@ IKE_STUDIO_HTML = r"""<!DOCTYPE html>
             }
             if (payload.done && payload.stats) {
               const st = payload.stats;
-              if (st.review !== "Conversation") turns = [...turns, [prompt, fullText]].slice(-8);
+              turns = [...turns, [prompt, fullText]].slice(-24);
               const statLine = (st.review ? st.review + " · " : "") + `${st.tokens_generated} tok · ${st.tok_per_sec} tok/s · TTFT ${st.ttft_ms} ms`;
               son.metaEl.textContent = statLine;
               chatMeta.textContent = statLine;
@@ -990,7 +990,7 @@ def make_handler(state: IkeWebState):
                         if getattr(state.runtime,"controller",None) is not None:
                             state.runtime.controller.online = body.get("online",True) is True
                         if isinstance(history, list) and history and getattr(state.runtime, "controller", None):
-                            opts["turns"] = [pair for pair in history[-8:] if isinstance(pair, list) and len(pair)==2 and all(isinstance(s,str) for s in pair)]
+                            opts["turns"] = [pair for pair in history[-24:] if isinstance(pair, list) and len(pair)==2 and all(isinstance(s,str) for s in pair)]
                         stream, stats = state.runtime.stream(prompt, rail=rail, **opts)
                         for chunk in stream:
                             evt = f"data: {json.dumps({'chunk': chunk}, ensure_ascii=False)}\n\n"

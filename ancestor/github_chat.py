@@ -19,7 +19,7 @@ def messages(kind, event):
             m = re.fullmatch(r"<!-- ike:(\d+) -->\n<pre>(.*?)</pre>", c["body"], re.S)
             if m and int(m[1]) in requests:
                 turns.append((requests[int(m[1])], html.unescape(m[2])))
-        return turns[-6:], [event["comment"]["body"][5:].strip()]
+        return turns[-24:], [event["comment"]["body"][5:].strip()]
     if kind == "workflow_dispatch":
         return [], [event["inputs"]["message"]]
     return [], ["How are you?", "I’m doing pretty good, thanks!", "Hey Ike, how’re you doing today?",

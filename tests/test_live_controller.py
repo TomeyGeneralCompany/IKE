@@ -389,3 +389,22 @@ class RoutingTests(unittest.TestCase):
         self.assertGreater(relevance("photosynthesis","Photosynthesis is a process that converts light into chemical energy."),
                            relevance("photosynthesis","He wrote an article on photosynthesis."))
         self.assertGreater(relevance("socialism","Price signals in a market help planners compare their choices."),0)
+
+    def test_live_research_followup(self):
+        from unittest.mock import patch
+        from ancestor.evidence import Record
+        self.c.online=True
+        q="Look up evaporation"
+        a="Evaporation converts liquid water into vapor."
+        b="Evaporation occurs when water molecules escape."
+        rows=[Record(f"{n:016x} · paragraph 1",f"Science\nhttps://site{n}.edu/p\nDate\npage.pdf",s) for n,s in enumerate([a,b])]
+        draft=lambda _: (a+" "+b,{"tokens_generated":12})
+        with patch("ancestor.inquiry.gather",return_value=(rows,[],["evaporation"])) as gather:
+            stream,stats=self.c.review(q,draft)
+            answer="".join(stream)
+            self.assertEqual(stats["review"],"Research synthesis")
+            self.assertIn("[2]",answer)
+            follow,info=self.c.review("Where did you get that?",draft,turns=[(q,answer)])
+            self.assertIn("site0.edu","".join(follow))
+            self.assertEqual(info["review"],"Prior evidence")
+            self.assertEqual(gather.call_count,1)

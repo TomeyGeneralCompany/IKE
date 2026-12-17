@@ -81,6 +81,22 @@ class DesktopTest(unittest.TestCase):
         app.clear.invoke()
         self.assertNotIn("Hello world", app.log.get("1.0", "end-1c"))
 
+    def test_save_and_resume(self):
+        app=self.app
+        app.load("local.ike")
+        self.wait()
+        app.turns=[("Original question","An answer with evidence.")]
+        with TemporaryDirectory() as td:
+            path=str(Path(td)/"thread.json")
+            with patch("tkinter.filedialog.asksaveasfilename",return_value=path):
+                app.save_session()
+            app.reset()
+            with patch("tkinter.filedialog.askopenfilename",return_value=path):
+                app.resume_session()
+            self.assertEqual(app.turns,[("Original question","An answer with evidence.")])
+            self.assertFalse(app.online.get())
+            self.assertIn("Original question",app.log.get("1.0","end"))
+
     def test_follow_up(self):
         from types import SimpleNamespace
         import sys

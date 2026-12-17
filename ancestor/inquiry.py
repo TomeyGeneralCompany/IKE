@@ -16,7 +16,7 @@ NOISE=set("explain compare contrast between difference versus work works happen 
 
 
 def core(q):
-    q=re.sub(r"(?i)^(?:what (?:is|are)|how (?:does|do|is|are)|why (?:does|do|is|are)|explain (?:how )?|compare|describe|tell me about)\s*","",q.strip(" ?.!"))
+    q=re.sub(r"(?i)^(?:what is the difference between|what (?:is|are|causes)|how (?:does|do|is|are)|why (?:does|do|is|are)|explain(?: how)?|compare|describe|tell me about)\s+","",q.strip(" ?.!"))
     return re.sub(r"(?i) (?:work|works|happen|happens)$","",q).strip()
 
 
@@ -43,6 +43,8 @@ class Memory:
     objections:list=field(default_factory=list)
     gaps:list=field(default_factory=list)
     offline:bool=False
+    disputed:list=field(default_factory=list)
+    claims:list=field(default_factory=list)
 
     @classmethod
     def read(cls,turns):
@@ -54,14 +56,19 @@ class Memory:
                         re.match(r"(?i)^(thanks|thank you|ok|hi|hey|good morning)\b",q)):
                     state=cls()
                 continue
+            q=routing.OFFLINE.sub("",q)
             if not (MORE.match(q) or OBJECT.match(q) or CITE.match(q)):
                 request=research.COMMAND.fullmatch(q)
                 topic=request[2] if request else routing.topic(q) or public_question(q)
                 state=cls(topic=topic,offline=bool(routing.OFFLINE.match(q)))
             if OBJECT.match(q):
                 state.objections.append(q)
+                state.disputed.append(state.conclusion)
             if not CITE.match(q):
                 state.conclusion=answer.split("\n\n")[0][:600]
+                for line,index in re.findall(r"([^\n]+?[.!?]) \[(\d+)\]",state.conclusion):
+                    if 0<int(index)<=len(rows):
+                        state.claims.append((line.strip(),rows[int(index)-1].key))
             state.evidence=list(dict.fromkeys(state.evidence+rows))[-12:]
             state.gaps=re.findall(r"(?m)^Still unresolved — (.+)$",answer)
         return state
@@ -97,6 +104,8 @@ def host(row):
 def gather(topic,cancelled,memory,challenge=False):
     parts=plan(topic)
     pending=list(parts)
+    if memory.gaps:
+        pending.sort(key=lambda p: not any(p in gap for gap in memory.gaps))
     pool=[]
     queries=[]
     limit=time.monotonic()+32
@@ -141,6 +150,21 @@ def gather(topic,cancelled,memory,challenge=False):
     return chosen,missing,queries
 
 
+def mapped_claim(line,rows):
+    if (not line or len(line)<12 or BAD.search(line) or
+            any(conflict(line,s) for r in rows for s in re.split(r"(?<=[.!?])\s+",r.text))):
+        return None
+    terms=focus(line)
+    matches=[(len(terms & words(r.text)),i) for i,r in enumerate(rows,1)
+             if not issue(line,r.text)]
+    if not matches:
+        return None
+    n,i=max(matches)
+    if n<2 or n*3<len(terms):
+        return None
+    return line,i
+
+
 def verify(text,rows):
     """Map every sentence to a particular passage. Do not accept a shared topic alone."""
     if not text or len(text)>1600 or BAD.search(text):
@@ -150,17 +174,10 @@ def verify(text,rows):
         return None
     mapped=[]
     for line in lines:
-        if len(line)<12 or any(conflict(line,s) for r in rows for s in re.split(r"(?<=[.!?])\s+",r.text)):
+        claim=mapped_claim(line,rows)
+        if claim is None:
             return None
-        terms=focus(line)
-        matches=[(len(terms & words(r.text)),i) for i,r in enumerate(rows,1)
-                 if not issue(line,r.text)]
-        if not matches:
-            return None
-        n,i=max(matches)
-        if n<2 or n*3<len(terms):
-            return None
-        mapped.append((line,i))
+        mapped.append(claim)
     if len(rows)>1 and len({i for _,i in mapped})<2:
         return None
     return mapped
@@ -175,8 +192,9 @@ def answer(topic,question,turns,generate,cancelled,online=True):
     if CITE.match(question) and memory.evidence:
         return "These are the passages I used.","Prior evidence",tuple(memory.evidence[-4:]),[]
     if not online:
-        return "I can review the saved evidence offline. I haven’t checked another source.","Prior evidence",tuple(memory.evidence[-4:]),[]
-    rows,missing,queries=gather(topic,cancelled,memory,challenge)
+        rows,missing,queries=memory.evidence[-4:],[],[]
+    else:
+        rows,missing,queries=gather(topic,cancelled,memory,challenge)
     if cancelled():
         return "", "Cancelled", (),queries
     if not rows:
@@ -188,28 +206,47 @@ def answer(topic,question,turns,generate,cancelled,online=True):
     task="Explain "+topic+" in your own words. Give the main finding, how it works and why it matters."
     if more or challenge:
         task+=(" Recheck this disputed conclusion. " if challenge else " Extend this explanation without repeating it. ")+memory.conclusion
+    if challenge:
+        task+=" Address the user's objection directly. "+question[:240]
+    if memory.objections:
+        task+=" Treat the disputed conclusion as an open question. Explain what can be established independently."
     if len(plan(topic))>1:
         task+=" Address each part separately."
     prompt="Reading passage:\n"+"\n".join(r.text[:400] for r in rows)+"\nQuestion: "+task+" Use three short sentences. Support each with a separate passage. Omit citations."
     mapped=None
+    supported={}
     for _ in range(2):
         if not generate or cancelled():
             break
         draft=generate(prompt)
         mapped=verify(draft,rows)
+        for line in re.split(r"(?<=[.!?])\s+",(draft or "").strip()):
+            match=mapped_claim(line,rows)
+            if match and not re.match(r"(?i)^(?:it|this|these|they|therefore|thus|however|that)\b",line):
+                supported.setdefault(match[1],line)
         if mapped and all(covers(p,draft) for p in plan(topic) if p not in missing):
             break
         mapped=None
         prompt+="\nRevise using only the statements above. Give concrete details from more than one passage."
     mode="Research synthesis"
+    if not mapped and len(supported)>=2:
+        combined=" ".join(supported.values())
+        if all(covers(p,combined) for p in plan(topic) if p not in missing):
+            mapped=verify(combined,rows)
     if mapped:
         body=" ".join(f"{line} [{i}]" for line,i in mapped)
     else:
         mode="Research digest"
-        body="I could verify these points directly from the sources."
+        body=" ".join(f"{line} [{i}]" for i,line in supported.items())
+        if body:
+            body+=" I could only support part of the explanation."
+        else:
+            body="I found relevant evidence but couldn’t establish a complete explanation."
     if challenge:
         independent=any(host(r) not in {host(p) for p in memory.evidence} for r in rows)
         body=("I rechecked the disputed point against another site. " if independent else "I found no independent confirmation. ")+body
+    if not online:
+        body="Using the earlier sources offline. "+body
     if missing:
         body+="\n\nStill unresolved — "+", ".join(missing)
     return body,mode,tuple(rows),queries
@@ -219,8 +256,8 @@ def render(body,mode,rows):
     return body+"".join(f"\n\n[{i}]\n"+r.render() for i,r in enumerate(rows,1))
 
 def public_question(q):
-    if routing.PRIVATE.search(q) or len(q)>160:
+    if routing.PRIVATE.search(q) or len(q)>160 or re.search(r"(?i)\b(?:you|your|our|this|that|these|those|it)\b",q):
         return ""
-    if re.match(r"(?i)^(?:how does|how do|why does|why do|what causes|what is the difference between|explain how) ",q):
+    if re.match(r"(?i)^(?:how does|how do|why does|why do|what causes|what is the difference between|explain how|what is|what are) ",q):
         return core(q)
     return ""

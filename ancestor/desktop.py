@@ -161,6 +161,12 @@ class Desktop:
         tk.Label(header, text="IKE", bg=RED, fg="white", padx=12,
                  font=("Helvetica", 21, "bold")).pack(side="left")
         label(header, "   /   LOCAL CONSOLE", TEAL).pack(side="left")
+        menu=tk.Menu(root)
+        session=tk.Menu(menu,tearoff=0)
+        session.add_command(label="Save conversation…",command=self.save_session)
+        session.add_command(label="Resume conversation…",command=self.resume_session)
+        menu.add_cascade(label="Conversation",menu=session)
+        root.config(menu=menu)
         self.clear = button(header, "Clear", self.reset)
         self.clear.pack(side="right")
         button(header, "Export text", self.export).pack(side="right", padx=6)
@@ -244,6 +250,43 @@ class Desktop:
         path = filedialog.askopenfilename(filetypes=[("Manuscripts", "*.docx *.txt *.md")])
         if path:
             self.start("import", path, None)
+
+    def save_session(self):
+        from . import session
+        if self.busy or not self.turns:
+            return
+        path=filedialog.asksaveasfilename(defaultextension=".json",initialfile="IKE-conversation.json")
+        if path:
+            try:
+                session.save(path,self.turns)
+            except (OSError,ValueError) as exc:
+                messagebox.showerror("Save failed",str(exc))
+
+    def resume_session(self):
+        from . import session
+        if self.busy or not self.loaded:
+            messagebox.showinfo("Resume","Wait until IKE is ready.")
+            return
+        path=filedialog.askopenfilename(filetypes=[("IKE conversation","*.json")])
+        if not path:
+            return
+        try:
+            turns=session.load(path)
+        except (OSError,ValueError,RecursionError) as exc:
+            messagebox.showerror("Resume failed",str(exc))
+            return
+        if self.turns and not messagebox.askyesno("Resume","Replace the current conversation?"):
+            return
+        self.reset()
+        self.turns=turns
+        self.chat.set(True)
+        self.online.set(False)
+        for question,answer in turns:
+            self.add("YOU\n","YOU")
+            self.add(question+"\n")
+            self.add("IKE\n","IKE")
+            self.add(answer+"\n")
+        self.add("Conversation restored. Automatic web research is off until you enable it.\n","note")
 
     def export(self):
         path = filedialog.asksaveasfilename(defaultextension=".txt", initialfile="IKE-session.txt")
@@ -371,7 +414,7 @@ class Desktop:
                 self.log.see("end")
             else:
                 self.add("\n")
-                if value is not None and self.answer.strip() and value.get("review") != "Conversation":
+                if value is not None and self.answer.strip():
                     self.turns.append((self.question, self.answer))
                 metrics = ("Stopped" if value is None else
                            f"{value['tokens_generated']} tokens   ·   {value['tok_per_sec']} tok/s"

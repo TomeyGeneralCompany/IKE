@@ -2,13 +2,13 @@
 
 **[Talk to IKE on GitHub](https://github.com/TomeyGeneralCompany/IKE/issues/60)**
 
-In the issue, post `/ike What do you believe?` and wait for IKE to reply before sending the next comment. A new issue starts fresh. The workflow takes up to six prior exchanges from the same author in the thread. Owners, members and collaborators can use it. Every question starts a CPU job, so allow a few minutes. Comments and workflow output are public. Leave private information out.
+In the issue, post `/ike What do you believe?` and wait for IKE to reply before sending the next comment. A new issue starts fresh. The workflow takes up to 24 prior exchanges from the same author in the thread. Owners, members and collaborators can use it. Every question starts a CPU job, so allow a few minutes. Comments and workflow output are public. Leave private information out.
 
 For a single question, open [Talk to IKE in Actions](https://github.com/TomeyGeneralCompany/IKE/actions/workflows/talk-to-ike.yml), select **Run workflow**, enter a message, then open the completed run summary. Both paths use the desktop CPU INT8 model and live controller. Files imported on your own computer stay there.
 
 The desktop and GitHub session apply the owner’s Reformed Protestant premises. The controller can answer certain questions directly from its configured positions and numbered sources. Other answers use model generation, local sources, or explicit reasoning rules.
 
-[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-conversation-r2/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-conversation-r2/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-conversation-r2)
+[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-inquiry/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-inquiry/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-inquiry)
 
 1. Extract the whole archive and keep its files together.
 2. Open **IKE.exe** on Windows or **IKE** on Linux. The CPU builds include Python and the inference runtime.
@@ -18,6 +18,14 @@ The desktop and GitHub session apply the owner’s Reformed Protestant premises.
 The downloaded model stays in `~/.ike/models/v2-preview/ike-sovereign.ike`. Subsequent launches work offline. Chats stay local. If setup fails, check free disk space and internet access, then click **Get IKE**.
 
 The model uses modified [Qwen3-1.7B-Base](https://huggingface.co/Qwen/Qwen3-1.7B-Base) weights. See the [model release notice](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-preview) for attribution. This is an experimental model. Verify important answers independently.
+
+## Research conversations
+
+Try `Look up plate tectonics`, then `Where did you get that?`, `That doesn’t follow` or `Elaborate`. Source requests reuse the cited passages. An objection triggers a search for more evidence, with a preference for another host. A follow-up can reuse the saved evidence offline. Start a new subject to change topics.
+
+For a comparison try `Research evaporation and condensation`. The general research path breaks a request into up to three parts and uses up to four searches within a shared 32-second retrieval budget. Each search can save up to three pages. Generation and PDF processing take additional time. Numbered references connect sentences to passages. The controller checks text overlap, numbers, quotations and simple contradictions. **Research digest** indicates partial coverage. Check the passages for context.
+
+On desktop, choose **Conversation → Save conversation** to save your exchanges and sources in a local JSON file. **Resume conversation** restores the thread with automatic web access off. Enable it again to run new searches. A saved file includes questions, answers and quoted material. **Clear** resets the current thread. It leaves previously saved files intact.
 
 ## Web research and saved PDFs
 
@@ -31,7 +39,7 @@ You can also use these commands.
 
 | Message | What IKE does |
 | --- | --- |
-| `/research Photosynthesis` | Searches for the topic, saves up to three pages from different hosts and returns matching passages with the URL, time and file location. |
+| `/research Photosynthesis` | Researches the topic and includes the source URLs, capture times and file locations. |
 | `/pdf https://example.com/` | Saves the page as a searchable PDF. |
 | `/archive documentation` | Searches the most recent 100 saved pages offline. |
 
@@ -64,7 +72,7 @@ The checkout launcher installs the research library automatically. To verify or 
 
 ## Test evidence review
 
-Use the **Conversation and web research** preview linked above. The previous desktop builds do not update themselves. The v2 builds share the same model cache. Keep **Include recent replies** enabled to follow a library answer with **elaborate**. Clear starts a fresh conversation. Look for **Controller active** when the model loads.
+Use the **Research and conversation memory** preview linked above. The previous desktop builds do not update themselves. The v2 builds share the same model cache. Keep **Include recent replies** enabled to follow a library answer with **elaborate**. Clear starts a fresh conversation. Look for **Controller active** when the model loads.
 
 Try each message separately. Include the premises and the question together in a single message. You can paste multiple sentences and use Shift+Enter for line breaks.
 

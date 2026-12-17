@@ -266,7 +266,7 @@ class LiveController(Controller):
                     mode,result="Web evidence","Here’s what I found."
                 result+="\n\n"+"\n\n".join(r.render() for r in path)
                 web=()
-            elif topic and not web and (routing.CURRENT.search(question) or routing.LOOKUP.match(question)):
+            elif not result and topic and not web and (routing.CURRENT.search(question) or routing.LOOKUP.match(question)):
                 result,mode="I couldn’t verify that online. Try a more specific search or send a public link.","Web unavailable"
             elif not result and number is None and audit.requires_review(question):
                 result, mode, path = audit.review(question, self, generate, cancelled, follow)
