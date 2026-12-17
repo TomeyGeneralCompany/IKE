@@ -245,8 +245,12 @@ class LiveController(Controller):
                     direct = causal_answer(question, path) if len(path)==1 else None
                     from .arguments import interpret
                     reading = interpret(question,path) if draft is not None and not follow else None
-                    answer = direct or (explain(question, path, generate, cancelled, follow) if draft is not None else None)
-                    if answer:
+                    # Use checked comparisons where both source premises have been located.
+                    if reading and len(path)>1:
+                        answer=reading
+                    else:
+                        answer = direct or (explain(question, path, generate, cancelled, follow) if draft is not None else None)
+                    if answer and answer!=reading:
                         reading = None
                     elif reading:
                         answer = reading

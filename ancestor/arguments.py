@@ -15,6 +15,10 @@ READINGS = (
      "Hooker distinguishes God’s own rule of action from the order he gives his works. Both have their origin in God."),
     ("REF-riskuncertaintyp01knig", "uncertainty", "such risks will be borne in groups",
      "Knight’s argument depends on pooling. If losses occur at a known rate, a firm can budget for them across many cases. A decision for which no reliable rate is available still requires judgment."),
+    ("REF-40077", "value", "Time-value is here understood",
+     "Fetter asks how the date of a benefit affects its value. Receiving the same good today and receiving it a year from now give us different opportunities to use it."),
+    ("REF-naturalvalue00wiesiala", "value", "exchange value is founded on it",
+     "The introduction to Wieser’s Natural Value asks what gives exchange value its foundation. It traces that value back to the uses people have for the good."),
     ("WORK-004", "prayer", "prayer exercises dependence",
      "Prayer puts our dependence on God into practice. When we ask our Father for daily bread, we acknowledge that even the ordinary means of feeding ourselves depend on him."),
 )
@@ -39,13 +43,15 @@ def interpret(question,records):
     if len(found)!=len(records):
         return None
     keys={key for key,_ in found}
-    focus=words(question)-set("compare contrast views view john richard church calvin knox kirby hooker torrance faith eternal law prayer christian role life knight frank uncertainty what holds teach teaches understand believe between differences".split())
+    focus=words(question)-set("compare contrast views view john richard church calvin knox kirby hooker torrance faith eternal law prayer christian role life knight frank uncertainty fetter wieser value what holds teach teaches understand believe between differences".split())
     if focus:
         return None
     if keys=={"REF-48250","REF-45001"}:
         conclusion="That gives us a test for a proposed practice. If faith rests on God’s word, what word of God gives the church authority to require it?"
     elif keys=={"REF-Kirby1","REF-hookerbooklaws00churuoft"}:
         conclusion="The distinction lets us speak of different laws for different creatures without positing competing authorities above God."
+    elif keys=={"REF-40077","REF-naturalvalue00wiesiala"}:
+        conclusion="Taken together, those points explain why a buyer can offer different prices for the same good depending on its delivery date."
     elif len(found)==1:
         conclusion=""
     else:

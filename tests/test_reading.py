@@ -28,7 +28,7 @@ class TestReading(unittest.TestCase):
             def draft(p):
                 self.assertIn("Faith rests",p)
                 self.assertIn("Faith receives",p)
-                return "Faith depends on God’s promise. Thus our confidence has a foundation outside ourselves."
+                return "Knox says faith receives the gospel. Calvin says faith rests on Christ. Faith depends on God’s promise. Thus our confidence has a foundation outside ourselves."
             self.assertIn("confidence",explain(q,rows,draft,lambda:False,None))
 
     def test_cross_author_requires_evidence(self):
@@ -40,6 +40,15 @@ class TestReading(unittest.TestCase):
         self.assertIn("authority",interpret(q,rows))
         self.assertIsNone(interpret(q,[rows[0],Record("REF-45001:1","Calvin","A chapter about faith.")]))
         self.assertIsNone(interpret(q+" What about baptism?",rows))
+
+    def test_shared_topic_is_insufficient(self):
+        from ancestor.evidence import Record
+        from ancestor.synthesis import comparison_issue
+        rows=[Record("REF-a","Richard Hooker — Laws","The first law governs divine operation."),
+              Record("REF-b","W. J. Torrance Kirby — Study","The two standpoints explain the distinction in eternal law.")]
+        q="Compare Hooker and Kirby on eternal law."
+        self.assertIn("Kirby",comparison_issue(q,rows,"Hooker explains divine operation. Eternal law governs all."))
+        self.assertIsNone(comparison_issue(q,rows,"Hooker explains divine operation. Kirby identifies two standpoints."))
 
     def test_draft_checks(self):
         self.assertIsNotNone(issue("Prices are fixed. Penguins swim.","Prices are fixed."))

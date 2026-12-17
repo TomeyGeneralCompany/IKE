@@ -26,7 +26,7 @@ def messages(kind, event):
                 "Elaborate", "What is justification by faith?", "Explain the role of prayer in the Christian life.", "What is 17 times 19?",
                 "Why is socialism stupid?", "Compare Knox and Calvin on faith.",
                 "Compare Kirby and Hooker on eternal law.", "What does Knight say about uncertainty?",
-                "How do Fetter and Wieser explain value?"]
+                "How do Fetter and Wieser explain value?", "Explain Fetter’s account of capital."]
 
 
 def main():
@@ -62,6 +62,10 @@ def main():
                 assert answer.count("[REF-")>=2 and "“" in answer
                 assert stats["review"] in ("Source-based draft","Interpretation")
                 assert len(answer.split("“")[0].split())>12
+                if "Kirby" in question:
+                    lead=answer.split("“")[0]
+                    assert "Kirby" in lead and "Hooker" in lead and "standpoint" in lead
+                    assert "like angels" not in lead
             if "socialism" in question:
                 assert "WORK-012" in answer and "market prices" in answer
             if "Knight" in question:

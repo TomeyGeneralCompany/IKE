@@ -3,6 +3,30 @@ import re
 from .evidence import conflict, split, words
 
 
+def comparison_issue(question,records,answer):
+    """Require an attributable proposition per named author, beyond shared topic words."""
+    if len(records)<2:
+        return None
+    from .reading import authors
+    named=authors(question)
+    if len(named)<2:
+        return None
+    lines=split(answer)
+    for row in records:
+        author=next((a for a in named if row.title.startswith(a+" —")),None)
+        if not author:
+            continue
+        surname=author.split()[-1].split("-")[-1]
+        others=set().union(*(words(r.text) for r in records if r!=row))
+        specific={w for w in words(row.text)-others-words(question) if len(w)>=4}
+        def attributed(line):
+            return re.search(r"\b"+re.escape(surname)+r"\b",line,re.I) and (
+                not specific or any(w[:5]==v[:5] for w in specific for v in words(line)))
+        if not any(attributed(line) for line in lines):
+            return f"Explain {surname}'s contribution in its own sentence with a specific term from that passage."
+    return None
+
+
 def explain(question, records, generate, cancelled, follow):
     budget = 1650 // len(records)
     context = "\n".join(r.title.split(" · ")[0][:85]+" — "+r.text[:budget] for r in records)
@@ -10,6 +34,8 @@ def explain(question, records, generate, cancelled, follow):
     prompt = (f"Reading passage:\n{context}\n\nQuestion: {question}\n"
               f"{task} in your own words. "
               "State your conclusion, then explain how the evidence supports it. Use each source. Apply your governing premises. Distinguish inference from quotation. The controller adds quotations and citations.")
+    if len(records)>1 and any(r.key.startswith("REF-") for r in records):
+        prompt+=" Give each author a separate sentence naming them and a distinctive idea from their passage. Then explain the connection."
     for _ in range(2):
         if cancelled():
             break
@@ -24,6 +50,8 @@ def explain(question, records, generate, cancelled, follow):
         if complete and answer[-1] not in ".!?":
             answer = complete[1]
         reason = issue(answer, context) if answer else "Give a complete answer."
+        if not reason:
+            reason=comparison_issue(question,records,answer)
         if not reason and len(records)>1:
             for r in records:
                 anchors=words(r.text[:budget]) | words(r.title.split(" · ")[0])

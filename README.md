@@ -8,7 +8,7 @@ For a single question, open [Talk to IKE in Actions](https://github.com/TomeyGen
 
 The desktop and GitHub session apply the owner’s Reformed Protestant premises. The controller can answer certain questions directly from its configured positions and numbered sources. Other answers use model generation, local sources, or explicit reasoning rules.
 
-[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-library/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-library/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-library)
+[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-library-r2/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-library-r2/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-library-r2)
 
 1. Extract the whole archive and keep its files together.
 2. Open **IKE.exe** on Windows or **IKE** on Linux. The CPU builds include Python and the inference runtime.
@@ -37,7 +37,7 @@ Pages are converted to a readable text layout. Images, original styling and Java
 
 ## Research library
 
-The [offline source pack](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-sources-50047347620) includes 49,129 blocks. The source selector trained for six passes over every block. It helps choose passages. The language model drafts an explanation, and the controller supplies the quoted text and its locator. **Interpretation** identifies a controller-written fallback that depends on matching text. **Source context** means only passages are available. A source-based draft is an inference. Check that the cited evidence supports it.
+The [offline source pack](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-sources-50047347620) includes 49,129 blocks. The source selector trained for six passes over every block. It helps choose passages. The language model drafts an explanation, and the controller supplies the quoted text and its locator. **Interpretation** identifies a controller-written argument that depends on matching text. For a limited set of comparisons, IKE uses the checked argument directly when both premises are present. **Source context** means only passages are available. A source-based draft is an inference. Check that the cited evidence supports it.
 
 | Collection | Included material |
 | --- | --- |
