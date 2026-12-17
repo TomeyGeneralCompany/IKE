@@ -712,7 +712,7 @@ IKE_STUDIO_HTML = r"""<!DOCTYPE html>
             }
             if (payload.done && payload.stats) {
               const st = payload.stats;
-              const statLine = `${st.tokens_generated} tok · ${st.tok_per_sec} tok/s · TTFT ${st.ttft_ms} ms`;
+              const statLine = (st.review ? st.review + " · " : "") + `${st.tokens_generated} tok · ${st.tok_per_sec} tok/s · TTFT ${st.ttft_ms} ms`;
               son.metaEl.textContent = statLine;
               chatMeta.textContent = statLine;
             }
@@ -1048,7 +1048,7 @@ def main(argv=None) -> int:
         if args.int8 and device.type == "cpu":
             model = quantize_int8_cpu(model, inplace=True)
         model.response_profile = args.profile
-        runtime = FatherSonRuntime(model, tokenizer)
+        runtime = FatherSonRuntime.live(model, tokenizer)
         model_label = Path(args.model).name
 
     state = IkeWebState(

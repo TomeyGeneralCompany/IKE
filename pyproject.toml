@@ -17,10 +17,11 @@ ike = "ancestor.desktop:main"
 ancestor = "ancestor.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["ancestor*"]
+include = ["ancestor*", "published_library"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
 [tool.setuptools.package-data]
 ancestor = ["brand/*.png"]
+published_library = ["*.txt"]

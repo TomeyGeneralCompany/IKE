@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/ike-desktop.yml
       - ike_app.py
+      - ancestor/live_controller.py
       - ancestor/desktop.py
       - ancestor/model_store.py
       - ancestor/father_son.py
@@ -35,8 +36,13 @@ jobs:
           python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.2"
           python -m pip install -e . "pyinstaller>=6.10,<7"
           python -c "import tkinter, torch"
+      - name: Test live controller and preserve original manuscript bytes
+        shell: bash
+        run: |
+          python -m unittest discover -s tests -p test_live_controller.py -v
+          git -c core.autocrlf=false archive HEAD published_library | tar -xf -
       - name: Bundle desktop application
-        run: python -m PyInstaller --noconfirm --clean --onedir --windowed --name IKE ike_app.py
+        run: python -m PyInstaller --noconfirm --clean --onedir --windowed --add-data "published_library:published_library" --name IKE ike_app.py
       - name: Test Windows application
         if: runner.os == 'Windows'
         shell: pwsh
@@ -55,3 +61,95 @@ jobs:
           include-hidden-files: true
           retention-days: 14
           if-no-files-found: error
+
+  publish:
+    needs: desktop
+    if: github.repository == 'TomeyGeneralCompany/IKE' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, '[controller]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      TAG: ike-desktop-v2-controller
+    steps:
+      - name: Publish verified desktop builds using the existing preview model
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          for os in Windows Linux; do
+            id=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/artifacts" --jq ".artifacts[] | select(.name == \"IKE-$os\") | .id")
+            [[ "$id" =~ ^[0-9]+$ ]]
+            gh api "repos/$GH_REPO/actions/artifacts/$id/zip" > "IKE-$os.zip"
+          done
+          unzip -q IKE-Linux.zip IKE-Linux.tar.gz
+          sha256sum IKE-Windows.zip IKE-Linux.tar.gz > SHA256SUMS.txt
+          cat > notes.md <<'NOTES'
+          Extract the entire archive and launch IKE. On Linux run ./IKE/IKE from the extracted folder. On Windows run IKE.exe.
+          This build reuses the v2-preview weights, cache and model terms. First launch requires internet if the model is missing.
+          Look for Controller active. Try "Quote WORK-001" or "A -> B; B; therefore A".
+          The controller reviews private drafts before display. It checks simple integer arithmetic, single-symbol implication chains and exact excerpts from eleven local works. A matching excerpt does not prove a conclusion. General responses remain unverified. No web search.
+          Review metadata is stored in ~/.ike/reviews.jsonl without chat text.
+          NOTES
+          gh release create "$TAG" --target main --prerelease --title "IKE Desktop v2 • Live controller preview" --notes-file notes.md IKE-Windows.zip IKE-Linux.tar.gz SHA256SUMS.txt
+
+  first-launch:
+    needs: publish
+    permissions: {}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 32
+    steps:
+      - name: Download public Linux desktop without credentials
+        run: |
+          url=https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-controller
+          curl -fsSL --retry 3 "$url/IKE-Linux.tar.gz" -o IKE-Linux.tar.gz
+          curl -fsSL --retry 3 "$url/SHA256SUMS.txt" | grep '  IKE-Linux.tar.gz$' | sha256sum -c -
+          tar -xzf IKE-Linux.tar.gz
+          sudo apt-get update -qq
+          sudo apt-get install -y xdotool xclip
+      - name: Verify first launch and cached relaunch with a live prompt
+        run: |
+          export HOME="$RUNNER_TEMP/empty-home"
+          mkdir -p "$HOME"
+          xvfb-run -a bash -eu <<'SH'
+          read_window() {
+            xdotool key ctrl+Home ctrl+shift+End ctrl+c
+            sleep .25
+            xclip -o -selection clipboard 2>/dev/null || true
+          }
+          for attempt in first cached; do
+            echo "Testing $attempt startup"
+            ./IKE/IKE &
+            pid=$!
+            id=$(timeout 90 xdotool search --sync --onlyvisible --name 'IKE .*Tomey General' | head -1)
+            test -n "$id"
+            xdotool windowfocus "$id"
+            for i in {1..250}; do
+              sleep 3
+              kill -0 "$pid"
+              xdotool mousemove --window "$id" 200 210 click 1
+              text=$(read_window)
+              if [[ "$text" == *"ike-sovereign.ike"*"/   CPU"* ]]; then break; fi
+              if (( i % 10 == 0 )); then echo "${text:0:800}"; fi
+            done
+            echo "${text:0:800}"
+            test -s "$HOME/.ike/models/v2-preview/ike-sovereign.ike"
+            [[ "$text" == *"ike-sovereign.ike"*"/   CPU"* ]]
+            xdotool mousemove --window "$id" 180 575 click 1
+            xdotool type --delay 15 'Give only the number: what is 17 times 19?'
+            xdotool key Return
+            for i in {1..30}; do
+              sleep 2
+              xdotool mousemove --window "$id" 200 210 click 1
+              text=$(read_window)
+              if [[ "$text" == *"tok/s"* ]]; then break; fi
+            done
+            echo "${text:0:1200}"
+            [[ "$text" == *"tok/s"* ]]
+            [[ "$text" == *"Controller active"* && "$text" == *"323"* && "$text" == *"Arithmetic"* ]]
+            kill "$pid"
+            wait "$pid" || true
+            export https_proxy=http://127.0.0.1:1
+          done
+          SH

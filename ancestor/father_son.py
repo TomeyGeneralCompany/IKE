@@ -82,6 +82,11 @@ class FatherSonRuntime:
         if self.use_prefix_cache:
             self.warm_prefix_cache()
 
+    @classmethod
+    def live(cls, model, tokenizer):
+        from .live_controller import LiveController
+        return cls(model, tokenizer, controller=LiveController.startup())
+
     def warm_prefix_cache(self) -> int:
         """Father pre-encodes the shared rail prefix ONCE so every query skips re-prefilling it."""
         self.model.eval()
@@ -153,8 +158,33 @@ class FatherSonRuntime:
         instruction: str,
         *,
         rail: str | RailSpec | None = None,
+        question=None,
+        cancelled=lambda: False,
     ) -> tuple[Iterator[str], dict]:
         spec = self.select_rail(instruction, rail)
+        if hasattr(self.controller, "review"):
+            current = question if question is not None else instruction
+
+            def draft(prompt):
+                if prompt == current:
+                    prompt = instruction
+                if len(self.tokenizer.encode(prompt + RESPONSE_SUFFIX, add_special_tokens=False)) + len(self._prefix_ids) >= self.max_seq_len:
+                    return None
+                chunks, metrics = self._draft_stream(prompt, spec, cancelled)
+                parts = []
+                try:
+                    for chunk in chunks:
+                        if cancelled():
+                            return None
+                        parts.append(chunk)
+                finally:
+                    chunks.close()
+                return "".join(parts).strip(), metrics
+
+            return self.controller.review(current, draft, cancelled)
+        return self._draft_stream(instruction, spec, cancelled)
+
+    def _draft_stream(self, instruction, spec, cancelled):
         from .response_style import requested_sentences, sentence_count
         count = requested_sentences(instruction) if (
             spec.name == "direct" and getattr(self.model, "response_profile", "raw") == "editor"
@@ -179,7 +209,15 @@ class FatherSonRuntime:
                 if attempt > 1 and len(self.tokenizer.encode(prompt, add_special_tokens=False)) + self._prefix_tokens + 16 >= self.max_seq_len:
                     break
                 chunks, metrics = self._stream_once(prompt, spec)
-                draft = "".join(chunks).strip()
+                parts = []
+                try:
+                    for chunk in chunks:
+                        if cancelled():
+                            return
+                        parts.append(chunk)
+                finally:
+                    chunks.close()
+                draft = "".join(parts).strip()
                 error = abs(sentence_count(draft) - count)
                 if draft and draft[-1] in ".!?" and error < distance:
                     best, distance = draft, error
@@ -231,7 +269,7 @@ def main(argv=None) -> int:
     if args.int8 and device.type == "cpu":
         model = quantize_int8_cpu(model, inplace=True)
     model.response_profile = args.profile
-    runtime = FatherSonRuntime(model, tokenizer)
+    runtime = FatherSonRuntime.live(model, tokenizer)
 
     if args.prompt:
         it, stats = runtime.stream(args.prompt, rail=args.rail)
@@ -242,7 +280,7 @@ def main(argv=None) -> int:
         sys.stderr.write(json.dumps(stats) + "\n")
         return 0
 
-    print(f"Father-Son native runtime ready (int8={args.int8}, prefix_cached={runtime._prefix_tokens} tok). Ctrl+D to exit.")
+    print(f"Controller active. Father-Son native runtime ready (int8={args.int8}, prefix_cached={runtime._prefix_tokens} tok). Ctrl+D to exit.")
     for line in sys.stdin:
         q = line.strip()
         if not q:
@@ -251,7 +289,7 @@ def main(argv=None) -> int:
         for chunk in it:
             sys.stdout.write(chunk)
             sys.stdout.flush()
-        sys.stdout.write(f"\n[{stats['tokens_generated']} tok | {stats['tok_per_sec']} tok/s | TTFT {stats['ttft_ms']} ms]\n")
+        sys.stdout.write(f"\n[{stats['review']} | {stats['tokens_generated']} tok | {stats['tok_per_sec']} tok/s | TTFT {stats['ttft_ms']} ms]\n")
         sys.stdout.flush()
     return 0
 

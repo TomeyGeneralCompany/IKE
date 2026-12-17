@@ -21,7 +21,7 @@ def load_runtime(filename, int8):
     model, tokenizer, _ = load_ike_model(path, device=device)
     if int8:
         model = quantize_int8_cpu(model, inplace=True)
-    return FatherSonRuntime(model, tokenizer), str(device)
+    return FatherSonRuntime.live(model, tokenizer), str(device)
 
 
 def conversation_prompt(runtime, question, turns, mode):
@@ -67,14 +67,18 @@ def worker(jobs, results, stop, loader):
                         text = install(Path(text), cache_path())
                 runtime, device = loader(str(text), option)
                 results.put(("ready", f"{Path(text).name}   /   {device.upper()}" +
-                             (" INT8" if option else "")))
+                             (" INT8" if option else "") +
+                             ("   /   Controller active" if getattr(runtime, "controller", None) else "")))
                 continue
             question, turns, profile = text
             if hasattr(runtime, "model"):
                 runtime.model.response_profile = profile
+            options = {}
+            if getattr(runtime, "controller", None) is not None:
+                options = dict(question=question, cancelled=stop.is_set)
             if turns:
                 question, option = conversation_prompt(runtime, question, turns, option)
-            stream, stats = runtime.stream(question, rail=option)
+            stream, stats = runtime.stream(question, rail=option, **options)
             try:
                 for chunk in stream:
                     if stop.is_set():
@@ -308,6 +312,8 @@ class Desktop:
                 metrics = ("Stopped" if value is None else
                            f"{value['tokens_generated']} tokens   ·   {value['tok_per_sec']} tok/s"
                            f"   ·   {value['ttft_ms']} ms to first token")
+                if value and value.get("review"):
+                    metrics = value["review"] + "   ·   " + metrics
                 self.add(metrics + "\n", "note")
                 self.status.config(text="Ready")
             self.idle()

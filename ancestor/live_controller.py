@@ -1,0 +1,193 @@
+"""Offline review of private chat drafts. Training and raw evaluation stay separate."""
+from __future__ import annotations
+
+import operator
+import re
+import time
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from .context import ContextBuilder
+from .controller import Controller
+from .corpus import Corpus
+from .governance import Constitution
+from .ledger import LearningLedger
+from .public_library import import_published_library
+from .public_training_setup import OWNER_THREE_AXIOMS
+from .tokenizer import ByteBPE
+
+
+OPS = {"+": operator.add, "plus": operator.add, "-": operator.sub,
+       "minus": operator.sub, "times": operator.mul, "multiplied by": operator.mul,
+       "*": operator.mul, "×": operator.mul, "x": operator.mul}
+EXPR = r"(-?\d{1,60})\s*(plus|minus|times|multiplied by|[-+*×x])\s*(-?\d{1,60})"
+EQUATION = re.compile(r"(?<![\w.+*/-])" + EXPR + r"\s*=\s*(-?\d{1,121})(?!\w|\.\d)", re.I)
+SOURCE = re.compile(r"\b(sources?|citations?|cite|citing|cited|quotes?|evidence|manuscripts?|"
+                    r"according to|work-\d+|bibliography|references?|source-backed|"
+                    r"fact.check|my books?|my writings?)\b", re.I)
+CITATION = re.compile(r"https?://|WORK-\d+|\[\d+\]|\bdoi:|\baccording to\b|\bet al\.", re.I)
+STOP = set("what where when which from does about give show with this that your their please "
+           "source sources quote quotes evidence cite citation according book books manuscript "
+           "manuscripts writings says find tell provide passage have explain text published "
+           "and the for are how can you say".split())
+
+
+def calculation(question):
+    match = re.fullmatch(r"(?:give only the number:\s*)?(?:(?:what is|calculate|compute)\s+)?"
+                         + EXPR + r"\s*(?:equals|=)?[?.]?", question.strip(), re.I)
+    if match:
+        a, op, b = match.groups()
+        return str(OPS[op.lower()](int(a), int(b)))
+
+
+def deduction(question):
+    """Positive atomic facts and single-antecedent rules only."""
+    pieces = re.split(r"[;.\n]+", question.strip().rstrip(".?"))
+    end = re.fullmatch(r"\s*therefore[ ,:]+(\w+)\s*", pieces[-1], re.I)
+    if not end or len(pieces) < 2:
+        return None
+    known, rules = {}, []
+    for part in pieces[:-1]:
+        part = part.strip()
+        rule = re.fullmatch(r"if (\w+),? then (\w+)|(\w+)\s*(?:->|→)\s*(\w+)", part, re.I)
+        if rule:
+            rules.append(tuple(x for x in rule.groups() if x))
+        elif re.fullmatch(r"\w+", part):
+            known[part] = part
+        else:
+            return None
+    changed = True
+    while changed:
+        changed = False
+        for a, b in rules:
+            if a in known and b not in known:
+                known[b] = known[a] + " → " + b
+                changed = True
+    target = end[1]
+    if target in known:
+        return "The conclusion follows. " + known[target]
+    return f"{target} does not follow from the supplied facts and rules. Reachable facts include " + (
+        ", ".join(known) or "none") + "."
+
+
+def terms(text):
+    return set(re.findall(r"\b[\w'-]{3,}\b", text.casefold())) - STOP
+
+
+class LiveController(Controller):
+    @classmethod
+    def startup(cls, source=None, home=None):
+        # Always rebuild from hash-checked originals. Never trust a stale writable index.
+        source = source or Path(__file__).resolve().parents[1] / "published_library"
+        temp = TemporaryDirectory(prefix="ike-library-")
+        import_published_library(source, temp.name)
+        constitution = Constitution(OWNER_THREE_AXIOMS)
+        instance = cls(Corpus(temp.name), ContextBuilder(ByteBPE([]), constitution, 2048),
+                       LearningLedger((home or Path.home() / ".ike") / "reviews.jsonl"), constitution)
+        instance._temp = temp
+        instance.snapshot()
+        instance.corpus.db.close()
+        return instance
+
+    def snapshot(self):
+        # The web server handles requests on different threads. Keep SQLite out of them.
+        self.documents = dict(self.corpus.db.execute("SELECT id,title FROM documents"))
+        self.passages = tuple(self.corpus.db.execute(
+            "SELECT id,document_id,exact_text FROM records WHERE kind='paragraph' ORDER BY id"))
+        self.digest = self.constitution.digest()
+
+    def search(self, question):
+        query = terms(question)
+        ids = set(re.findall(r"\bWORK-\d+", question.upper()))
+        query -= {i.lower() for i in ids}
+        if not query and not ids:
+            return None
+        best, score = None, 0
+        for key, doc, text in self.passages:
+            if ids and doc not in ids:
+                continue
+            if len(text) < 30:
+                continue
+            for sentence in re.split(r"(?<=[.!?])\s+|\n+", text):
+                if not 30 <= len(sentence) <= 650:
+                    continue
+                hits = query & terms(sentence)
+                if query and (not hits or len(hits) * 2 < len(query)):
+                    continue
+                rank = 1 + len(hits) + len(hits & terms(self.documents[doc])) / 10
+                if rank > score:
+                    score, best = rank, (key, self.documents[doc], sentence)
+        return best
+
+    def review(self, question, draft, cancelled=lambda: False):
+        stats = {}
+
+        def run():
+            start = time.perf_counter()
+            if self.constitution.digest() != self.digest:
+                raise ValueError("Controller governance changed. Reload IKE.")
+            result = deduction(question)
+            number = calculation(question)
+            mode = "Rule check" if result else "Arithmetic" if number else "Unverified draft"
+            evidence = None
+            attempts = tokens = 0
+            if not result and SOURCE.search(question) and not re.search(r"\bsource code\b", question, re.I):
+                evidence = self.search(question)
+                if evidence is None:
+                    result = "I couldn't locate a matching passage in the local library. Please supply a source or more specific terms."
+                    mode = "No local match"
+            prompt = question
+            if evidence:
+                key, title, sentence = evidence
+                prompt = f"Copy this exact passage without commentary.\n{sentence}\nQuestion: {question}"
+                mode = "Exact local excerpt"
+            while not result and attempts < 2:
+                if cancelled():
+                    return
+                attempts += 1
+                output = draft(prompt)
+                if output is None:
+                    break
+                answer, metrics = output
+                tokens += metrics["tokens_generated"]
+                if cancelled():
+                    return
+                if evidence:
+                    if answer.strip('“”"') == sentence:
+                        result = f'“{sentence}”\n{title} [{key}]'
+                    else:
+                        prompt = f"Your quotation differed from the source. Return only this exact text.\n{sentence}"
+                elif number is not None:
+                    if answer.removesuffix(".") == number:
+                        result = number
+                    else:
+                        prompt = f"{question}\nRecalculate independently. Return just the integer."
+                elif CITATION.search(answer) and not re.search(r"\b(python|code|javascript)\b", question, re.I):
+                    # A model-generated reference alone cannot substantiate an assertion.
+                    prompt = question + "\nRemove unsupported citations. If evidence is required, say you cannot verify it."
+                elif any(OPS[op.lower()](int(a), int(b)) != int(c)
+                         for a, op, b, c in EQUATION.findall(answer)):
+                    prompt = question + "\nYour arithmetic failed verification. Recompute each equation."
+                elif answer:
+                    result = answer
+                else:
+                    prompt = question + "\nGive a complete response."
+            if not result:
+                if evidence:
+                    result = f'“{sentence}”\n{title} [{key}]'
+                    mode = "Local excerpt fallback"
+                elif number is not None:
+                    result, mode = number, "Arithmetic corrected"
+                else:
+                    result, mode = "I couldn't verify my answer. Please provide a source or narrower question.", "Withheld"
+            if cancelled():
+                return
+            self.ledger.append(dict(type="CHAT_REVIEW", review=mode, attempts=attempts,
+                                    source_id=evidence[0] if evidence else None))
+            elapsed = max(time.perf_counter() - start, 1e-6)
+            stats.update(review=mode, attempts=attempts, tokens_generated=tokens,
+                         ttft_ms=round(elapsed * 1000, 2), elapsed_s=elapsed,
+                         tok_per_sec=round(tokens / elapsed, 2), stopped_by="controller")
+            yield result
+
+        return run(), stats
