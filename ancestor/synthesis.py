@@ -4,23 +4,32 @@ from .evidence import conflict, split, words
 
 
 def explain(question, records, generate, cancelled, follow):
-    source = " ".join(r.text for r in records)
-    context = source[:1800]
+    budget = 1650 // len(records)
+    context = "\n".join(r.title.split(" · ")[0][:85]+" — "+r.text[:budget] for r in records)
     task = "Explain the next part of the argument" if follow else "Answer the question directly"
     prompt = (f"Reading passage:\n{context}\n\nQuestion: {question}\n"
-              f"{task} in one or two short sentences in your own words. "
-              "Apply your governing premises. Ground factual claims in the passage. Explain the reason. Do not add a citation.")
+              f"{task} in your own words. "
+              "State your conclusion, then explain how the evidence supports it. Use each source. Apply your governing premises. Distinguish inference from quotation. The controller adds quotations and citations.")
     for _ in range(2):
         if cancelled():
             break
         answer = generate(prompt)
-        if not answer:
+        if answer is None:
             break
+        if not answer.strip():
+            prompt += "\nTry again with one complete sentence connecting the evidence to the question."
+            continue
         answer = answer.strip()
         complete = re.match(r"^(.+?[.!?])(?:\s|$)", answer)
         if complete and answer[-1] not in ".!?":
             answer = complete[1]
         reason = issue(answer, context) if answer else "Give a complete answer."
+        if not reason and len(records)>1:
+            for r in records:
+                anchors=words(r.text[:budget]) | words(r.title.split(" · ")[0])
+                if not anchors & words(answer):
+                    reason="Connect the conclusion to "+r.title.split(" · ")[0]+"."
+                    break
         if not reason:
             return answer
         prompt = f"{prompt}\nRevise. {reason}"
@@ -34,11 +43,15 @@ def issue(answer, source):
         return "Use a complete sentence."
     if set(re.findall(r"\b\d+(?:\.\d+)?\b", answer)) - set(re.findall(r"\b\d+(?:\.\d+)?\b", source)):
         return "Remove unsupported numbers."
+    if not words(answer) & words(source):
+        return "Explain the connection to the supplied evidence."
+    for quote in re.findall(r'[“"]([^”"]+)[”"]',answer):
+        if quote not in source:
+            return "Remove the inaccurate quotation."
     for sentence in split(answer):
-        content = words(sentence)
-        overlap = content & words(source)
-        if not overlap or len(overlap)*4 < len(content):
-            return "Stay on the subject of the passage."
+        if not words(sentence) & words(source) and not re.match(
+                r"(?i)^(?:thus|so|consequently|therefore|hence|it follows|this means|that means|we can infer)\b",sentence):
+            return "Tie each factual assertion to evidence and explain the inference."
         if any(conflict(sentence, line) for line in split(source)):
             return "Correct the contradiction with the passage."
     return None

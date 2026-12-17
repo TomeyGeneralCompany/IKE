@@ -184,7 +184,7 @@ class FatherSonRuntime:
                 draft_spec = spec
                 if prompt.startswith("Reading passage:"):
                     from dataclasses import replace
-                    draft_spec = replace(spec, max_new_tokens=min(80, spec.max_new_tokens))
+                    draft_spec = replace(spec, max_new_tokens=max(120, spec.max_new_tokens))
                 chunks, metrics = self._draft_stream(prompt, draft_spec, cancelled)
                 parts = []
                 try:

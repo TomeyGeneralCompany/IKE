@@ -196,7 +196,7 @@ class LiveController(Controller):
             from .dialogue import followup
             follow = followup(question, turns)
             if follow:
-                if follow[1] and ("[WORK-" in follow[2] or "[LOCAL-" in follow[2]) and not follow[1].startswith("/"):
+                if follow[1] and ("[WORK-" in follow[2] or "[LOCAL-" in follow[2] or "[REF-" in follow[2]) and not follow[1].startswith("/"):
                     _, question = conversation(follow[1])
                 elif follow[1] and follow[0] == "more" and not follow[1].startswith("/"):
                     question = "Explain further in a complete paragraph. " + follow[1]
@@ -221,13 +221,13 @@ class LiveController(Controller):
                 return foundations.review_prose(question, answer, metrics)
 
             from . import research, foundations
-            doctrine = None if result or audit.supplied(question) else foundations.position(self, question, follow)
+            from .reading import authors, support, lookup
+            doctrine = None if result or audit.supplied(question) or authors(question) else foundations.position(self, question, follow)
             if doctrine:
                 result, path = doctrine
                 mode = "Governing premises"
                 if path:
-                    result += "\n\n" + "\n".join(title + " " + " ".join(f"[{r.key}]" for r in path if r.title == title)
-                                                   for title in dict.fromkeys(r.title for r in path))
+                    result += "\n\n" + support(path,question+" "+result)
             request = research.COMMAND.fullmatch(original)
             if request:
                 result, mode, path = research.run(request, cancelled)
@@ -237,22 +237,25 @@ class LiveController(Controller):
                 result, mode, path = audit.review(question, self, generate, cancelled, follow)
                 if mode == "Source context":
                     from .synthesis import explain, causal_answer
-                    direct = causal_answer(question, path)
+                    direct = causal_answer(question, path) if len(path)==1 else None
                     answer = direct or (explain(question, path, generate, cancelled, follow) if draft is not None else None)
                     if answer:
                         mode = "Causal explanation" if direct else "Source-based draft"
                         result = answer
+                        result += "\n\n" + support(path,question+" "+answer)
                     else:
-                        result += "\n\n" + " ".join(r.text for r in path)
-                    result += "\n\n" + path[0].title + " " + " ".join(dict.fromkeys(f"[{r.key}]" for r in path))
+                        result += "\n\n" + "\n\n".join(r.render() for r in path)
                 elif mode == "Withheld" and draft is not None and not (SOURCE.search(question) or audit.supplied(question)):
                     # A library miss still allows an ordinary answer without invented citations.
                     result, mode = None, "Unverified draft"
                 elif path:
                     result += "\n\n" + "\n\n".join(row.render() for row in path)
             if not result and number is None and audit.excerpt_request(question):
-                evidence = self.search(question)
-                if evidence is None:
+                references = lookup(question) if authors(question) else []
+                if references:
+                    result, mode, path = support(references,question), "Exact local excerpt", tuple(references)
+                evidence = None if references else self.search(question)
+                if evidence is None and not result:
                     result = "I couldn't locate a matching passage in the local library. Please supply a source or more specific terms."
                     mode = "No local match"
             prompt = question

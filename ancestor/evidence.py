@@ -260,6 +260,15 @@ def review(question, controller, generate, cancelled, follow=None):
                        for key, doc, text in controller.sentences(set()))
             controller._index = Index(itertools.chain(local, bundled))
         index = controller._index
+    if not parsed:
+        from .reading import authors, lookup
+        requested = authors(query)
+        if requested and (len(requested)>1 or not requested[0].startswith("WORK-")):
+            matches = lookup(query, follow[2] if follow else "")
+            if matches:
+                if len(matches) != len(requested):
+                    return "I found only partial evidence for that comparison.", "Partial evidence", tuple(matches)
+                return "From the research library", "Source context", tuple(matches)
     queries = split(query) or [query]
     if len(queries) > 6:
         return "Please ask up to six questions at a time.", "Withheld", ()
@@ -286,13 +295,29 @@ def review(question, controller, generate, cancelled, follow=None):
     if parsed and re.search(r"(?:claim|conclusion|check)\s*:", question, re.I):
         return ("That conclusion does not follow under the supported rules. I could not establish a complete chain.",
                 "Unresolved inference", tuple(candidates[:3]))
+    if not candidates and not parsed and not re.search(r"WORK-\d+",query,re.I):
+        matches = lookup(query, follow[2] if follow else "")
+        if matches:
+            return "From the research library", "Source context", tuple(matches)
     if not candidates:
         return ("I couldn't substantiate that from the available text. Paste evidence using "
                 "“Source: … Question: …” and I’ll check it."), "Withheld", ()
     if any(not group for group in groups):
         return "I found only partial evidence. The full answer remains unresolved.", "Partial evidence", tuple(g[0] for g in groups if g)
     if not parsed and len(groups) == 1:
-        return select(index, query, groups[0], follow)
+        label,mode,path=select(index,query,groups[0],follow)
+        if (mode=="Source context" and not follow and not requested and path
+                and not path[0].key.startswith(("WORK-012:", "LOCAL-"))):
+            # Bring a second work into the argument if it shares specific terms.
+            focus=words(query)-{"important","bad","good","role","think","meaning"}
+            for other in groups[0]:
+                if (other.key.split(":")[0]!=path[0].key.split(":")[0]
+                        and len(focus & words(other.text) & words(path[0].text))>=2):
+                    path=(*path[:2],other)
+                    break
+        return label,mode,path
+    if not parsed:
+        return "From the library", "Source context", tuple(dict.fromkeys(g[0] for g in groups))
     # Keep the selection prompt compact and never let model text supply citations.
     shortlist = list(dict.fromkeys([g[0] for g in groups] + candidates))[:6]
     listing = "\n".join(f"[{i}] {r.text}" for i, r in enumerate(shortlist, 1))

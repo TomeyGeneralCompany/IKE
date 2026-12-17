@@ -23,7 +23,9 @@ def messages(kind, event):
     if kind == "workflow_dispatch":
         return [], [event["inputs"]["message"]]
     return [], ["What is your worldview?", "Does God's love mean that he must be inclusive and tolerant of sin?",
-                "Elaborate", "What is justification by faith?", "Explain the role of prayer in the Christian life.", "What is 17 times 19?"]
+                "Elaborate", "What is justification by faith?", "Explain the role of prayer in the Christian life.", "What is 17 times 19?",
+                "Why is socialism stupid?", "Compare Knox and Calvin on faith.",
+                "Compare Kirby and Hooker on eternal law.", "What does Knight say about uncertainty?"]
 
 
 def main():
@@ -53,6 +55,12 @@ def main():
                 assert "Christ" in answer and "WORK-002" in answer
             if "justification" in question:
                 assert "faith alone" in answer and "WORK-011" in answer and "¶12" in answer
+            if question.startswith("Compare"):
+                assert answer.count("[REF-")>=2 and "“" in answer
+            if "socialism" in question:
+                assert "WORK-012" in answer and "market prices" in answer
+            if "Knight" in question:
+                assert "riskuncertaintyp" in answer
             if question == "Elaborate":
                 assert "665" in answer
         output.append(f"### You\n<pre>{html.escape(question)}</pre>\n\n### IKE\n<pre>{rendered}</pre>\n\n{stats['review']} · {stats['elapsed_s']:.2f} seconds\n")
