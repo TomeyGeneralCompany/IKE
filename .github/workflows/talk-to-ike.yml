@@ -15,6 +15,8 @@ on:
       - ancestor/github_chat.py
       - ancestor/categorizer.py
       - ancestor/turn_plan.py
+      - ancestor/context.py
+      - ancestor/inquiry.py
       - ancestor/live_controller.py
       - ancestor/foundations.py
 permissions:
@@ -49,7 +51,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
-        run: gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100" | jq 'add | .[-60:]' > history.json
+        run: gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100" | jq 'add' > history.json
       - name: Answer using IKE
         id: answer
         run: |

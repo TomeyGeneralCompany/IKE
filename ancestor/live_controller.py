@@ -188,21 +188,32 @@ class LiveController(Controller):
             offline = bool(routing.OFFLINE.match(question))
             raw = routing.OFFLINE.sub("", question, count=1)
             cat = categorize(raw, turns)
-            completed = turn_plan.complete_request(cat, turns)
-            if completed:
-                # A clarification never grants permission to send a prior turn online.
-                stream, info = self._review_one("/offline " + completed, draft, cancelled, turns)
+            direct = turn_plan.direct_request(cat.payload)
+            request = question
+            if direct != cat.payload:
+                request = ("/offline " if offline or routing.PRIVATE.search(raw) else "") + direct
+                cat = categorize(direct, turns)
+            recall, focus = turn_plan.focus_request(cat.payload, turns)
+            if not recall and not focus and cat.category.startswith("followup_"):
+                selected = turn_plan.resumed_history(turns)
+                if selected:
+                    focus = (cat.payload, selected)
+            completed = None if recall or focus else turn_plan.complete_request(cat, turns)
+            if completed or focus:
+                # Selecting a prior topic does not authorize a fresh network query.
+                task, history = focus or (completed, turns)
+                stream, info = self._review_one("/offline " + task, draft, cancelled, history)
                 for answer in stream:
-                    stats.update(info, resolved_clarification=True)
+                    stats.update(info, resolved_clarification=bool(completed), resumed_topic=bool(focus))
                     yield answer
                 return
-            tasks = turn_plan.independent(cat.payload, turns)
+            tasks = () if recall else turn_plan.independent(cat.payload, turns)
             if not tasks:
-                recall = turn_plan.recall(cat.payload, turns, calculation, re.compile(EXPR, re.I))
+                recall = recall or turn_plan.recall(cat.payload, turns, calculation, re.compile(EXPR, re.I))
                 if recall is None:
-                    stream, info = self._review_one(question, draft, cancelled, turns)
+                    stream, info = self._review_one(request, draft, cancelled, turns)
                     for result in stream:
-                        stats.update(info)
+                        stats.update(info, indirect_request=request != question)
                         yield result
                     return
                 result, strategy = recall
@@ -263,11 +274,15 @@ class LiveController(Controller):
             reply = generate_social_response(cat, turns)
             question = "" if reply is not None else cat.payload
             from . import inquiry
-            memory=inquiry.Memory.read(turns)
+            memory = inquiry.Memory.read(turns) if not reply and (
+                cat.category.startswith("followup_") or inquiry.MORE.match(question)
+                or inquiry.OBJECT.match(question) or inquiry.CITE.match(question)
+            ) else inquiry.Memory()
             revisit=bool(memory.topic and (
                 cat.category in {"followup_elaborate", "followup_challenge", "followup_citation"}
                 or inquiry.MORE.match(question) or inquiry.OBJECT.match(question) or inquiry.CITE.match(question)
             ))
+            offline = offline or (revisit and memory.offline)
             from .dialogue import followup
             follow = None if reply or revisit else followup(question, turns)
             if follow:

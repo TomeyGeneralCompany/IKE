@@ -11,6 +11,10 @@ def messages(kind, event):
         user = event["comment"]["user"]["id"]
         turns = []
         comments = json.loads(Path("history.json").read_text())
+        # Paginated issue comments are chronological. Ignore later replies on re-runs.
+        current_id = event["comment"].get("id")
+        if current_id is not None:
+            comments = [c for c in comments if c["id"] < current_id]
         requests = {c["id"]: c["body"][5:].strip() for c in comments
                     if c["user"]["id"] == user and c["body"].startswith("/ike ")}
         for c in comments:
@@ -19,12 +23,13 @@ def messages(kind, event):
             m = re.fullmatch(r"<!-- ike:(\d+) -->\n<pre>(.*?)</pre>", c["body"], re.S)
             if m and int(m[1]) in requests:
                 turns.append((requests[int(m[1])], html.unescape(m[2])))
-        return turns[-24:], [event["comment"]["body"][5:].strip()]
+        return turns[-96:], [event["comment"]["body"][5:].strip()]
     if kind == "workflow_dispatch":
         return [], [event["inputs"]["message"]]
     return [], ["How are you?", "I’m doing pretty good, thanks!", "Hey Ike, how’re you doing today?",
                 "hey hows it going", "hey hows it going what is 17 times 19?", "thanks", "now add 5", "hmm",
                 "What is 12 times 3? And who are you?", "What was the second one?", "What do you believe?",
+                "Would you mind calculating 23 times 4?", "What is 2+3?", "What did we say about 23 times 4?",
                 "What is evolution?", "Look up photosynthesis", "Where did you get that?", "That doesn’t follow.", "Look up plate tectonics", "What is your worldview?", "Does God's love mean that he must be inclusive and tolerant of sin?",
                 "Elaborate", "What is justification by faith?", "Explain the role of prayer in the Christian life.", "What is 17 times 19?",
                 "Why is socialism stupid?", "Compare Knox and Calvin on faith.",
@@ -58,6 +63,10 @@ def main():
             assert "the controller" not in answer.casefold()
             if question == "hey hows it going what is 17 times 19?":
                 assert answer == "323" and stats["attempts"] == 0
+            if question in ("Would you mind calculating 23 times 4?", "What did we say about 23 times 4?"):
+                assert answer == "92" and not stats["attempts"] and not stats["web_lookup"]
+                if question.startswith("What did"):
+                    assert stats["response_strategy"] == "recall"
             if question == "now add 5":
                 assert answer == "328" and not stats["attempts"]
             if question == "What is 12 times 3? And who are you?":

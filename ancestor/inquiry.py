@@ -60,11 +60,12 @@ class Memory:
                 if not (is_more or is_cite or is_obj or q_cat.category in SOCIAL_CATEGORIES):
                     state=cls()
                 continue
+            local_only = bool(routing.OFFLINE.match(q))
             q=routing.OFFLINE.sub("",q)
             if not (is_more or is_obj or is_cite):
                 request=research.COMMAND.fullmatch(q)
                 topic=request[2] if request else routing.topic(q) or public_question(q)
-                state=cls(topic=topic,offline=bool(routing.OFFLINE.match(q)))
+                state=cls(topic=topic,offline=local_only)
             if is_obj:
                 state.objections.append(q)
                 state.disputed.append(state.conclusion)
@@ -202,6 +203,7 @@ def answer(topic,question,turns,generate,cancelled,online=True):
         memory=Memory()
     if is_cite and memory.evidence:
         return "These are the passages I used.","Prior evidence",tuple(memory.evidence[-4:]),[]
+    online = online and not memory.offline
     if not online:
         rows,missing,queries=memory.evidence[-4:],[],[]
     else:

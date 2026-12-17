@@ -154,3 +154,132 @@ def complete_request(cat, turns):
         if len(prior.split()) <= 10 and not re.match(r"(?i)^(?:hmm|um|yes|no|i|we|my|idk)\b", prior):
             return fragment.split()[0] + " " + prior
     return None
+
+
+# Translate the request frame only. Keep the original object and its case.
+_INDIRECT = re.compile(
+    r"^(?:please\s+)?(?:"
+    r"(?:(?:i['’]d|i would|i(?:['’]m| am)) (?:really )?(?:like|love|curious) (?:to know|about)|"
+    r"i (?:want|need) to know|i(?:['’]m| am) curious|i (?:was |am )?wondering|i wonder)"
+    r"(?: if you (?:can|could|would))?|"
+    r"(?:i don['’]?t understand|i do not understand|i(?:['’]m| am) (?:confused|unclear) about)|"
+    r"(?:would you mind|do you mind|could you(?: please)?|can you(?: please)?|would you(?: please)?)|"
+    r"(?:it would|it['’]d) (?:really )?help if you (?:could|would)|"
+    r"(?:any chance|is there any chance) you (?:can|could)|"
+    r"i (?:could use|need|would like) (?:a |an )?(?:quick |short )?(?:explanation|overview) of)"
+    r"[, ]+(.+)$", re.I)
+_ACTIONS = {"explaining":"Explain", "telling":"Tell", "showing":"Show", "writing":"Write",
+            "comparing":"Compare", "describing":"Describe", "calculating":"Calculate",
+            "summarizing":"Summarize", "rewriting":"Rewrite", "checking":"Check"}
+_TOPIC = re.compile(
+    r"^(?:(?:can|could) we (?:go back|return) to|(?:going |getting )?back to|return to|"
+    r"what did (?:we|i|you) (?:say|discuss|conclude|talk|ask|decide)(?: earlier)? (?:about|on)|"
+    r"remind me (?:what (?:we|you|i) (?:said|discussed|concluded|asked) about|about)|"
+    r"what were we (?:saying|discussing) about)\s+(.{1,150}?)"
+    r"(?:\s*[,;—:]\s*(?:can you |could you )?(elaborate|explain further|tell me more|"
+    r"what were (?:your|the) sources|sources|where did you get that|why))?[?.! ]*$", re.I)
+_SHORT = re.compile(r"(?:that(?:['’]s| was| is) (?:a bit |way )?too long|too long|shorter|"
+                    r"(?:give me )?the short version|(?:can you )?(?:shorten (?:it|that)|make (?:that|it) shorter)|"
+                    r"tl;?dr)[.?! ]*", re.I)
+
+
+def direct_request(text):
+    match = _INDIRECT.fullmatch(text.strip())
+    if not match:
+        if re.fullmatch(r"(?i)(?:i (?:don['’]?t|do not) (?:get|understand|follow) (?:it|that|this)|you lost me|i['’]?m lost)[.!? ]*", text):
+            return "Elaborate"
+        return text
+    body = match[1].strip()
+    if re.match(r"(?i)^(?:/|research:|save as pdf:|source:|premises:|search the web for|not\b)", body):
+        return text
+    body = re.sub(r"(?i)^(?:tell|show) me (?=(?:what|which|why|how|who|where|when)\b)", "", body)
+    # Embedded English questions use declarative word order.
+    body = re.sub(r"(?i)^(what|how|why|where) you (believe|think|do|work|know|mean|use|handle|calculate|decide)\b",
+                  r"\1 do you \2", body)
+    body = re.sub(r"(?i)^(what|who|where) ([\w -]{1,80}) (is|are|was|were)([?.!]*)$",
+                  r"\1 \3 \2\4", body)
+    first, _, tail = body.partition(" ")
+    if first.lower() in _ACTIONS and tail:
+        return _ACTIONS[first.lower()] + " " + tail
+    if re.match(r"(?i)^(?:how|who|what|why|which|where|when|can|is|are|does|do|tell|show|"
+                r"explain|calculate|compare|describe|write|draft|rewrite|summarize|define|translate|"
+                r"debug|fix|implement|look up|research|give|check|verify|remind)\b", body):
+        return body
+    if re.match(r"(?i)^(?:would|could|can|do) you", text):
+        return text
+    return "Explain " + body
+
+
+def focus_request(text, turns):
+    """Return a local reply or a selected prior exchange for evidence review."""
+    from .context import ContextBuilder
+    if turns and turns[-1][1].startswith("Which earlier question do you mean?\n"):
+        choice = re.fullmatch(r"(?:the |number )?(first|second|third|fourth|[1-4])(?: one)?[.?! ]*", text, re.I)
+        if choice:
+            key = choice[1].casefold()
+            position = int(key)-1 if key.isdigit() else _ORDER[key]
+            question = direct_request(categorize(turns[-1][0], turns[-3:-1]).payload)
+            original = _TOPIC.fullmatch(question)
+            hits = ContextBuilder.topic_matches(original[1], turns[:-1]) if original else []
+            if position >= len(hits):
+                return ("Which of the listed questions do you mean?", "clarify"), None
+            return (hits[position][1], "recall"), None
+    if _SHORT.fullmatch(text):
+        _, answer = active_turn(turns)
+        if not answer:
+            return ("Which answer should I shorten?", "clarify"), None
+        # Preserve sentences, numbers and attribution. Never truncate code.
+        if "\x60\x60\x60" in answer or re.match(r"^\d+\. ", answer):
+            return ("Which part should I shorten?", "clarify"), None
+        lead = answer.split("\n\n")[0].strip()
+        sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z])", lead)
+        if not lead or lead.startswith(("From the ", "Here’s what", "“")):
+            return ("Which point should I summarize?", "clarify"), None
+        if len(sentences) > 1 and len(sentences[0]) > 15:
+            lead = sentences[0]
+        refs = list(dict.fromkeys(re.findall(r"\[(?:WORK-|REF-|LOCAL-)[^\]\n]+\]", answer)))
+        if refs and not any(ref in lead for ref in refs):
+            lead += " " + " ".join(refs[:3])
+        return (lead, "recall"), None
+    match = _TOPIC.fullmatch(text)
+    if not match:
+        return None, None
+    subject, action = match.groups()
+    hits = ContextBuilder.topic_matches(subject, turns)
+    if not hits:
+        return ("Which earlier question do you mean? Give me a few words from it.", "clarify"), None
+    if len(hits) > 1:
+        choices = "\n".join(f"{i}. {q[:120]}" for i, (q, _) in enumerate(hits[:4], 1))
+        return ("Which earlier question do you mean?\n" + choices, "clarify"), None
+    q, answer = hits[0]
+    if not action:
+        if re.match(r"(?i)^what did i ask", text):
+            return (q, "recall"), None
+        return (answer, "recall"), None
+    if "source" in action.lower() or "where" in action.lower():
+        if " · paragraph " not in answer:
+            refs = list(dict.fromkeys(re.findall(r"\[(?:WORK-|REF-|LOCAL-)[^\]\n]+\]", answer)))
+            return (" ".join(refs) if refs else "That answer didn’t include a source.", "recall"), None
+        return None, ("Where did you get that?", [(q, answer)])
+    return None, ("Elaborate", [(q, answer)])
+
+
+def resumed_history(turns):
+    """Reconnect a selected question to later follow-ups, including after a saved session."""
+    from .context import ContextBuilder
+    for i in range(len(turns)-1, max(-1, len(turns)-25), -1):
+        q, answer = turns[i]
+        cat = categorize(routing.OFFLINE.sub("", q), turns[max(0, i-2):i])
+        match = _TOPIC.fullmatch(direct_request(cat.payload))
+        if match:
+            hits = ContextBuilder.topic_matches(match[1], turns[:i])
+            if len(hits) == 1 and hits[0][1] == answer:
+                return [hits[0], *turns[i+1:]]
+            if len(hits)>1 and i+1<len(turns):
+                selected = [row for row in hits[:4] if row[1] == turns[i+1][1]]
+                if len(selected) == 1:
+                    return [selected[0], *turns[i+2:]]
+            break
+        if cat.category not in _SIDEBAR | FOLLOWUP_CATEGORIES and not _ORDINAL.fullmatch(q.strip(" .?!")) and not re.fullmatch("[1-4]", q):
+            break
+    return None
