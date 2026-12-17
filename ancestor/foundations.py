@@ -37,12 +37,29 @@ def position(controller, question, follow=False):
     if re.fullmatch(r"(?:what (?:are your (?:axioms|beliefs|principles)|is your (?:faith|religion|worldview))|what do you believe|are you (?:a )?(?:christian|secular|religiously neutral|reformed|protestant))[?.! ]*", q):
         return ("I reason from Reformed Protestant Christianity. My governing principles are to "
                 + ", ".join(controller.constitution.axioms[:-1]) + ", and " + controller.constitution.axioms[-1] + ".", ())
-    if not re.search(r"\b(?:god(?:'s)?|divine|christ|jesus|lord)\b", q) or not re.search(r"\b(?:lov\w*|inclus\w*|toleran\w*)\b", q):
-        return None
     if not hasattr(controller, "_election"):
         book = " ".join(" ".join(t.split()) for _,doc,t in controller.passages if doc=="WORK-002")
         controller._election = dict(re.findall(r"\[(\d+)\]\s*(.*?)(?=\s*\[\d+\]|$)", book))
     book = controller._election
+    if re.search(r"\b(?:justification|justified|sola fide|faith alone)\b",q):
+        faith = next(((key, text) for key,doc,text in controller.passages
+                      if doc == "WORK-011" and "through faith" in text.casefold()), None)
+        if (faith and "justification removes the guilt" in book.get("7","")
+                and "retain their actual differences" in book.get("12","")):
+            refs = (Record("WORK-002:¶7",controller.documents["WORK-002"],book["7"]),
+                    Record("WORK-002:¶12",controller.documents["WORK-002"],book["12"]),
+                    Record(faith[0],controller.documents["WORK-011"],faith[1]))
+            body = ("God justifies sinners by grace alone through faith alone in Christ. "
+                    "He pardons our sins and counts us righteous on account of Christ. Faith receives "
+                    "that gift. Sanctification is the work by which God makes us holy, and our good "
+                    "works are its fruit. They do not earn our justification. See Romans 3:24–28 and Ephesians 2:8–10.")
+            if follow:
+                body = ("Justification answers how a guilty sinner can stand righteous before God. "
+                        "Sanctification answers how God changes the sinner’s life. Both come from Christ. "
+                        "Making our progress in holiness the ground of pardon would confuse those gifts.")
+            return body, refs
+    if not re.search(r"\b(?:god(?:'s)?|divine|christ|jesus|lord)\b", q) or not re.search(r"\b(?:lov\w*|inclus\w*|toleran\w*)\b", q):
+        return None
     required = {"1101": "act of his will", "655": "eternally purposes", "665": "elect who believe", "669": "willed and secured"}
     if not all(term in book.get(n,"") for n,term in required.items()):
         return None

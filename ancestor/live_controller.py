@@ -226,7 +226,8 @@ class LiveController(Controller):
                 result, path = doctrine
                 mode = "Governing premises"
                 if path:
-                    result += "\n\n" + path[0].title + " " + " ".join(f"[{r.key}]" for r in path)
+                    result += "\n\n" + "\n".join(title + " " + " ".join(f"[{r.key}]" for r in path if r.title == title)
+                                                   for title in dict.fromkeys(r.title for r in path))
             request = research.COMMAND.fullmatch(original)
             if request:
                 result, mode, path = research.run(request, cancelled)

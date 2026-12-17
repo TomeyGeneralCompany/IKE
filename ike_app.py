@@ -45,6 +45,9 @@ if __name__ == "__main__":
         answer = "".join(answers)
         if "Christ" not in answer or "WORK-002" not in answer:
             raise RuntimeError("Missing doctrinal sources")
+        answers, metrics = controller.review("What is justification by faith?", None)
+        if "faith alone" not in "".join(answers):
+            raise RuntimeError("Justification source check failed")
         if resolve_device("cpu").type != "cpu":
             raise RuntimeError("CPU runtime missing")
         root = tkinter.Tk()
