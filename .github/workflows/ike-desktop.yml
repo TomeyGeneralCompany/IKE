@@ -14,6 +14,7 @@ on:
       - ancestor/evidence.py
       - ancestor/live_controller.py
       - ancestor/categorizer.py
+      - repair-ike-linux.sh
       - tests/test_categorizer.py
       - ancestor/desktop.py
       - ancestor/model_store.py
@@ -66,6 +67,8 @@ jobs:
       - name: Test and archive Linux application with executable permissions
         if: runner.os == 'Linux'
         run: |
+          test -z "$(bash -n repair-ike-linux.sh 2>&1)"
+          grep -q -- "--int8" repair-ike-linux.sh
           xvfb-run -a python -m unittest discover -s tests -p test_desktop.py -v
           xvfb-run -a dist/IKE/IKE --smoke-test
           dist/IKE/IKE --research-test

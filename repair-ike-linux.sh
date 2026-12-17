@@ -31,3 +31,7 @@ Type=Application
 Terminal=false
 Categories=Utility;
 Icon=applications-science
+EOF
+chmod +x "$HOME/.local/share/applications/ike.desktop"
+echo "Starting IKE. Keep this terminal open for diagnostics."
+"$install_dir/IKE/IKE" --int8 2>&1 | tee -a "$install_dir/ike.log"
