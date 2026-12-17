@@ -3,7 +3,7 @@
 Proprietary implementation for Tomey General Company, LLC.
 Starts strictly from an unaligned raw -Base checkpoint (e.g. Qwen/Qwen3-0.6B-Base
 or Qwen/Qwen3-1.7B-Base — zero Instruct/RLHF safety tuning), trains the model's
-only instruction/response layer directly on the owner's eleven verified works and
+only instruction/response layer directly on the owner's verified works and
 locked Constitution, merges the LoRA matrices back into standalone standard weights,
 and runs unfiltered raw exam probes directly against those weights.
 
@@ -94,7 +94,7 @@ def _file_sha256(path: Path) -> str:
 
 
 # ---------------------------------------------------------------------------
-# 1. Owner-governed dataset construction (12 verified works + locked axioms)
+# 1. Owner-governed dataset construction (verified works + locked axioms)
 # ---------------------------------------------------------------------------
 
 def _constitutional_qa_pairs(constitution: Constitution) -> list[dict]:
@@ -280,8 +280,11 @@ def build_owner_sft_records(
     for _ in range(8):
         records.extend(core_qa)
 
+    from .reformed_economics import OWNER_FIELDS, training_rows
     from .manuscripts import commerce_rows
     from .corpus import SourceRecord
+    if "WORK-012" in titles:
+        raise ValueError("WORK-012 reserved for Commerce")
     titles["WORK-012"] = "On the Communal Nature of Commerce"
     for doc_id, title in titles.items():
         paras = ([SourceRecord(r.key, doc_id, i, r.text) for i,r in enumerate(commerce_rows(),1)]
@@ -333,6 +336,10 @@ def build_owner_sft_records(
                 "response": follow_para,
             })
 
+    for row in records:
+        key = row["source_id"].split(":")[0]
+        if key in titles:
+            row["field"] = OWNER_FIELDS.get(key, "owner")
     rng = random.Random(seed)
     non_core = [r for r in records if not r["source_id"].startswith("CONSTITUTION:")]
     core_only = [r for r in records if r["source_id"].startswith("CONSTITUTION:")]
@@ -340,6 +347,15 @@ def build_owner_sft_records(
     val_count = max(1, int(len(non_core) * val_fraction))
     val_records = non_core[:val_count]
     non_core_train = non_core[val_count:]
+    # Keep at least one continuation per short work. Never copy a validation row.
+    covered = {r["source_id"].split(":")[0] for r in non_core_train if r["kind"]=="continuation"}
+    for row in val_records[:]:
+        key = row["source_id"].split(":")[0]
+        if row["kind"]=="continuation" and key not in covered:
+            val_records.remove(row)
+            non_core_train.append(row)
+            covered.add(key)
+    non_core_train.extend(training_rows())
     train_records = core_only + non_core_train
     rng.shuffle(train_records)
     return train_records, val_records, list(core_qa), non_core_train
@@ -354,7 +370,7 @@ def build_owner_sft_dataset(
     val_fraction: float = 0.05,
     seed: int = 1729,
 ) -> dict:
-    """Verify all 12 works + lock Constitution and emit train/val JSONL for -Base SFT."""
+    """Verify the library + lock Constitution and emit train/val JSONL for -Base SFT."""
     source_root = Path(source_root)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -395,7 +411,7 @@ def build_owner_sft_dataset(
     heldout_path.write_text(HELDOUT_ENGLISH, encoding="utf-8")
 
     manifest = {
-        "documents": len(PUBLISHED_SOURCES) + 1,
+        "documents": len({r["source_id"].split(":")[0] for r in _non_core if r["kind"]=="continuation"}),
         "train_examples": len(train_records),
         "val_examples": len(val_records),
         "qa_examples": sum(1 for r in train_records if r["kind"] == "qa"),
@@ -767,6 +783,9 @@ def encode_sft_example(record: dict, tokenizer, *, max_length: int) -> tuple[lis
     if record["kind"] == "qa":
         prefix_ids = tokenizer.encode(format_prompt(record["instruction"]), add_special_tokens=True)
         resp_ids = tokenizer.encode(record["response"].strip(), add_special_tokens=False) + [eos_id]
+        # Keep target tokens even if a short-vocabulary prompt expands beyond the window.
+        if len(prefix_ids) >= max_length:
+            prefix_ids = prefix_ids[-max(1, max_length//2):]
         ids = (prefix_ids + resp_ids)[:max_length]
         prompt_len = min(len(prefix_ids), len(ids))
         labels = [-100] * prompt_len + ids[prompt_len:]
@@ -1945,9 +1964,11 @@ def run_structural_rewrite_session(
     recovery_dir: str | Path | None = None,
     base_model_id: str | None = None,
     profile: str = "raw",
+    reference_pack: str | Path | None = None,
     target_layers: int = 26,
     target_intermediate_size: int = 5120,
     target_vocab_size: int = 65536,
+    byte_bpe_path: str | Path | None = None,
     untie_lm_head: bool = True,
     rotate_basis: bool = True,
     fuse_projections: bool = True,
@@ -1961,7 +1982,7 @@ def run_structural_rewrite_session(
     max_new_tokens: int = 96,
     seed: int = 1729,
 ) -> dict:
-    """Zero-HF vocab pruning + structural rewrite + lossless basis transform + projection fusion + BAdam + .ike v2."""
+    """Native ByteBPE transplant + structural rewrite + lossless basis transform + projection fusion + BAdam + .ike v2."""
     resolved_base = base_model_id or os.getenv("ANCESTOR_REWRITE_BASE_MODEL") or DEFAULT_REWRITE_BASE_MODEL
     assert_raw_base_model_id(resolved_base)
     torch, _ = _import_torch()
@@ -1974,7 +1995,6 @@ def run_structural_rewrite_session(
         snapshot_weight_fingerprints,
         sovereignize_model,
     )
-    from .vocab_surgery import VocabSurgerySpec, prune_sovereign_vocab
     from .context import ContextBuilder
     from .controller import Controller, State
     from .father_son import FatherSonRuntime
@@ -2055,7 +2075,24 @@ def run_structural_rewrite_session(
     # 2. Calibration-guided structural architecture surgery (depth + SwiGLU FFN width pruning)
     from .replay import public_records, schedule, interleave
     public = public_records(out / "replay")
+    from .replay import plan_steps
+    from .reformed_economics import lessons, shelf_rows
+    if reference_pack is None:
+        reference_pack = os.environ.get("IKE_REFERENCE_PACK")
+    if reference_pack:
+        known = {r["source_id"].split(":")[0] for r in non_core_records}
+        non_core_records.extend(row for row in shelf_rows(reference_pack)
+                                if row["source_id"].split(":")[0] not in known)
+    from .byte_transplant import train_byte_bpe, transplant
+    domain = list(lessons())
+    num_blocks = min(num_blocks, target_layers, base_model.config.num_hidden_layers)
+    steps = plan_steps(non_core_records, steps, num_blocks)
     replay = schedule(non_core_records, core_records, public, seed, steps * 2)
+    # Additional paired examples keep all three public pools and every book represented.
+    replay.extend(domain)
+    while len(replay) % (2 * num_blocks):
+        replay.append(core_records[len(replay) % len(core_records)])
+    steps = len(replay)//2
     calibration = replay[:12]
     replay = interleave(replay, grad_accum - 2)
     exams = {p["prompt"].strip().casefold() for p in
@@ -2064,24 +2101,19 @@ def run_structural_rewrite_session(
         raise ValueError("Training record matches a held-out prompt")
     sources = [r["source_id"] for r in replay]
     print(json.dumps({"event": "training_mix", "sources": sources}), flush=True)
-    # 2a. English + code + owner-corpus vocabulary pruning & token-ID re-indexing
-    vocab_report: dict = {"skipped": True, "vocab_before": base_model.config.vocab_size, "vocab_after": base_model.config.vocab_size}
-    if target_vocab_size > 0 and target_vocab_size < base_model.config.vocab_size:
-        protect_texts = [
-            *(r.get("instruction", "") + "\n" + r.get("response", "") + "\n" + r.get("text", "") for r in core_records),
-            *(r.get("instruction", "") + "\n" + r.get("response", "") + "\n" + r.get("text", "") for r in val_records[:64]),
-            *(r.get("instruction", "") + "\n" + r.get("response", "") + "\n" + r.get("text", "") for r in fluency_records),
-            *(r.get("text", "") for r in heldout_eng_records),
-            *(p["prompt"] for p in (*CAPABILITY_CODE_PROBES, *CAPABILITY_MATH_PROBES, *CAPABILITY_ENGLISH_PROBES)),
-        ]
-        base_model, tokenizer, vocab_report = prune_sovereign_vocab(
-            base_model,
-            tokenizer,
-            corpus_texts=protect_texts,
-            spec=VocabSurgerySpec(target_vocab_size=target_vocab_size),
-        )
-        gc.collect()
-        print(json.dumps({"event": "sovereign_vocab_pruned", **vocab_report}), flush=True)
+    # Fit only on training records, never the capability probes or held-out passages.
+    def texts():
+        for pool in [non_core_records, core_records, fluency_records, domain, *public]:
+            for record in pool:
+                for field in ("text", "instruction", "response"):
+                    if record.get(field):
+                        yield record[field]
+
+    native = ByteBPE.load(byte_bpe_path) if byte_bpe_path else train_byte_bpe(texts(), target_vocab_size)
+    base_model, tokenizer, vocab_report = transplant(base_model, tokenizer, native)
+    tokenizer.save(out / "ike-byte-bpe.json")
+    gc.collect()
+    print(json.dumps({"event": "byte_bpe_transplanted", **vocab_report}), flush=True)
 
     calib_pool = calibration + fluency_records[:2] + core_records[:2]
     calib_seqs = [encode_sft_example(rec, tokenizer, max_length=128)[0] for rec in calib_pool]
@@ -2108,7 +2140,7 @@ def run_structural_rewrite_session(
     del base_model
     gc.collect()
 
-    # 2b. Lossless basis transformation (untie lm_head + norm absorption + Q/R rotations + perms + fused IKE v2)
+    # 2b. Spectral balancing and lossless basis transformation (untie lm_head + norm absorption + Q/R rotations + perms + fused IKE v2)
     sovereignize_report: dict = {"skipped": True}
     if untie_lm_head or rotate_basis or fuse_projections:
         model, sovereignize_report = sovereignize_model(
@@ -2256,6 +2288,7 @@ def run_structural_rewrite_session(
         "constitution_sha256": constitution.digest(),
         "training_method": "badam_block_wise_full_parameter",
         "blocks": num_blocks,
+        "training_sources": sources,
         "surgery": {
             "layers_before": surgery_report["layers_before"],
             "layers_after": surgery_report["layers_after"],
@@ -2287,6 +2320,8 @@ def run_structural_rewrite_session(
         and reloaded_model.config.num_hidden_layers == surgery_report["layers_after"]
         and reloaded_model.config.intermediate_size == surgery_report["ffn_after"]
         and reloaded_model.config.vocab_size == vocab_report["vocab_after"]
+        and isinstance(reloaded_tok, ByteBPE)
+        and reloaded_tok.digest() == vocab_report["digest"]
     )
     if not ike_roundtrip_ok:
         raise RuntimeError(".ike round-trip verification failed")
@@ -2428,28 +2463,31 @@ def sovereignize_checkpoint(
     out_path: str | Path,
     *,
     target_vocab_size: int = 65536,
+    byte_bpe_path: str | Path | None = None,
     untie_lm_head: bool = True,
     rotate_basis: bool = True,
     fuse_projections: bool = True,
     basis_seed: int = 20260401,
     corpus_texts: list[str] | None = None,
 ) -> dict:
-    """Convert an existing .ike v1 or base model directly into a vocab-pruned, rotated, fused .ike v2 model."""
+    """Convert an existing .ike v1 or base model directly into a native ByteBPE, rotated, fused .ike v2 model."""
     torch, _ = _import_torch()
     from .architecture_surgery import sovereignize_model
     from .native_engine import load_ike_model, load_sovereign_lm, save_ike_model
-    from .vocab_surgery import VocabSurgerySpec, prune_sovereign_vocab
 
     dtype = torch.bfloat16 if hasattr(torch, "bfloat16") else torch.float32
     model, tokenizer = load_sovereign_lm(model_path, device="cpu", dtype=dtype)
     vocab_report = {"skipped": True, "vocab_before": model.config.vocab_size, "vocab_after": model.config.vocab_size}
-    if target_vocab_size > 0 and target_vocab_size < model.config.vocab_size:
-        model, tokenizer, vocab_report = prune_sovereign_vocab(
-            model,
-            tokenizer,
-            corpus_texts=corpus_texts or (),
-            spec=VocabSurgerySpec(target_vocab_size=target_vocab_size),
-        )
+    from .tokenizer import ByteBPE
+    from .byte_transplant import train_byte_bpe, transplant
+    if byte_bpe_path or corpus_texts or not isinstance(tokenizer, ByteBPE):
+        from .manuscripts import commerce_rows
+        if byte_bpe_path:
+            target = ByteBPE.load(byte_bpe_path)
+        else:
+            texts = corpus_texts or (r.text for r in commerce_rows())
+            target = train_byte_bpe(texts, target_vocab_size)
+        model, tokenizer, vocab_report = transplant(model, tokenizer, target)
     sample_seqs = [
         tokenizer.encode("Clear definitions keep serious argument anchored to reality.", add_special_tokens=False),
         tokenizer.encode("def fib(n): return n if n < 2 else fib(n - 1) + fib(n - 2)", add_special_tokens=False),
@@ -2459,7 +2497,7 @@ def sovereignize_checkpoint(
         verification_seqs=sample_seqs,
         seed=basis_seed,
         untie_head=untie_lm_head,
-        rotate_basis=rotate_basis,
+        rotate_basis=rotate_basis and not model.config.fused_projections,
         fuse_projections=fuse_projections,
     )
     info = save_ike_model(
@@ -2470,6 +2508,8 @@ def sovereignize_checkpoint(
         lineage={"vocab_surgery": vocab_report, "basis_sovereignization": sov_report},
     )
     reloaded, _rtok, hdr = load_ike_model(out_path, device="cpu", dtype=dtype, verify_sha256=True)
+    if not isinstance(_rtok, ByteBPE) or _rtok.digest() != tokenizer.digest():
+        raise RuntimeError("ByteBPE round-trip failed")
     del reloaded
     return {
         "ike_binary": info,
@@ -2483,7 +2523,7 @@ def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="ancestor.base_transfer", description="Option A raw -Base LoRA transfer")
     sub = p.add_subparsers(dest="command", required=True)
 
-    ds = sub.add_parser("build-dataset", help="Build verified 12-work + axiom SFT dataset")
+    ds = sub.add_parser("build-dataset", help="Build verified library + axiom SFT dataset")
     ds.add_argument("--source", default="published_library")
     ds.add_argument("--out", required=True)
 
@@ -2526,6 +2566,8 @@ def main(argv=None) -> int:
     rw.add_argument("--grad-accum", type=int, choices=(2, 3, 4), default=2)
     rw.add_argument("--target-layers", type=int, default=26)
     rw.add_argument("--target-ffn", type=int, default=5120)
+    rw.add_argument("--reference-pack", help="Verified IKE shelf SQLite database")
+    rw.add_argument("--byte-bpe", help="Use an existing IKE ByteBPE JSON table")
     rw.add_argument("--target-vocab", type=int, default=65536)
     rw.add_argument("--no-untie-lm-head", action="store_true")
     rw.add_argument("--no-rotate-basis", action="store_true")
@@ -2535,9 +2577,10 @@ def main(argv=None) -> int:
     rw.add_argument("--lr", type=float, default=4e-6)
     rw.add_argument("--max-minutes", type=int, default=18)
 
-    sv = sub.add_parser("sovereignize", help="Prune vocab, rotate orthogonal basis, fuse projections, and export .ike v2")
+    sv = sub.add_parser("sovereignize", help="Transplant ByteBPE, rotate orthogonal basis, fuse projections, and export .ike v2")
     sv.add_argument("--model", required=True)
     sv.add_argument("--out", required=True)
+    sv.add_argument("--byte-bpe", help="Use an existing IKE ByteBPE JSON table")
     sv.add_argument("--target-vocab", type=int, default=65536)
     sv.add_argument("--basis-seed", type=int, default=20260401)
     sv.add_argument("--no-untie-lm-head", action="store_true")
@@ -2591,6 +2634,8 @@ def main(argv=None) -> int:
             grad_accum=args.grad_accum,
             target_intermediate_size=args.target_ffn,
             target_vocab_size=args.target_vocab,
+            byte_bpe_path=args.byte_bpe,
+            reference_pack=args.reference_pack,
             untie_lm_head=not args.no_untie_lm_head,
             rotate_basis=not args.no_rotate_basis,
             fuse_projections=not args.no_fuse_projections,
@@ -2604,6 +2649,7 @@ def main(argv=None) -> int:
             args.model,
             args.out,
             target_vocab_size=args.target_vocab,
+            byte_bpe_path=args.byte_bpe,
             untie_lm_head=not args.no_untie_lm_head,
             rotate_basis=not args.no_rotate_basis,
             fuse_projections=not args.no_fuse_projections,

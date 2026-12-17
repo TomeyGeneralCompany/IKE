@@ -152,14 +152,14 @@ class LiveController(Controller):
 
     def search(self, question):
         query = terms(question)
-        ids = set(re.findall(r"\bWORK-\d+", question.upper()))
+        ids = set(re.findall(r"\b(?:WORK-\d+|REF-[A-Z0-9-]+)", question.upper()))
         query -= {i.lower() for i in ids}
         if not query and not ids:
             return None
-        if hasattr(self, "home") and (not ids or "WORK-012" in ids):
+        if hasattr(self, "home") and (not ids or "WORK-012" in ids or any(i.startswith("REF-") for i in ids)):
             from .manuscripts import rows, rank
             matches = rank(audit.Index([]), question, [r for r in rows(self.home)
-                           if (not ids or r.key.split(":")[0] in ids) and (query or r.key.startswith("WORK-012:¶"))])
+                           if (not ids or r.key.split(":")[0] in ids) and (query or r.key.startswith(("WORK-012:¶","REF-")))])
             if matches and (ids or query & terms(matches[0].text)):
                 row = matches[0]
                 return row.key, row.title, row.text

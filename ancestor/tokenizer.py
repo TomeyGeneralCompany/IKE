@@ -35,6 +35,8 @@ class ByteBPE:
             if not (0 <= a < len(expanded) and 0 <= b < len(expanded)):
                 raise ValueError("Invalid BPE merge table")
             new_id = 256 + idx
+            if len(expanded[a]) + len(expanded[b]) > 65536 or (a,b) in ranks:
+                raise ValueError("Oversized or duplicate ByteBPE merge")
             expanded.append(expanded[a] + expanded[b])
             if (a, b) not in ranks:
                 ranks[(a, b)] = new_id
@@ -180,7 +182,23 @@ class ByteBPE:
 
         return cls(merges)
 
-    def encode(self, text: str) -> list[int]:
+    @property
+    def pad_token_id(self):
+        return self.special_id("<|PAD|>")
+
+    @property
+    def eos_token_id(self):
+        return self.special_id("<|END|>")
+
+    @property
+    def stop_token_ids(self):
+        return frozenset(range(self.base_vocab_size, self.vocab_size))
+
+    def to_json_bytes(self):
+        return json.dumps(self.as_dict(), separators=(",", ":")).encode()
+
+    def encode(self, text: str, add_special_tokens: bool = False) -> list[int]:
+        # Only encode_structured may insert controller delimiters.
         seq = list(text.encode("utf-8"))
         n = len(seq)
         if n < 2 or not self.merges:
@@ -277,7 +295,11 @@ class ByteBPE:
                 raise ValueError(f"Invalid or privileged token in ordinary decode: {token}")
         return b"".join(parts)
 
-    def decode(self, ids: list[int], *, allow_special: bool = False, errors: str = "strict") -> str:
+    def decode(self, ids: list[int], *, allow_special: bool = False, errors: str = "strict",
+               skip_special_tokens: bool = False) -> str:
+        if skip_special_tokens:
+            ids = [i for i in ids if i not in self.stop_token_ids]
+            errors = "replace"  # streaming may end partway through a UTF-8 character
         return self.token_bytes(ids, allow_special=allow_special).decode("utf-8", errors=errors)
 
     def encode_structured(self, sections: list[tuple[str, str]]) -> list[int]:
@@ -301,7 +323,11 @@ class ByteBPE:
 
     @classmethod
     def load(cls, path: str | Path) -> "ByteBPE":
-        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+        return cls.from_json_bytes(Path(path).read_bytes())
+
+    @classmethod
+    def from_json_bytes(cls, data: bytes) -> "ByteBPE":
+        raw = json.loads(data)
         if raw["format"] != 1:
             raise ValueError("Unsupported tokenizer format")
         if tuple(raw["special_tokens"]) != SPECIAL_TOKENS:

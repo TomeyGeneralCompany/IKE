@@ -19,6 +19,10 @@ on:
       - ancestor/controller.py
       - ancestor/remote_checkpoints.py
       - ancestor/tokenizer.py
+      - ancestor/byte_transplant.py
+      - ancestor/reformed_economics.py
+      - ancestor/books/**
+      - ancestor/replay.py
       - ancestor/model.py
       - ancestor/training.py
       - ancestor/diagnostics.py
@@ -45,7 +49,7 @@ jobs:
       ANCESTOR_RESUME: ''
       CHAT_ONLY: ${{ inputs.chat_only || startsWith(github.event.head_commit.message, '[chat-only]') }}
     steps:
-      - name: Checkout original model and all eleven published book texts
+      - name: Checkout original model and all registered published book texts
         uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -66,6 +70,11 @@ jobs:
           set -euo pipefail
           python -m ancestor.public_library --source published_library \
             --data "$RUNNER_TEMP/ancestor-library"
+
+      - name: Install the digest-pinned chat reference library for the rewrite
+        run: |
+          python -m ancestor.install_shelf
+          echo "IKE_REFERENCE_PACK=$GITHUB_WORKSPACE/ancestor/books/sources.db" >> "$GITHUB_ENV"
 
       - name: Prepare stable owner-governed training inputs
         shell: bash
@@ -120,7 +129,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ancestor-trained"
           python -m ancestor.diagnostics --checkpoint "$ANCESTOR_RESUME" --tokenizer "$RUNNER_TEMP/ancestor-inputs/tokenizer.json" --governance "$RUNNER_TEMP/ancestor-inputs/governance.json" --output "$RUNNER_TEMP/ancestor-trained/baseline.json"
 
-      - name: Train original Ancestor sequentially from all eleven works
+      - name: Train original Ancestor sequentially from all registered works
         if: env.CHAT_ONLY != 'true'
         id: train
         shell: bash
@@ -192,6 +201,12 @@ jobs:
           if info["roundtrip_verified"] is not True or model.stat().st_size != info["bytes"]:
               raise SystemExit("Missing or unverified IKE export")
           PY
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          summary = json.loads(Path("option-a-summary.json").read_text())
+          assert summary["vocab_surgery"]["method"] == "ike-byte-bpe-v1"
+          PY
           sha256sum ike-sovereign.ike > ike-sovereign.ike.sha256
 
       - name: Save the verified chat model separately from recovery checkpoints
@@ -202,6 +217,9 @@ jobs:
           path: |
             ${{ runner.temp }}/ancestor-trained/ike-sovereign.ike
             ${{ runner.temp }}/ancestor-trained/ike-sovereign.ike.sha256
+            ${{ runner.temp }}/ancestor-trained/ike-byte-bpe.json
+            ${{ runner.temp }}/ancestor-trained/ike-sovereign-manifest.json
+            ${{ runner.temp }}/ancestor-trained/ike-capability*.json
           compression-level: 0
           retention-days: 2
           if-no-files-found: error

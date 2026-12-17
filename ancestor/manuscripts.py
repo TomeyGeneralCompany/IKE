@@ -55,7 +55,9 @@ def commerce_rows():
 
 
 def rows(home):
+    from .reformed_economics import study_rows
     yield from commerce_rows()
+    yield from study_rows()
     for path in sorted((home / "manuscripts").glob("*.json")):
         doc = json.loads(path.read_text(encoding="utf-8"))
         for i, block in enumerate(doc["blocks"], 1):

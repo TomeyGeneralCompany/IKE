@@ -228,6 +228,30 @@ version is approved until the exact text hash is supplied. Word auto-numbering,
 PDF equations, and typography must be reviewed for fidelity. The dictionary importer requires an explicit headword<TAB>definition
 export. It does NOT silently guess StarDict format or treat metadata as words.
 
+## Native ByteBPE rewrite
+
+The structural rewrite fits IKE's ByteBPE on training text. Pass `--byte-bpe data/tokenizer.json` to reuse a specific table. Every byte has a row. Matching donor tokens transfer directly, and novel pieces start from the mean of their constituent rows. Training then updates the weights. The exported file carries its own merge table and controller tokens.
+
+To convert a checkpoint with your own trained table, run
+
+    python -m ancestor.base_transfer sovereignize --model old.ike --byte-bpe data/tokenizer.json --out native.ike
+
+For continued training, use `python -m ancestor.base_transfer rewrite` with the prepared data and governance paths. The cloud workflow supplies the pinned reference shelf through `IKE_REFERENCE_PACK`. For a local rewrite, pass `--reference-pack ancestor/books/sources.db` after running `python -m ancestor.install_shelf`. The requested step count is a minimum. The planner expands the run for source coverage, domain exercises and equal optimizer blocks. Each run samples passages from every work.
+
+### Adding a study text
+
+Place the English UTF-8 text in `ancestor/books/REF-EXAMPLE.txt`. Add a JSON array entry to `ancestor/books/studies.json` using this structure.
+
+```json
+[{"id":"REF-EXAMPLE","field":"patristics","author":"Author","title":"Edition","sha256":"replace with the normalized text digest"}]
+```
+
+Compute the digest with
+
+    python -c "import hashlib,pathlib; print(hashlib.sha256(pathlib.Path('ancestor/books/REF-EXAMPLE.txt').read_text(encoding='utf-8-sig').encode()).hexdigest())"
+
+Fields include `reformed`, `patristics`, `austrian`, `chicago`, `cybernetics` and `commerce`. Use a distinct ID for each edition. Study passages retain their own references in chat and training. The original owner checkpoint and its tokenizer remain separate.
+
 ## Build original tokenizer
 
     ancestor build-tokenizer --source /path/english-training.txt --source /path/book.txt --output data/tokenizer.json --vocab 8192

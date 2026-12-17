@@ -659,6 +659,35 @@ def fuse_sovereign_projections(model: SovereignLM) -> SovereignLM:
     return model
 
 
+@torch.no_grad()
+def balance_attention_spectra(model, iterations=6):
+    """Balance V and output by reciprocal powers of two, exact in normal binary range."""
+    def estimate(w):
+        w = w.float()
+        v = torch.arange(1, w.size(1)+1, device=w.device, dtype=w.dtype).sin()
+        for _ in range(iterations):
+            v = F.normalize(w.T @ (w @ v), dim=0)
+        return float((w @ v).norm())
+
+    report = []
+    for layer in model.model.layers:
+        a = layer.self_attn
+        proj = a.qkv_proj if a.fused else a.v_proj
+        v = proj.weight[-a._kv_dim:]
+        out = (a.out_proj if a.fused else a.o_proj).weight
+        sv, so = estimate(v), estimate(out)
+        if not math.isfinite(sv+so):
+            raise ValueError("Nonfinite attention weights")
+        exponent = round(0.5*math.log2(so/sv)) if min(sv,so)>0 else 0
+        scale = 2.0**max(-4, min(4, exponent))
+        v.mul_(scale)
+        if proj.bias is not None:
+            proj.bias[-a._kv_dim:].mul_(scale)
+        out.div_(scale)
+        report.append(dict(value_norm=sv, output_norm=so, scale=scale))
+    return report
+
+
 def sovereignize_model(
     model: SovereignLM,
     *,
@@ -689,6 +718,7 @@ def sovereignize_model(
     if untie_head:
         untie_lm_head(model)
 
+    spectra = balance_attention_spectra(model)
     basis_report = None
     if rotate_basis:
         basis_report = apply_sovereign_basis_transform(
@@ -725,6 +755,7 @@ def sovereignize_model(
     down0_cos = float(F.cosine_similarity(ref_down0_sample.reshape(1, -1), new_down0_sample.reshape(1, -1)).item())
 
     report = {
+        "attention_spectra": spectra,
         "basis_transform": basis_report,
         "fused_projections": bool(model.config.fused_projections),
         "untied_lm_head": not model.config.tie_word_embeddings,

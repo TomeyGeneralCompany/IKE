@@ -62,6 +62,8 @@ def _probe_sdpa_gqa() -> bool:
         return False
 
 
+from .tokenizer import ByteBPE
+
 _SDPA_SUPPORTS_GQA = _probe_sdpa_gqa()
 
 
@@ -944,7 +946,7 @@ def _from_ike_v2_key(name: str) -> str:
 
 def save_ike_model(
     model: SovereignLM,
-    tokenizer: SovereignTokenizer,
+    tokenizer: SovereignTokenizer | ByteBPE,
     out_path: str | Path,
     *,
     dtype: torch.dtype | None = None,
@@ -953,6 +955,9 @@ def save_ike_model(
     """Save config, embedded tokenizer, and all weights into one SHA-256-verified `.ike` file."""
     dest = Path(out_path)
     dest.parent.mkdir(parents=True, exist_ok=True)
+    if isinstance(tokenizer, ByteBPE):
+        if (tokenizer.vocab_size, tokenizer.eos_token_id) != (model.config.vocab_size, model.config.eos_token_id):
+            raise ValueError("ByteBPE vocabulary or EOS mismatch")
     tok_blob = zlib.compress(tokenizer.to_json_bytes(), level=6)
     use_v2 = bool(getattr(model.config, "fused_projections", False))
     fmt_ver = IKE_FORMAT_VERSION_V2 if use_v2 else IKE_FORMAT_VERSION
@@ -988,6 +993,7 @@ def save_ike_model(
         "config": asdict(model.config),
         "lineage": lineage or {},
         "tokenizer": {
+            "kind": "ike-byte-bpe-v1" if isinstance(tokenizer, ByteBPE) else "legacy-bpe",
             "encoding": "zlib-json",
             "offset": 0,
             "nbytes": len(tok_blob),
@@ -1062,11 +1068,23 @@ def load_ike_model(
         tok_meta = header["tokenizer"]
         fh.seek(payload_base + int(tok_meta["offset"]))
         tok_raw = zlib.decompress(fh.read(int(tok_meta["nbytes"])))
-        tokenizer = SovereignTokenizer.from_json_bytes(
-            tok_raw,
-            eos_token_id=int(tok_meta.get("eos_token_id", header["config"].get("eos_token_id", 151643))),
-            stop_token_ids=tuple(int(x) for x in tok_meta.get("stop_token_ids", [])),
-        )
+        kind = tok_meta.get("kind", "legacy-bpe")
+        if kind == "ike-byte-bpe-v1":
+            tokenizer = ByteBPE.from_json_bytes(tok_raw)
+            if (tokenizer.vocab_size != header["config"]["vocab_size"]
+                    or tokenizer.eos_token_id != header["config"]["eos_token_id"]
+                    or tokenizer.eos_token_id != tok_meta["eos_token_id"]
+                    or sorted(tokenizer.stop_token_ids) != tok_meta["stop_token_ids"]):
+                raise ValueError("Invalid embedded ByteBPE metadata")
+        elif kind == "legacy-bpe":
+            tokenizer = SovereignTokenizer.from_json_bytes(
+                tok_raw,
+                eos_token_id=int(tok_meta.get("eos_token_id", header["config"].get("eos_token_id", 151643))),
+                stop_token_ids=tuple(int(x) for x in tok_meta.get("stop_token_ids", [])),
+            )
+    
+        else:
+            raise ValueError(f"Unknown IKE tokenizer {kind}")
 
         cfg = SovereignConfig.from_dict(header["config"])
         if dtype is None:
@@ -1162,7 +1180,7 @@ def load_sovereign_lm(
 
 def save_sovereign_lm(
     model: SovereignLM,
-    tokenizer: SovereignTokenizer,
+    tokenizer: SovereignTokenizer | ByteBPE,
     out_path: str | Path,
     *,
     dtype: torch.dtype | None = None,
@@ -1233,7 +1251,7 @@ def _sample_next_token(
 
 def stream_generate(
     model: SovereignLM,
-    tokenizer: SovereignTokenizer,
+    tokenizer: SovereignTokenizer | ByteBPE,
     prompt_ids: list[int],
     *,
     kv_cache: StaticKVCache | None = None,
@@ -1277,7 +1295,12 @@ def stream_generate(
                     stats["stopped_by"] = "eos"
                     break
                 generated.append(next_id)
-                full_text = tokenizer.decode(generated, skip_special_tokens=True)
+                if isinstance(tokenizer, ByteBPE):
+                    # Wait for a complete UTF-8 code point before emitting a delta.
+                    import codecs
+                    full_text = codecs.utf_8_decode(tokenizer.token_bytes(generated), "replace", False)[0]
+                else:
+                    full_text = tokenizer.decode(generated, skip_special_tokens=True)
                 hit_stop = False
                 for s in stop_strings:
                     if s and s in full_text:
@@ -1311,7 +1334,7 @@ def stream_generate(
 
 def generate_text(
     model: SovereignLM,
-    tokenizer: SovereignTokenizer,
+    tokenizer: SovereignTokenizer | ByteBPE,
     prompt_ids: list[int],
     *,
     kv_cache: StaticKVCache | None = None,

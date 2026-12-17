@@ -65,7 +65,10 @@ class TestBaseTransferDatasetAndGuards(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             out = Path(td) / "dataset"
             manifest = build_owner_sft_dataset(REPO_ROOT / "published_library", out)
-            self.assertEqual(manifest["documents"], 12)
+            from ancestor.public_library import PUBLISHED_SOURCES
+            from ancestor.reformed_economics import studies
+            expected = {entry[0] for entry in PUBLISHED_SOURCES} | {"WORK-012"} | {r[0] for r in studies()}
+            self.assertEqual(manifest["documents"], len(expected))
             self.assertGreater(manifest["train_examples"], 1000)
             self.assertGreater(manifest["val_examples"], 50)
             self.assertGreater(manifest["qa_examples"], 500)
@@ -73,7 +76,7 @@ class TestBaseTransferDatasetAndGuards(unittest.TestCase):
 
             train_lines = (out / "owner_sft_train.jsonl").read_text(encoding="utf-8").splitlines()
             actual = {json.loads(line)["source_id"].split(":")[0] for line in train_lines}
-            self.assertTrue({f"WORK-{i:03d}" for i in range(1,13)} <= actual)
+            self.assertTrue(expected <= actual)
             sample_records = [json.loads(line) for line in train_lines[:200]]
             # Confirm zero corporate AI disclaimers leaked into owner training targets
             for rec in sample_records:

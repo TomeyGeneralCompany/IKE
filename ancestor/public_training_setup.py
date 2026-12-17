@@ -35,8 +35,9 @@ def prepare(data_root: str | Path, output: str | Path) -> dict:
     corpus = Corpus(data_root)
     documents = corpus.db.execute(
         "SELECT id,exact_text_sha FROM documents ORDER BY id").fetchall()
-    if [x[0] for x in documents] != [f"WORK-{i:03d}" for i in range(1,12)]:
-        raise ValueError("Expected all eleven owner-authored works before preparation")
+    from .public_library import PUBLISHED_SOURCES
+    if not documents or {x[0] for x in documents} != {entry[0] for entry in PUBLISHED_SOURCES}:
+        raise ValueError("Expected all registered owner-authored works before preparation")
     output.mkdir(parents=True,exist_ok=True)
     constitution_path = output/"governance.json"
     if constitution_path.exists():

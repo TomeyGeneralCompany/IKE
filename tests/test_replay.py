@@ -24,7 +24,7 @@ class TestReplay(unittest.TestCase):
             ids = [r["source_id"].split(":")[0] for r in rows[i:i + 4]]
             self.assertTrue({"MBPP", "GSM8K", "SQUAD"} <= set(ids))
         with self.assertRaises(ValueError):
-            make(works[1:])
+            make([])
 
     def test_training_examples_are_parsed_without_execution(self):
         code = [{"task_id": 520, "text": "Compute a cube", "code": "def cube(x): return x ** 3"},
@@ -75,3 +75,45 @@ class TestReplay(unittest.TestCase):
         self.assertEqual(requested_sentences("Use 2 sentences."), 2)
         self.assertIsNone(requested_sentences("Tell me a story."))
         self.assertEqual(sentence_count("Pi is about 3.14. Why?"), 2)
+
+
+class TestExpandingLibrary(unittest.TestCase):
+    def test_dynamic_coverage(self):
+        from ancestor.replay import plan_steps
+        for size in [1,10,11,12,13,40,130]:
+            books = [dict(source_id=f"WORK-{i}:P",kind="continuation") for i in range(size)]
+            steps = plan_steps(books,24,6)
+            self.assertEqual(steps%6,0)
+            core = dict(source_id="CONSTITUTION:a")
+            rows = schedule(books,[core],[[{}],[{}],[{}]],123,2*steps)
+            self.assertIn(core,rows)
+            self.assertTrue(all(b in rows for b in books))
+
+    def test_study_manifest_and_shelf_identity(self):
+        import hashlib, sqlite3
+        from ancestor.reformed_economics import training_rows,study_rows,shelf_rows
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            body = "An example about exchange and the price of steel."
+            key = "REF-EXCHANGE"
+            (root/(key+".txt")).write_text(body)
+            entry = dict(id=key,author="Author",title="Study",field="austrian",
+                         sha256=hashlib.sha256(body.encode()).hexdigest())
+            (root/"studies.json").write_text(json.dumps([entry]))
+            row = next(study_rows(root))
+            self.assertEqual(row.key,next(training_rows(root))["source_id"])
+            self.assertEqual(row.text,body)
+            (root/(key+".txt")).write_text("Changed")
+            with self.assertRaises(ValueError):
+                list(training_rows(root))
+            db = sqlite3.connect(root/"sources.db")
+            db.executescript("CREATE TABLE books(id,title,digest); CREATE TABLE passages(doc,ref,body);")
+            db.execute("INSERT INTO books VALUES(?,?,?)",(key,"Frank Knight — Test",hashlib.sha256((body+"\n").encode()).hexdigest()))
+            db.execute("INSERT INTO passages VALUES(?,?,?)",(key,row.key,body))
+            db.commit()
+            self.assertEqual(next(shelf_rows(root/"sources.db"))["field"],"chicago")
+            db.execute("UPDATE passages SET body='tampered'")
+            db.commit()
+            db.close()
+            with self.assertRaises(ValueError):
+                list(shelf_rows(root/"sources.db"))

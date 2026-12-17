@@ -79,21 +79,36 @@ def public_records(folder):
     return code, math, english
 
 
+def plan_steps(works, requested, blocks):
+    """Allow one full library pass, with a governance slot in every dozen batches."""
+    n = len({r["source_id"].split(":")[0] for r in works if r["kind"] == "continuation"})
+    if not n or requested < 1 or blocks < 1:
+        raise ValueError("Missing training works or invalid scheduling dimensions")
+    minimum = 2 * (n + (n+10)//11)
+    return ((max(minimum, requested)+blocks-1)//blocks)*blocks
+
+
 def schedule(works, core, public, seed, count):
     rng = random.Random(seed)
     groups = {}
     for row in works:
-        if row["kind"] == "continuation":
+        if row["kind"] == "continuation" or row["source_id"].startswith("REF-"):
             groups.setdefault(row["source_id"].split(":")[0], []).append(row)
-    if len(groups) != 11 or not all(public) or not core or count < 48:
-        raise ValueError("Need 11 works, governing examples, all three public training sets and 48+ samples")
+    if (not groups or len(public) != 3 or not all(public) or not core
+            or count < 2 * plan_steps(works, 1, 1)):
+        raise ValueError("Need capacity for every work, governing examples and three public sets")
     for pool in public:
         rng.shuffle(pool)
     docs = sorted(groups)
     rng.shuffle(docs)
     rows = []
+    cursor = 0
     for i in range((count + 3) // 4):
-        owner = rng.choice(core) if i % 12 == 11 else rng.choice(groups[docs[i % 12]])
+        if i % 12 == 0:
+            owner = rng.choice(core)
+        else:
+            owner = rng.choice(groups[docs[cursor % len(docs)]])
+            cursor += 1
         batch = [owner] + [pool[i % len(pool)] for pool in public]
         rng.shuffle(batch)
         rows.extend(batch)

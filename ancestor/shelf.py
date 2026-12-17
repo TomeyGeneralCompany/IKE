@@ -113,7 +113,9 @@ def train(db):
 def build():
     from .public_library import import_published_library
     from .corpus import Corpus
-    from .manuscripts import rows
+    from .manuscripts import commerce_rows
+    from .reformed_economics import studies, paragraphs
+    from .public_library import PUBLISHED_SOURCES
     from tempfile import TemporaryDirectory
     from concurrent.futures import ThreadPoolExecutor
     PACK.unlink(missing_ok=True)
@@ -136,7 +138,11 @@ def build():
         for key,title in c.db.execute("select id,title from documents order by id").fetchall():
             add(key,title,"",c.db.execute("select id,exact_text from records where document_id=? and kind='paragraph' order by id",(key,)))
         c.db.close()
-        add("WORK-012","On the Communal Nature of Commerce","",((r.key,r.text) for r in rows(Path(home))))
+        add("WORK-012","On the Communal Nature of Commerce","",((r.key,r.text) for r in commerce_rows()))
+    study_count=0
+    for key,title,field,body in studies():
+        add(key,title,"",((f"{key}:P{n}",text) for n,text in paragraphs(body)))
+        study_count+=1
     with ThreadPoolExecutor(4) as pool:
         tasks={key:pool.submit(download,key) for key in BOOKS}
         for key,t in tasks.items():
@@ -157,7 +163,7 @@ def build():
         add(name,"W. J. Torrance Kirby — "+title+" (excerpt)",MCGILL+slug+".pdf",[(name+":excerpt",excerpts[i])])
     count=db.execute("select count(*) from books").fetchone()[0]
     print("Total sources",count)
-    assert count==12+len(BOOKS)+len(KIRBY), "Incomplete research collection"
+    assert count==len(PUBLISHED_SOURCES)+1+study_count+len(BOOKS)+len(KIRBY), "Incomplete research collection"
     db.commit()
     train(db)
     db.close()

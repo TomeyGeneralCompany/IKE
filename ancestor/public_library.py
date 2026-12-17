@@ -1,4 +1,4 @@
-"""Load all eleven owner-authorized published manuscript text extractions.
+"""Load all registered owner-authorized published manuscript text extractions.
 
 Unlike the owner's original DOCX/PDF files, these UTF-8 texts are *extractions*.
 They are made publicly available by explicit authorization. This loader checks
@@ -51,9 +51,9 @@ def git_blob_sha(raw: bytes) -> str:
 
 
 def import_published_library(source_root: str | Path, data_root: str | Path) -> dict:
-    """Import all eleven published extractions; fail without their full exact content."""
+    """Import all registered published extractions; fail without their full exact content."""
     source_root, data_root = Path(source_root), Path(data_root)
-    if len(PUBLISHED_SOURCES) != 11 or len({s[0] for s in PUBLISHED_SOURCES}) != 11:
+    if not PUBLISHED_SOURCES or len({s[0] for s in PUBLISHED_SOURCES}) != len(PUBLISHED_SOURCES):
         raise ValueError("Published library manifest is incomplete or duplicated")
     verified = []
     for document_id, title, parts, expected_blobs in PUBLISHED_SOURCES:

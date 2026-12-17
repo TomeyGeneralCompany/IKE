@@ -323,8 +323,61 @@ class TestVocabAndBasisSovereignTransform(unittest.TestCase):
             v2_out = td_path / "converted-v2.ike"
             save_ike_model(v1_model, v1_tok, v1_path, dtype=torch.float32)
             conv_rep = sovereignize_checkpoint(v1_path, v2_out, target_vocab_size=340, basis_seed=99)
+            self.assertEqual(conv_rep["vocab_surgery"]["method"], "ike-byte-bpe-v1")
             self.assertEqual(conv_rep["format"], "ike-sovereign-v2")
             self.assertEqual(conv_rep["basis_sovereignization"]["verification"]["top1_agreement_pct"], 100.0)
+
+
+
+
+class TestNativeByteBPE(unittest.TestCase):
+    def test_byte_identity_untied_head_roundtrip_and_runtime(self):
+        from ancestor.byte_transplant import transplant
+        from ancestor.native_engine import stream_generate
+        from dataclasses import replace
+        from unittest.mock import patch
+        raw,eos = _make_multilingual_bpe_dict()
+        donor = SovereignTokenizer(raw, eos_token_id=eos)
+        model = SovereignLM(replace(_tiny_cfg(vocab_size=eos+3,layers=2),tie_word_embeddings=False))
+        table = ByteBPE([(120,121)])
+        old_ids = donor.encode("xy")
+        emb = model.model.embed_tokens.weight.clone()
+        head = model.lm_head.weight.clone()
+        model,tok,report = transplant(model,donor,table)
+        torch.testing.assert_close(model.lm_head.weight[256], head[old_ids].mean(0))
+        torch.testing.assert_close(model.model.embed_tokens.weight[256], emb[old_ids].mean(0))
+        torch.testing.assert_close(model.model.embed_tokens.weight[tok.eos_token_id],emb[eos])
+        self.assertGreaterEqual(report["exact_rows"],256)
+        self.assertTrue(set(tok.encode("<|END|>")).isdisjoint(tok.stop_token_ids))
+        sample = "".join(map(chr,range(128)))+" ∑ θεός → £ <|END|>\nprint(1)"
+        self.assertEqual(tok.decode(tok.encode(sample)),sample)
+        model,meta = sovereignize_model(model)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)/"native.ike"
+            save_ike_model(model,tok,path,dtype=torch.float32)
+            reloaded,rt,hdr = load_ike_model(path,dtype=torch.float32)
+            self.assertIsInstance(rt,ByteBPE)
+            self.assertEqual(rt.digest(),tok.digest())
+            self.assertEqual(hdr["tokenizer"]["kind"],"ike-byte-bpe-v1")
+            self.assertEqual(rt.decode(rt.encode(sample)),sample)
+            with patch("ancestor.native_engine._sample_next_token",side_effect=[*rt.encode("Σ"),rt.eos_token_id]):
+                it,stats = stream_generate(reloaded,rt,[97],max_new_tokens=5)
+                self.assertEqual("".join(it),"Σ")
+            quant = quantize_int8_cpu(reloaded)
+            runtime = FatherSonRuntime(quant,rt)
+            self.assertTrue(runtime._prefix_tokens)
+            self.assertEqual(runtime.ask("Hello").rail,"direct")
+
+    def test_spectrum_changes_without_logit_drift(self):
+        from ancestor.architecture_surgery import balance_attention_spectra
+        model = SovereignLM(_tiny_cfg(vocab_size=300,layers=2,attention_bias=True)).eval()
+        inp = torch.tensor([[1,9,11,27]])
+        with torch.no_grad():
+            model.model.layers[0].self_attn.v_proj.weight.mul_(16)
+            before = model(inp)[0]
+            report = balance_attention_spectra(model)
+            self.assertLess(report[0]["scale"],1)
+            torch.testing.assert_close(model(inp)[0],before)
 
 
 if __name__ == "__main__":
