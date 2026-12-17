@@ -3,6 +3,7 @@ from dataclasses import dataclass,field
 import re,time
 from urllib.parse import urlsplit
 from . import research,routing
+from .categorizer import SOCIAL_CATEGORIES, categorize
 from .evidence import words,Record,conflict,contradictions
 from .synthesis import issue
 
@@ -51,20 +52,23 @@ class Memory:
         state=cls()
         for q,answer in turns:
             rows=[Record(m[6],"\n".join(m.group(2,3,4,5)),m[1]) for m in CITATION.finditer(answer)]
+            q_cat = categorize(q, [("_", "_")])
+            is_more = bool(MORE.match(q)) or q_cat.category == "followup_elaborate"
+            is_obj = bool(OBJECT.match(q)) or q_cat.category == "followup_challenge"
+            is_cite = bool(CITE.match(q)) or q_cat.category == "followup_citation"
             if not rows:
-                if not (MORE.match(q) or CITE.match(q) or OBJECT.match(q) or
-                        re.match(r"(?i)^(thanks|thank you|ok|hi|hey|good morning)\b",q)):
+                if not (is_more or is_cite or is_obj or q_cat.category in SOCIAL_CATEGORIES):
                     state=cls()
                 continue
             q=routing.OFFLINE.sub("",q)
-            if not (MORE.match(q) or OBJECT.match(q) or CITE.match(q)):
+            if not (is_more or is_obj or is_cite):
                 request=research.COMMAND.fullmatch(q)
                 topic=request[2] if request else routing.topic(q) or public_question(q)
                 state=cls(topic=topic,offline=bool(routing.OFFLINE.match(q)))
-            if OBJECT.match(q):
+            if is_obj:
                 state.objections.append(q)
                 state.disputed.append(state.conclusion)
-            if not CITE.match(q):
+            if not is_cite:
                 state.conclusion=answer.split("\n\n")[0][:600]
                 for line,index in re.findall(r"([^\n]+?[.!?]) \[(\d+)\]",state.conclusion):
                     if 0<int(index)<=len(rows):
@@ -190,11 +194,13 @@ def verify(text,rows):
 
 def answer(topic,question,turns,generate,cancelled,online=True):
     memory=Memory.read(turns)
-    challenge=bool(OBJECT.match(question))
-    more=bool(MORE.match(question))
-    if not (challenge or more or CITE.match(question)):
+    q_cat=categorize(question, turns or [("_", "_")])
+    challenge=bool(OBJECT.match(question)) or q_cat.category == "followup_challenge"
+    more=bool(MORE.match(question)) or q_cat.category == "followup_elaborate"
+    is_cite=bool(CITE.match(question)) or q_cat.category == "followup_citation"
+    if not (challenge or more or is_cite):
         memory=Memory()
-    if CITE.match(question) and memory.evidence:
+    if is_cite and memory.evidence:
         return "These are the passages I used.","Prior evidence",tuple(memory.evidence[-4:]),[]
     if not online:
         rows,missing,queries=memory.evidence[-4:],[],[]

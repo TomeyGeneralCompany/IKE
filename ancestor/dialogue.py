@@ -1,25 +1,28 @@
 """Resolve short conversational replies against the current conversation only."""
 import re
+from .categorizer import categorize
 from .evidence import words
-
-MORE = re.compile(r"(?:please )?(?:(?:can|could|would) you )?(?:elaborate(?: on (?:that|this))?|tell me more(?: about that)?|expand(?: on that)?|go on|continue|why|how so|explain(?: that| further| more)?|say more|give me more detail|what do you mean)(?: please)?", re.I)
-OBJECTION = re.compile(r"(?:how|why|what).{0,110}\b(?:related|relevant|do with|relate|connection|connect)\b|(?:that|this)(?:'s| is) (?:irrelevant|unrelated|off topic)", re.I)
 
 
 def followup(question, turns):
-    def kind(text):
-        q = text.strip().rstrip("!?. ").strip()
-        if OBJECTION.fullmatch(q) or (OBJECTION.match(q) and re.search(r"\b(?:that|this|question|prior|previous|asked|you)\b", q, re.I)):
+    def kind(text, prior_turns):
+        # Evaluate in conversation context so deictic follow-ups classify accurately by word order.
+        ctx_turns = prior_turns if prior_turns else (("_", "_"),)
+        cat = categorize(text, ctx_turns)
+        if cat.category == "followup_challenge":
             return "challenge"
-        if MORE.fullmatch(q):
+        if cat.category == "followup_elaborate":
             return "more"
-    intent = kind(question)
+        return None
+
+    intent = kind(question, turns)
     if not intent:
         return None
     seen = []
-    for previous, answer in reversed(turns):
+    for idx in range(len(turns) - 1, -1, -1):
+        previous, answer = turns[idx]
         seen.append(answer)
-        if not kind(previous):
+        if not kind(previous, turns[:idx]):
             return intent, previous, "\n".join(seen)
     return intent, "", ""
 

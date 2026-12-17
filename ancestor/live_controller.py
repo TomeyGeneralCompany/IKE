@@ -77,6 +77,7 @@ def terms(text):
     return set(re.findall(r"\b[\w'-]{3,}\b", text.casefold())) - STOP
 
 
+from .categorizer import categorize, generate_social_response
 from .conversation import conversation
 
 
@@ -175,10 +176,15 @@ class LiveController(Controller):
             from . import routing
             offline=bool(routing.OFFLINE.match(original))
             raw=routing.OFFLINE.sub("",original,count=1)
-            reply, question = conversation(raw, turns)
+            cat = categorize(raw, turns)
+            reply = generate_social_response(cat, turns)
+            question = "" if reply is not None else cat.payload
             from . import inquiry
             memory=inquiry.Memory.read(turns)
-            revisit=bool(memory.topic and (inquiry.MORE.match(question) or inquiry.OBJECT.match(question) or inquiry.CITE.match(question)))
+            revisit=bool(memory.topic and (
+                cat.category in {"followup_elaborate", "followup_challenge", "followup_citation"}
+                or inquiry.MORE.match(question) or inquiry.OBJECT.match(question) or inquiry.CITE.match(question)
+            ))
             from .dialogue import followup
             follow = None if reply or revisit else followup(question, turns)
             if follow:
@@ -216,7 +222,7 @@ class LiveController(Controller):
             from .reading import authors, support, lookup
             request = research.COMMAND.fullmatch(question)
             online = not offline and getattr(self,"online",False)
-            topic = routing.topic(question) if online and not (request or result or number or audit.supplied(question)) else ""
+            topic = routing.topic(question) if online and cat.response_plan.allow_web and not (request or result or number or audit.supplied(question)) else ""
             web,web_mode=(),""
             queries=[]
             study=memory.topic if revisit else ""
@@ -235,7 +241,7 @@ class LiveController(Controller):
                 web_mode,web=routing.collect(topic,cancelled)
                 if cancelled():
                     return
-            doctrine = None if request or result or web or audit.supplied(question) or authors(question) else foundations.position(self, question, follow)
+            doctrine = None if request or result or web or not cat.response_plan.allow_library or audit.supplied(question) or authors(question) else foundations.position(self, question, follow)
             if doctrine:
                 result, path = doctrine
                 mode = "Governing premises"
@@ -268,7 +274,7 @@ class LiveController(Controller):
                 web=()
             elif not result and topic and not web and (routing.CURRENT.search(question) or routing.LOOKUP.match(question)):
                 result,mode="I couldn’t verify that online. Try a more specific search or send a public link.","Web unavailable"
-            elif not result and number is None and audit.requires_review(question):
+            elif not result and number is None and (cat.response_plan.allow_library or audit.supplied(question) or authors(question)) and audit.requires_review(question):
                 result, mode, path = audit.review(question, self, generate, cancelled, follow)
                 if mode == "Source context":
                     from .synthesis import explain, causal_answer
@@ -295,7 +301,7 @@ class LiveController(Controller):
                     result, mode = None, "Unverified draft"
                 elif path:
                     result += "\n\n" + "\n\n".join(row.render() for row in path)
-            if not result and online and not topic and not number and not audit.supplied(question) and not authors(question):
+            if not result and online and cat.response_plan.allow_web and not topic and not number and not audit.supplied(question) and not authors(question):
                 extra=inquiry.public_question(question)
                 if extra and mode=="Unverified draft":
                     topic=extra
@@ -323,6 +329,8 @@ class LiveController(Controller):
                 key, title, sentence = evidence
                 prompt = f"Copy this exact passage without commentary.\n{sentence}\nQuestion: {question}"
                 mode = "Exact local excerpt"
+            elif number is None and cat.response_plan.prompt_directive:
+                prompt = f"{question}\n{cat.response_plan.prompt_directive}"
             while not result and attempts < 2:
                 if cancelled():
                     return
@@ -334,7 +342,7 @@ class LiveController(Controller):
                 tokens += metrics["tokens_generated"]
                 if cancelled():
                     return
-                if not evidence and number is None and not re.search(r"\b(code|python|javascript|json|sql)\b", question, re.I):
+                if not evidence and number is None and cat.category != "coding_technical" and not re.search(r"\b(code|python|javascript|json|sql)\b", question, re.I):
                     answer = foundations.review_prose(question, answer, metrics)
                     if not answer:
                         prompt = question + "\nAnswer directly from the governing premises. Give one complete sentence."
@@ -349,7 +357,7 @@ class LiveController(Controller):
                         result = number
                     else:
                         prompt = f"{question}\nRecalculate independently. Return just the integer."
-                elif CITATION.search(answer) and not re.search(r"\b(python|code|javascript)\b", question, re.I):
+                elif CITATION.search(answer) and cat.category != "coding_technical" and not re.search(r"\b(python|code|javascript)\b", question, re.I):
                     # A model-generated reference alone cannot substantiate an assertion.
                     prompt = question + "\nRemove unsupported citations. If evidence is required, say you cannot verify it."
                 elif any(OPS[op.lower()](int(a), int(b)) != int(c)
@@ -371,11 +379,14 @@ class LiveController(Controller):
                 return
             if topic and not web_mode.startswith("Web") and web_mode!="Conflicting sources" and mode!="Web unavailable":
                 result+="\n\nI couldn’t reach a matching web source. This answer uses local material."
-            self.ledger.append(dict(type="CHAT_REVIEW", review=mode, attempts=attempts,
+            self.ledger.append(dict(type="CHAT_REVIEW", review=mode, category=cat.category,
+                                    category_family=cat.family, attempts=attempts,
                                     source_id=evidence[0] if evidence else None,
                                     sources=[row.key for row in path]))
             elapsed = max(time.perf_counter() - start, 1e-6)
-            stats.update(search_count=len(queries),web_lookup=bool(topic), review=mode, attempts=attempts, sources=[row.key for row in path], tokens_generated=tokens,
+            stats.update(category=cat.category, category_family=cat.family,
+                         category_confidence=cat.confidence, response_strategy=cat.response_plan.strategy,
+                         search_count=len(queries),web_lookup=bool(topic), review=mode, attempts=attempts, sources=[row.key for row in path], tokens_generated=tokens,
                          ttft_ms=round(elapsed * 1000, 2), elapsed_s=elapsed,
                          tok_per_sec=round(tokens / elapsed, 2), stopped_by="controller")
             yield result
