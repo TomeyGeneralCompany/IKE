@@ -107,3 +107,36 @@ class DesktopTest(unittest.TestCase):
         self.assertTrue(self.app.chat.get())
         self.assertTrue(self.app.loaded)
         self.assertEqual(self.calls, [("installed.ike", False)])
+
+    def test_loading_message_and_queue(self):
+        app = self.app
+        app.load("local.ike")
+        self.assertIn("Opening your local model",app.log.get("1.0","end"))
+        app.entry.insert("end","hi")
+        app.submit()
+        self.wait()
+        self.assertEqual(self.calls[-1], ("hi", None))
+        self.assertIn("Hello world", app.log.get("1.0","end"))
+
+    def test_failed_load_retry(self):
+        with TemporaryDirectory() as home, patch("pathlib.Path.home", return_value=Path(home)):
+            app = self.app
+            app.load("bad.ike")
+            self.wait()
+            self.assertEqual(app.send.cget("text"),"Retry")
+            self.assertTrue((Path(home)/".ike/startup.log").exists())
+            app.send.invoke()
+            self.wait()
+            self.assertEqual(self.calls.count(("bad.ike",False)),2)
+
+    def test_cache_discovery(self):
+        from ancestor.desktop import installed_model
+        with TemporaryDirectory() as home, patch("pathlib.Path.home", return_value=Path(home)):
+            old = Path(home)/".ike/models/ike-sovereign.ike"
+            new = old.parent/"v2-preview"/old.name
+            self.assertIsNone(installed_model())
+            new.parent.mkdir(parents=True)
+            old.touch()
+            self.assertEqual(installed_model(),old)
+            new.touch()
+            self.assertEqual(installed_model(),new)

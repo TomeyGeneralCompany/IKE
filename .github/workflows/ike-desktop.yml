@@ -57,6 +57,7 @@ jobs:
       - name: Test and archive Linux application with executable permissions
         if: runner.os == 'Linux'
         run: |
+          xvfb-run -a python -m unittest discover -s tests -p test_desktop.py -v
           xvfb-run -a dist/IKE/IKE --smoke-test
           dist/IKE/IKE --research-test
           tar -C dist -czf IKE-Linux.tar.gz IKE
@@ -78,7 +79,7 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
-      TAG: ike-desktop-v2-reasoning
+      TAG: ike-desktop-v2-startup
     steps:
       - name: Publish verified desktop builds using the existing preview model
         run: |
@@ -100,7 +101,7 @@ jobs:
           The controller reviews private drafts before display. It checks simple integer arithmetic, single-symbol implication chains and exact excerpts from twelve local works. A matching excerpt does not prove a conclusion. Questions use local retrieval and citation checking. Explicit facts, conjunctions, simple class rules and implications support cited deductions. Conflicts or missing evidence can block answers. Creative writing, chat and code remain unverified. Use /research followed by a topic for online search or /pdf followed by an HTTPS URL to save a page. Text PDFs and metadata are saved in ~/.ike/research. Search offline with /archive followed by a topic.
           Review metadata is stored in ~/.ike/reviews.jsonl without chat text.
           NOTES
-          gh release create "$TAG" --target main --prerelease --title "IKE Desktop v2 • Reasoning preview" --notes-file notes.md IKE-Windows.zip IKE-Linux.tar.gz SHA256SUMS.txt
+          gh release create "$TAG" --target main --prerelease --title "IKE Desktop v2 • Startup repair" --notes-file notes.md IKE-Windows.zip IKE-Linux.tar.gz SHA256SUMS.txt
 
   first-launch:
     needs: publish
@@ -110,7 +111,7 @@ jobs:
     steps:
       - name: Download public Linux desktop without credentials
         run: |
-          url=https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-reasoning
+          url=https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-startup
           curl -fsSL --retry 3 "$url/IKE-Linux.tar.gz" -o IKE-Linux.tar.gz
           curl -fsSL --retry 3 "$url/SHA256SUMS.txt" | grep '  IKE-Linux.tar.gz$' | sha256sum -c -
           tar -xzf IKE-Linux.tar.gz

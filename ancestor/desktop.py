@@ -1,5 +1,7 @@
 """Local IKE desktop console. Torch is loaded only after a model is selected."""
 import argparse
+import time
+import traceback
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Event, Thread
@@ -8,19 +10,32 @@ from tkinter import filedialog, messagebox, ttk
 from tkinter.scrolledtext import ScrolledText
 
 
-def load_runtime(filename, int8):
+def installed_model():
+    from .model_store import cache_path
+    target = cache_path()
+    for path in (target, target.parent.parent / target.name):
+        if path.is_file():
+            return path
+    return None
+
+
+def load_runtime(filename, int8, report=lambda text: None):
     path = Path(filename).expanduser()
     if not path.is_file() or path.suffix.lower() != ".ike":
         raise ValueError("Choose a local .ike model file.")
+    report("Starting the local engine…")
     from .father_son import FatherSonRuntime
     from .native_engine import load_ike_model, quantize_int8_cpu
     from .training import configure_cpu_threads, resolve_device
 
     configure_cpu_threads()
     device = resolve_device("cpu" if int8 else "auto")
+    report("Checking and loading the model weights…")
     model, tokenizer, _ = load_ike_model(path, device=device)
     if int8:
+        report("Preparing the weights for CPU INT8…")
         model = quantize_int8_cpu(model, inplace=True)
+    report("Opening the source library and starting the controller…")
     return FatherSonRuntime.live(model, tokenizer), str(device)
 
 
@@ -56,16 +71,19 @@ def worker(jobs, results, stop, loader):
         try:
             if kind == "load":
                 runtime = None
+                def report(message):
+                    results.put(("progress", message))
                 if text is None or str(text).lower().endswith(".zip"):
                     from .model_store import cache_path, fetch, install
-                    def report(message):
-                        results.put(("progress", message))
                     if text is None:
                         text = fetch(report, stop)
                     else:
                         report("Verifying local model archive…")
                         text = install(Path(text), cache_path())
-                runtime, device = loader(str(text), option)
+                if loader is load_runtime:
+                    runtime, device = loader(str(text), option, report)
+                else:
+                    runtime, device = loader(str(text), option)
                 results.put(("ready", f"{Path(text).name}   /   {device.upper()}" +
                              (" INT8" if option else "") +
                              ("   /   Controller active" if getattr(runtime, "controller", None) else "")))
@@ -93,6 +111,13 @@ def worker(jobs, results, stop, loader):
                 del stream
             results.put(("done", None if stop.is_set() else stats))
         except Exception as exc:
+            if kind == "load":
+                try:
+                    log = Path.home() / ".ike" / "startup.log"
+                    log.parent.mkdir(parents=True, exist_ok=True)
+                    log.write_text(traceback.format_exc(), encoding="utf-8")
+                except OSError:
+                    pass
             results.put(("error", str(exc) or type(exc).__name__))
 
 
@@ -105,6 +130,8 @@ class Desktop:
     def __init__(self, root, loader=load_runtime):
         self.root = root
         self.jobs, self.results, self.stop = Queue(), Queue(), Event()
+        self.started = None
+        self.pending = None
         self.busy = self.loaded = False
         root.title("IKE  •  Tomey General Company")
         root.geometry("900x660")
@@ -141,7 +168,7 @@ class Desktop:
         self.import_doc.pack(side="right", padx=6)
         self.import_doc.config(state="disabled")
         models = row()
-        self.get_model = button(models, "Get IKE", lambda: self.load(None), True)
+        self.get_model = button(models, "Get IKE", lambda: self.load(installed_model()), True)
         self.get_model.pack(side="left", padx=(0, 6))
         self.open = button(models, "Open .ike / ZIP", self.choose)
         self.open.pack(side="left")
@@ -214,8 +241,8 @@ class Desktop:
             if "Controller active" in self.model.cget("text"):
                 self.add("Online   /research topic   ·   /pdf https://example.com     Offline   /archive topic\n", "note")
         else:
-            self.add("Test a local model\n", "IKE")
-            self.add("Get IKE installs the model once. You can also open a local .ike file or a trusted ike-chat-model ZIP.\n")
+            self.add("Open IKE\n", "IKE")
+            self.add("Choose Open .ike / ZIP to use a local model or Get IKE to install the default model.\n")
 
     def choose_book(self):
         path = filedialog.askopenfilename(filetypes=[("Manuscripts", "*.docx *.txt *.md")])
@@ -242,6 +269,17 @@ class Desktop:
 
     def load(self, path):
         self.loaded = False
+        self.queued = False
+        self.pending = path
+        self.started = time.monotonic()
+        self.turns = []
+        self.log.configure(state="normal")
+        self.log.delete("1.0", "end")
+        self.log.configure(state="disabled")
+        self.add("Opening your local model…\n" if path else "Preparing the model download…\n", "IKE")
+        if path:
+            self.add(str(path) + "\n", "note")
+        self.add("Press Enter to queue a message. Editing it cancels the queue.\n")
         self.model.config(text=Path(path).name if path else "Preparing IKE…")
         self.start("load", path, self.int8.get())
 
@@ -256,7 +294,7 @@ class Desktop:
             if text is None:
                 self.send.config(text="Cancel", state="normal", command=self.cancel)
             else:
-                self.send.config(state="disabled")
+                self.send.config(text="Loading…", state="disabled")
         else:
             self.status.config(text="Generating…")
             self.send.config(text="Stop", command=self.cancel, bg=RED, fg="white")
@@ -277,6 +315,8 @@ class Desktop:
         self.profile.configure(state="readonly")
         self.send.config(text="Send", command=self.submit, bg=TEAL, fg=BG,
                          state="normal" if self.loaded else "disabled")
+        if not self.loaded and self.pending:
+            self.send.config(text="Retry", state="normal", command=lambda: self.load(self.pending))
 
     def newline(self, event):
         self.entry.insert("insert", "\n")
@@ -284,6 +324,10 @@ class Desktop:
 
     def submit(self, event=None):
         prompt = self.entry.get("1.0", "end-1c").strip()
+        if self.started is not None and prompt:
+            self.queued = prompt
+            self.status.config(text="Message queued")
+            return "break"
         if self.loaded and not self.busy and prompt:
             mode = self.mode.get()
             self.entry.delete("1.0", "end")
@@ -297,6 +341,10 @@ class Desktop:
         return "break"
 
     def poll(self):
+        if self.started is not None:
+            elapsed = int(time.monotonic() - self.started)
+            label = "Queued" if self.queued else "Loading"
+            self.status.config(text=f"{label} · {elapsed}s")
         while True:
             try:
                 kind, value = self.results.get_nowait()
@@ -309,6 +357,8 @@ class Desktop:
                 self.answer += value
                 self.add(value)
                 continue
+            send_pending = kind == "ready" and self.started is not None and self.queued
+            self.started = None
             if kind == "imported":
                 self.reset()
                 self.add(value + "\n", "note")
@@ -322,6 +372,7 @@ class Desktop:
             elif kind == "error":
                 if not self.loaded:
                     self.model.config(text="No model loaded")
+                    self.add("\nCould not open the model. Choose Retry, Get IKE or Open .ike / ZIP.\n", "IKE")
                 self.status.config(text="Load failed" if not self.loaded else "Prompt failed")
                 self.add("\n" + value + "\n", "note")
                 self.log.see("end")
@@ -337,6 +388,8 @@ class Desktop:
                 self.add(metrics + "\n", "note")
                 self.status.config(text="Ready")
             self.idle()
+            if send_pending and self.entry.get("1.0", "end-1c").strip() == send_pending:
+                self.submit()
         self.timer = self.root.after(30, self.poll)
 
     def close(self):
@@ -362,9 +415,7 @@ def main():
     if args.model:
         app.load(args.model)
     elif not args.choose:
-        from .model_store import cache_path
-        path = cache_path()
-        app.load(path if path.is_file() else None)
+        app.load(installed_model())
     root.mainloop()
 
 
