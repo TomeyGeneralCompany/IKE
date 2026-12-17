@@ -1,0 +1,27 @@
+name: Compare published weights
+on:
+  push:
+    branches: [audit/ike-v2-weight-comparison]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          python -m pip install numpy
+          url=https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-preview/ike-sovereign.ike
+          curl -fsSL --retry 3 "$url.manifest" -o manifest
+          cat manifest
+          for n in 00 01; do curl -fsSL --retry 3 "$url.part$n" -o "$n"; done
+          cat 00 01 > ike
+          rm 00 01
+          echo "$(awk '{print $1}' manifest)  ike" | sha256sum -c -
+          curl -fsSL --retry 3 https://huggingface.co/Qwen/Qwen3-1.7B-Base/resolve/main/model.safetensors -o q
+          sha256sum q
+          python -u compare_weights.py
