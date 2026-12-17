@@ -51,6 +51,7 @@ class TestReading(unittest.TestCase):
         self.assertIsNone(comparison_issue(q,rows,"Hooker explains divine operation. Kirby identifies two standpoints."))
 
     def test_draft_checks(self):
+        self.assertIsNotNone(issue("The controller adds that capital increased.","Capital increased."))
         self.assertIsNotNone(issue("Prices are fixed. Penguins swim.","Prices are fixed."))
         self.assertIsNotNone(issue("Prices rose by 50 percent.","Prices rose."))
         self.assertIsNotNone(issue("He wrote “Prices fell.”","Prices rose."))

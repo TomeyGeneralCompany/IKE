@@ -33,7 +33,7 @@ def explain(question, records, generate, cancelled, follow):
     task = "Explain the next part of the argument" if follow else "Answer the question directly"
     prompt = (f"Reading passage:\n{context}\n\nQuestion: {question}\n"
               f"{task} in your own words. "
-              "State your conclusion, then explain how the evidence supports it. Use each source. Apply your governing premises. Distinguish inference from quotation. The controller adds quotations and citations.")
+              "State your conclusion, then explain how the evidence supports it. Use each source. Apply your governing premises. Distinguish inference from quotation. Write only the explanation.")
     if len(records)>1 and any(r.key.startswith("REF-") for r in records):
         prompt+=" Give each author a separate sentence naming them and a distinctive idea from their passage. Then explain the connection."
     for _ in range(2):
@@ -65,6 +65,9 @@ def explain(question, records, generate, cancelled, follow):
 
 
 def issue(answer, source):
+    if re.search(r"\b(?:the controller|my instructions|governing premises|as an ai)\b",answer,re.I) and "controller" not in source.casefold():
+        return "Attribute arguments only to the named sources."
+
     if re.search(r"https?://|\[\w+|###|(?:^|\n)(?:Question|Instruction|Answer):", answer, re.I):
         return "Only give the explanation."
     if answer[-1] not in '.!?”"':

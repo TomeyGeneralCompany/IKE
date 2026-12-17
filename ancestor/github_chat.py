@@ -52,6 +52,7 @@ def main():
         if kind == "push":
             print(answer, stats["review"], flush=True)
             assert not re.search(r"\b(?:thus|therefore|however)[., ]*$", answer, re.I)
+            assert "the controller" not in answer.casefold()
             if "worldview" in question:
                 assert "Reformed Protestant" in answer
             if "inclusive" in question:
