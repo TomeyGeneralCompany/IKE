@@ -204,6 +204,8 @@ class Desktop:
         self.log.configure(state="disabled")
         if self.loaded:
             self.add(self.model.cget("text") + "\n", "note")
+            if "Controller active" in self.model.cget("text"):
+                self.add("Ask about your library or try   Source: All humans are mortal. Ada is a human. Claim: Ada is mortal.\n", "note")
         else:
             self.add("Test a local model\n", "IKE")
             self.add("Get IKE installs the model once. You can also open a local .ike file or a trusted ike-chat-model ZIP.\n")

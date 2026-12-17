@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/ike-desktop.yml
       - ike_app.py
+      - ancestor/evidence.py
       - ancestor/live_controller.py
       - ancestor/desktop.py
       - ancestor/model_store.py
@@ -72,7 +73,7 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
-      TAG: ike-desktop-v2-controller
+      TAG: ike-desktop-v2-evidence
     steps:
       - name: Publish verified desktop builds using the existing preview model
         run: |
@@ -88,11 +89,11 @@ jobs:
           cat > notes.md <<'NOTES'
           Extract the entire archive and launch IKE. On Linux run ./IKE/IKE from the extracted folder. On Windows run IKE.exe.
           This build reuses the v2-preview weights, cache and model terms. First launch requires internet if the model is missing.
-          Look for Controller active. Try "Quote WORK-001" or "A -> B; B; therefore A".
-          The controller reviews private drafts before display. It checks simple integer arithmetic, single-symbol implication chains and exact excerpts from eleven local works. A matching excerpt does not prove a conclusion. General responses remain unverified. No web search.
+          Look for Controller active. Try "Source: All humans are mortal. Ada is a human. Claim: Ada is mortal." Try "Quote WORK-001" or "A -> B; B; therefore A".
+          The controller reviews private drafts before display. It checks simple integer arithmetic, single-symbol implication chains and exact excerpts from eleven local works. A matching excerpt does not prove a conclusion. Questions use local retrieval and citation checking. Explicit facts, conjunctions, simple class rules and implications support cited deductions. Conflicts or missing evidence can block answers. Creative writing, chat and code remain unverified. No web search.
           Review metadata is stored in ~/.ike/reviews.jsonl without chat text.
           NOTES
-          gh release create "$TAG" --target main --prerelease --title "IKE Desktop v2 • Live controller preview" --notes-file notes.md IKE-Windows.zip IKE-Linux.tar.gz SHA256SUMS.txt
+          gh release create "$TAG" --target main --prerelease --title "IKE Desktop v2 • Evidence review preview" --notes-file notes.md IKE-Windows.zip IKE-Linux.tar.gz SHA256SUMS.txt
 
   first-launch:
     needs: publish
@@ -102,7 +103,7 @@ jobs:
     steps:
       - name: Download public Linux desktop without credentials
         run: |
-          url=https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-controller
+          url=https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-evidence
           curl -fsSL --retry 3 "$url/IKE-Linux.tar.gz" -o IKE-Linux.tar.gz
           curl -fsSL --retry 3 "$url/SHA256SUMS.txt" | grep '  IKE-Linux.tar.gz$' | sha256sum -c -
           tar -xzf IKE-Linux.tar.gz
@@ -148,6 +149,17 @@ jobs:
             echo "${text:0:1200}"
             [[ "$text" == *"tok/s"* ]]
             [[ "$text" == *"Controller active"* && "$text" == *"323"* && "$text" == *"Arithmetic"* ]]
+            xdotool mousemove --window "$id" 180 575 click 1
+            xdotool type --delay 15 'Source: The lamp is on. If the lamp is on then the room is bright. Claim: The room is bright.'
+            xdotool key Return
+            for i in {1..25}; do
+              sleep 1
+              xdotool mousemove --window "$id" 200 210 click 1
+              text=$(read_window)
+              if [[ "$text" == *"Supported by premises"* ]]; then break; fi
+            done
+            echo "${text:0:1800}"
+            [[ "$text" == *"Supported by premises"* && "$text" == *"[P1]"* && "$text" == *"[P2]"* ]]
             kill "$pid"
             wait "$pid" || true
             export https_proxy=http://127.0.0.1:1

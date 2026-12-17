@@ -47,7 +47,7 @@ class ReviewTests(unittest.TestCase):
         self.assertIn("couldn't locate", self.run_chat("cite WORK-999")[0])
 
     def test_unsupported(self):
-        text, stats = self.run_chat("Who wrote this?", "According to Smith", "https://fake.invalid")
+        text, stats = self.run_chat("Write a story", "According to Smith", "https://fake.invalid")
         self.assertEqual(stats["review"], "Withheld")
         self.assertNotIn("fake", text)
 
@@ -80,7 +80,7 @@ class ReviewTests(unittest.TestCase):
         runtime._stream_once = Mock(side_effect=[
             ((s for s in ["2 + 2 = 6"]), {"tokens_generated": 4}),
             ((s for s in ["2 + 2 = 4"]), {"tokens_generated": 4})])
-        stream, stats = runtime.stream("old question\ncurrent", question="explain addition")
+        stream, stats = runtime.stream("old question\ncurrent", question="write an example of addition")
         self.assertEqual(list(stream), ["2 + 2 = 4"])
         self.assertEqual(stats["attempts"], 2)
         self.assertEqual(stats["review"], "Unverified draft")
@@ -91,3 +91,72 @@ class ReviewTests(unittest.TestCase):
         key, _, text = self.c.search("quote the tidal clock")
         self.assertEqual(text, self.sentence)
         self.assertEqual(key, "one to two")
+
+    def test_two_step(self):
+        answer, stats = self.run_chat("Premises: The pump is on. The valve is open. "
+            "If the pump is on and the valve is open, then water flows. "
+            "If water flows then the tank is full. Question: Is the tank full?")
+        self.assertEqual(stats["sources"], ["P1", "P2", "P3", "P4"])
+        self.assertIn("the tank is full", answer)
+        self.assertNotIn("pump", str(self.c.ledger.events()))
+
+    def test_bad_premise(self):
+        _, stats = self.run_chat("Source: Is the pump on? Claim: The pump is on.")
+        self.assertEqual(stats["review"], "Unresolved inference")
+
+    def test_class_chain(self):
+        _, stats = self.run_chat("Source: All dogs are mammals. All mammals are animals. "
+                                 "Rex is a dog. Claim: Rex is an animal.")
+        self.assertEqual(stats["sources"], ["P3", "P1", "P2"])
+
+    def test_real_source_invalid_conclusion(self):
+        text, stats = self.run_chat("Source: If it rains then the street is wet. "
+            "The street is wet. Claim: It rains.")
+        self.assertEqual(stats["review"], "Unresolved inference")
+        self.assertIn("does not follow", text)
+
+    def test_contradicted_dependency(self):
+        _, stats = self.run_chat("Source: The pump is on. The pump is not on. "
+            "If the pump is on then water flows. Claim: Water flows.")
+        self.assertEqual(stats["review"], "Conflicting premises")
+
+    def test_inconsistent_number(self):
+        _, stats = self.run_chat("Source: The amount is 45. The amount is 46. Claim: The amount is 45.")
+        self.assertEqual(stats["review"], "Conflicting premises")
+
+    def test_opposing_excerpts(self):
+        self.c.passages += (("second", "WORK-001", "A tidal clock does not measure the movement of water."),)
+        self.c.passages += (("third", "WORK-001", "A tidal clock does measure the movement of water."),)
+        text, stats = self.run_chat("What does the tidal clock measure?")
+        self.assertIn("differ", text)
+        self.assertEqual(stats["review"], "Conflicting passages")
+
+    def test_model_corrects_claim(self):
+        answer, stats = self.run_chat("What does a tidal clock measure?",
+            "[1] A tidal clock measures wind.", "[1] " + self.sentence)
+        self.assertNotIn("wind", answer)
+        self.assertIn(self.sentence, answer)
+        self.assertEqual(stats["attempts"], 2)
+        self.assertIn("WORK-001:EXTRACT-000001", answer)
+
+    def test_mixed_claims(self):
+        bad = "[1] " + self.sentence + "\n[1] This proves the earth is flat."
+        answer, stats = self.run_chat("What does a tidal clock measure?", bad, "[9] " + self.sentence)
+        self.assertNotIn("flat", answer)
+        self.assertEqual(stats["review"], "Evidence only")
+
+    def test_multiple_questions(self):
+        answer, stats = self.run_chat("What does a tidal clock measure? Where is Pluto?")
+        self.assertIn("partial", answer)
+        self.assertEqual(stats["review"], "Partial evidence")
+
+    def test_no_match(self):
+        _, stats = self.run_chat("Who discovered kryptonite?")
+        self.assertEqual(stats["review"], "Withheld")
+
+    def test_library_inference(self):
+        self.c.passages = (("one", "WORK-001", "The station pump is operational."),
+                           ("two", "WORK-001", "If the station pump is operational then the station tank is full."))
+        text, stats = self.run_chat("Is it true that the station tank is full?")
+        self.assertEqual(stats["review"], "Supported by premises")
+        self.assertEqual(stats["sources"], ["one", "two"])

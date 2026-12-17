@@ -25,6 +25,12 @@ if __name__ == "__main__":
         if "does not follow" not in "".join(replies):
             raise RuntimeError("Controller failed reverse implication")
 
+        replies, metrics = controller.review("Source: All humans are mortal. Ada is a human. Claim: Ada is mortal.", None)
+        if "[P2]" not in "".join(replies) or metrics["review"] != "Supported by premises":
+            raise RuntimeError("Missing proof")
+        replies, metrics = controller.review("What does the Lord's Prayer say about petitions?", lambda _: ("[1] Fabricated.", {"tokens_generated": 1}))
+        if "WORK-" not in "".join(replies) or metrics["review"] != "Evidence only":
+            raise RuntimeError("Unverified local claim")
         if resolve_device("cpu").type != "cpu":
             raise RuntimeError("CPU runtime missing")
         root = tkinter.Tk()

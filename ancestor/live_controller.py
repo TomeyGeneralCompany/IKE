@@ -9,6 +9,7 @@ from itertools import groupby
 from bisect import bisect_right
 from tempfile import TemporaryDirectory
 
+from . import evidence as audit
 from .context import ContextBuilder
 from .controller import Controller
 from .corpus import Corpus
@@ -154,7 +155,22 @@ class LiveController(Controller):
             mode = "Rule check" if result else "Arithmetic" if number else "Unverified draft"
             evidence = None
             attempts = tokens = 0
-            if not result and SOURCE.search(question) and not re.search(r"\bsource code\b", question, re.I):
+            path = ()
+            def generate(prompt):
+                nonlocal tokens, attempts
+                attempts += 1
+                output = draft(prompt)
+                if output is None:
+                    return None
+                answer, metrics = output
+                tokens += metrics["tokens_generated"]
+                return answer
+
+            if not result and number is None and audit.requires_review(question):
+                result, mode, path = audit.review(question, self, generate, cancelled)
+                if path:
+                    result += "\n\n" + "\n\n".join(row.render() for row in path)
+            if not result and number is None and audit.excerpt_request(question):
                 evidence = self.search(question)
                 if evidence is None:
                     result = "I couldn't locate a matching passage in the local library. Please supply a source or more specific terms."
@@ -206,9 +222,10 @@ class LiveController(Controller):
             if cancelled():
                 return
             self.ledger.append(dict(type="CHAT_REVIEW", review=mode, attempts=attempts,
-                                    source_id=evidence[0] if evidence else None))
+                                    source_id=evidence[0] if evidence else None,
+                                    sources=[row.key for row in path]))
             elapsed = max(time.perf_counter() - start, 1e-6)
-            stats.update(review=mode, attempts=attempts, tokens_generated=tokens,
+            stats.update(review=mode, attempts=attempts, sources=[row.key for row in path], tokens_generated=tokens,
                          ttft_ms=round(elapsed * 1000, 2), elapsed_s=elapsed,
                          tok_per_sec=round(tokens / elapsed, 2), stopped_by="controller")
             yield result
