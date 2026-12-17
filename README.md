@@ -1,15 +1,37 @@
 # IKE Desktop
 
-[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v1/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v1/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v1)
+[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-evidence/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-evidence/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-evidence)
 
 1. Extract the whole archive and keep its files together.
 2. Open **IKE.exe** on Windows or **IKE** on Linux. The CPU builds include Python and the inference runtime.
-3. On first launch IKE downloads about 3.26 GB of weights and verifies their SHA-256 checksum. Leave the app open. No GitHub login is needed.
+3. On first launch IKE downloads about 3.42 GB of weights and verifies their SHA-256 checksum. Leave the app open. No GitHub login is needed.
 4. When **Ready** appears, type a message and press Enter. Shift+Enter adds a line. **Clear** starts a fresh conversation. Turn off **Include recent replies** for independent tests.
 
-The downloaded model stays in `~/.ike/models/ike-sovereign.ike`. Subsequent launches work offline. Chats stay local. If setup fails, check free disk space and internet access, then click **Get IKE**.
+The downloaded model stays in `~/.ike/models/v2-preview/ike-sovereign.ike`. Subsequent launches work offline. Chats stay local. If setup fails, check free disk space and internet access, then click **Get IKE**.
 
-The model uses modified [Qwen3-1.7B-Base](https://huggingface.co/Qwen/Qwen3-1.7B-Base) weights. See the release notice for attribution. This is an experimental model. Verify important answers independently.
+The model uses modified [Qwen3-1.7B-Base](https://huggingface.co/Qwen/Qwen3-1.7B-Base) weights. See the [model release notice](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-preview) for attribution. This is an experimental model. Verify important answers independently.
+
+## Test evidence review
+
+Use the **Evidence review preview** linked above. The previous desktop builds do not update themselves. The v2 preview and evidence build share the same model cache. Look for **Controller active** when the model loads.
+
+Try each message separately. Include the premises and the question together in a single message. You can paste multiple sentences and use Shift+Enter for line breaks.
+
+| Try this in chat | Expected behavior |
+| --- | --- |
+| `Source: All humans are mortal. Ada is a human. Claim: Ada is mortal.` | A conditional conclusion with both numbered premises. |
+| `Source: If it rains then the street is wet. The street is wet. Claim: It rains.` | The controller withholds the reversed implication. |
+| `Source: The valve is open. The valve is not open. Claim: The valve is open.` | Both conflicting statements appear. |
+| `What does the Lord's Prayer say about petitions?` | Matching text with manuscript record IDs. |
+| `Quote WORK-001` | A passage from the first book. |
+
+**How to interpret results**
+
+- Supplied statements are assumptions. IKE checks what follows from them under a limited set of rules. Use plain positive or negative facts, simple class statements, or “If X and Y then Z” rules. Keep the same wording for each fact. Supply up to 100 premises. A failed derivation leaves a claim unresolved.
+- Library questions search the eleven bundled works offline. IKE can retry a rejected selection once. When it cannot establish a conclusion it may show relevant excerpts or withhold the answer. Record ranges identify passages that span line breaks. Whitespace is normalized.
+- Source selection uses word overlap. Only certain forms of conflict are detected, including explicit negation and different numbers in otherwise matching statements. Check context, reliability and competing interpretations yourself. The controller does not browse the web or verify arbitrary prose.
+- Creative writing, code and casual conversation can still produce unverified drafts. Responses appear after review. Review metadata, including source IDs and attempt counts, stays in `~/.ike/reviews.jsonl`. The ledger excludes chat text.
+- The same review runs in desktop, Web Studio and the interactive command line. Raw model benchmarks run separately.
 
 ### Model updates for developers
 
