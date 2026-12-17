@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths: [ancestor/shelf.py, .github/workflows/shelf.yml]
 permissions:
-  contents: read
+  contents: write
 jobs:
   train:
     runs-on: ubuntu-22.04
@@ -24,3 +24,10 @@ jobs:
           path: |
             ancestor/books/sources.db
             ancestor/books/router.pt
+      - name: Publish the source model with its checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd ancestor/books
+          sha256sum sources.db router.pt | tee hashes.txt
+          gh release create "ike-sources-$GITHUB_RUN_ID" --target "$GITHUB_SHA" --prerelease --title "IKE research library $GITHUB_RUN_ID" --notes "Owner texts, public-domain editions and short attributed research excerpts. See the books table for source URLs, editions and content digests. OCR may contain transcription errors." sources.db router.pt hashes.txt

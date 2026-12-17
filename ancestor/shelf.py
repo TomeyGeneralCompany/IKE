@@ -18,8 +18,12 @@ BOOKS = {
     12217: "Frank Fetter — Modern Economic Problems",
     "positivetheoryof01bohm": "Eugen von Böhm-Bawerk — The Positive Theory of Capital",
     "riskuncertaintyp01knig": "Frank Knight — Risk, Uncertainty and Profit",
-    "dli.granth.73179": "Richard Hooker — Of the Laws of Ecclesiastical Polity, Book I",
-    "in.ernet.dli.2015.45285": "Richard Hooker — Works, volume I",
+    **{f"worksofjohnknox{i}knox": f"John Knox — Works, volume {i}" for i in range(3,7)},
+    "historyofbimeta00laug": "J. Laurence Laughlin — History of Bimetallism in the United States",
+    "recentliterature00bhrich": "Eugen von Böhm-Bawerk — Recent Literature on Interest",
+    "naturalvalue00wiesiala": "Friedrich von Wieser — Natural Value",
+    "hookerbooklaws00churuoft": "Richard Hooker — Of the Laws of Ecclesiastical Polity, Book I",
+
 }
 KIRBY = {
     "creation_and_govt": "Creation and Government",
@@ -139,6 +143,14 @@ def build():
                 continue
             name="REF-"+str(key)
             add(name,BOOKS[key],url,((f"{name}:§{i}",p) for i,p in enumerate(blocks(body),1)))
+    excerpts = [
+        "On the basis of these two standpoints Hooker distinguishes a first and a second Eternal Law.",
+        "Thus he proceeds to identify the Eternal Law with God himself whose very being is a law to his own divine operation.",
+        "Hooker’s appeal to the authority of natural law is consistent with similar appeals made by such magisterial reformers as Luther, Melanchthon, Calvin, and Bullinger."
+    ]
+    for i,(slug,title) in enumerate(KIRBY.items()):
+        name=f"REF-Kirby{i+1}"
+        add(name,"W. J. Torrance Kirby — "+title+" (excerpt)",MCGILL+slug+".pdf",[(name+":excerpt",excerpts[i])])
     db.commit()
     train(db)
     db.close()
