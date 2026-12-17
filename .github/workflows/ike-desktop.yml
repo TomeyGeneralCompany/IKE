@@ -104,7 +104,7 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
-      TAG: ike-desktop-v2-reasoning
+      TAG: ike-desktop-v2-reasoning-70f9b32
     steps:
       - name: Publish verified desktop builds using the existing preview model
         run: |
@@ -122,6 +122,7 @@ jobs:
           This build reuses the v2-preview weights, cache and model terms. First launch requires internet if the model is missing.
           Use Add book to import a DOCX, TXT or Markdown file locally. IKE drafts explanations using relevant text and falls back to passages when checks fail.
           Look for Controller active. Greetings and common social replies are handled locally without generating tokens. Try "Source: All humans are mortal. Ada is a human. Claim: Ada is mortal." Try "Quote WORK-001" or "A -> B; B; therefore A".
+          Try "Premise: North acquired Pine." followed by "Did Pine acquire North?" and "Show reasoning state". Use Correction: or Dispute: to update a premise. Save the conversation to retain it.
           Keep Include recent replies enabled. Ask a library question and type "elaborate" for additional context.
           The controller reviews private drafts before display. It checks simple integer arithmetic, single-symbol implication chains and exact excerpts from twelve local works. A matching excerpt does not prove a conclusion. Questions use local retrieval and citation checking. Explicit facts, conjunctions, simple class rules and implications support cited deductions. Conflicts or missing evidence can block answers. Creative writing, chat and code remain unverified. Automatic web research is enabled. Clear the checkbox or prefix a message with /offline to keep automatic searches local. Use /research followed by a topic for online search or /pdf followed by an HTTPS URL to save a page. Text PDFs and metadata are saved in ~/.ike/research. Search offline with /archive followed by a topic.
           Review metadata is stored in ~/.ike/reviews.jsonl without chat text.
@@ -136,7 +137,7 @@ jobs:
     steps:
       - name: Download public Linux desktop without credentials
         run: |
-          url=https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-reasoning
+          url=https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-reasoning-70f9b32
           curl -fsSL --retry 3 "$url/IKE-Linux.tar.gz" -o IKE-Linux.tar.gz
           curl -fsSL --retry 3 "$url/SHA256SUMS.txt" | grep '  IKE-Linux.tar.gz$' | sha256sum -c -
           tar -xzf IKE-Linux.tar.gz
