@@ -61,7 +61,7 @@ def main():
             if question in ("What is evolution?", "Look up photosynthesis", "Why is socialism stupid?"):
                 assert stats["web_lookup"] and "https://" in answer,answer
             if question=="Look up photosynthesis":
-                assert re.search(r"“[^”]*photosynthesis[^”]*[.!?]”",answer,re.I),answer
+                assert re.search(r"(?m)^“[^\n]*photosynthesis[^\n]*[.!?]”$",answer,re.I),answer
             if "worldview" in question:
                 assert "Reformed Protestant" in answer
             if "inclusive" in question:
@@ -78,7 +78,7 @@ def main():
                     assert "like angels" not in lead
             if "socialism" in question:
                 assert "WORK-012" in answer and "market prices" in answer
-                assert re.search(r"“[^”]+[.!?]”",answer.split("[WORK-012:")[-1]),answer
+                assert re.search(r"(?m)^“[^\n]+[.!?]”$",answer.split("[WORK-012:")[-1]),answer
             if "Knight" in question:
                 assert "riskuncertaintyp" in answer
             if question == "Elaborate":
