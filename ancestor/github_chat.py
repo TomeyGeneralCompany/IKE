@@ -1,0 +1,63 @@
+"""Public GitHub chat using the shipping CPU INT8 desktop runtime."""
+import html
+import json
+import os
+from pathlib import Path
+import re
+
+
+def messages(kind, event):
+    if kind == "issue_comment":
+        user = event["comment"]["user"]["id"]
+        turns = []
+        comments = json.loads(Path("history.json").read_text())
+        requests = {c["id"]: c["body"][5:].strip() for c in comments
+                    if c["user"]["id"] == user and c["body"].startswith("/ike ")}
+        for c in comments:
+            if c["user"]["login"] != "github-actions[bot]":
+                continue
+            m = re.fullmatch(r"<!-- ike:(\d+) -->\n<pre>(.*?)</pre>", c["body"], re.S)
+            if m and int(m[1]) in requests:
+                turns.append((requests[int(m[1])], html.unescape(m[2])))
+        return turns[-6:], [event["comment"]["body"][5:].strip()]
+    if kind == "workflow_dispatch":
+        return [], [event["inputs"]["message"]]
+    return [], ["What is your worldview?", "Does God's love mean that he must be inclusive and tolerant of sin?",
+                "Elaborate", "What is justification by faith?", "What is 17 times 19?"]
+
+
+def main():
+    from .desktop import load_runtime, conversation_prompt
+    from .model_store import fetch
+    kind = os.environ["GITHUB_EVENT_NAME"]
+    turns, questions = messages(kind, json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text()))
+    runtime, _ = load_runtime(fetch(), True)
+    runtime.model.response_profile = "editor"
+    output = []
+    for q in questions:
+        question = q.strip()
+        if not question:
+            raise ValueError("Enter a message")
+        prompt, rail = conversation_prompt(runtime, question, turns, None)
+        chunks, stats = runtime.stream(prompt, rail=rail, question=question, turns=turns)
+        answer = "".join(chunks).strip()
+        if not answer:
+            raise ValueError("Empty answer")
+        rendered = html.escape(answer)
+        if kind == "push":
+            print(answer, stats["review"], flush=True)
+            assert not re.search(r"\b(?:thus|therefore|however)[., ]*$", answer, re.I)
+            if "worldview" in question:
+                assert "Reformed Protestant" in answer
+            if "inclusive" in question:
+                assert "Christ" in answer and "WORK-002" in answer
+            if question == "Elaborate":
+                assert "665" in answer
+        output.append(f"### You\n<pre>{html.escape(question)}</pre>\n\n### IKE\n<pre>{rendered}</pre>\n\n{stats['review']} · {stats['elapsed_s']:.2f} seconds\n")
+        turns.append((question,answer))
+    Path(os.environ["GITHUB_STEP_SUMMARY"]).write_text("\n".join(output),encoding="utf-8")
+    Path("answer.json").write_text(json.dumps(rendered), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

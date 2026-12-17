@@ -302,3 +302,24 @@ class AnswerTests(unittest.TestCase):
         from ancestor.evidence import Record
         source = Record("1", "Transport", "Remove fuel and the engine loses power.")
         self.assertEqual(causal_answer("Why does it stop?", [source]), "Without fuel, the engine loses power.")
+
+
+class GovernanceTests(unittest.TestCase):
+    setUp = ReviewTests.setUp
+
+    def test_identity(self):
+        answer = "".join(self.c.review("What is your worldview?", None)[0])
+        self.assertIn("Reformed Protestant",answer)
+        for axiom in OWNER_THREE_AXIOMS:
+            self.assertIn(axiom,answer)
+
+    def test_cutoff(self):
+        from ancestor.foundations import review_prose
+        for suffix in (" Thus.", " Therefore,", " Thus", " This means that"):
+            self.assertEqual(review_prose("What is grace?", "Grace is a gift." + suffix, {"stopped_by":"max_tokens"}), "Grace is a gift.")
+
+    def test_reject_distancing(self):
+        drafts = iter(["In some religious contexts, grace is interpreted in various ways.", "Grace is God's free gift in Christ."])
+        answer, stats = self.c.review("What is grace?",lambda p:(next(drafts), {"tokens_generated":10}))
+        self.assertIn("Christ", "".join(answer))
+        self.assertEqual(stats["attempts"],2)

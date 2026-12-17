@@ -198,6 +198,8 @@ class LiveController(Controller):
             if follow:
                 if follow[1] and ("[WORK-" in follow[2] or "[LOCAL-" in follow[2]) and not follow[1].startswith("/"):
                     _, question = conversation(follow[1])
+                elif follow[1] and follow[0] == "more" and not follow[1].startswith("/"):
+                    question = "Explain further in a complete paragraph. " + follow[1]
                 elif follow[0] == "challenge":
                     reply = "I can’t establish a connection between that answer and your question."
                 else:
@@ -216,9 +218,15 @@ class LiveController(Controller):
                     return None
                 answer, metrics = output
                 tokens += metrics["tokens_generated"]
-                return answer
+                return foundations.review_prose(question, answer, metrics)
 
-            from . import research
+            from . import research, foundations
+            doctrine = None if result or audit.supplied(question) else foundations.position(self, question, follow)
+            if doctrine:
+                result, path = doctrine
+                mode = "Governing premises"
+                if path:
+                    result += "\n\n" + path[0].title + " " + " ".join(f"[{r.key}]" for r in path)
             request = research.COMMAND.fullmatch(original)
             if request:
                 result, mode, path = research.run(request, cancelled)
@@ -262,6 +270,11 @@ class LiveController(Controller):
                 tokens += metrics["tokens_generated"]
                 if cancelled():
                     return
+                if not evidence and number is None and not re.search(r"\b(code|python|javascript|json|sql)\b", question, re.I):
+                    answer = foundations.review_prose(question, answer, metrics)
+                    if not answer:
+                        prompt = question + "\nAnswer directly from the governing premises. Give one complete sentence."
+                        continue
                 if evidence:
                     if answer.strip('“”"') == sentence:
                         result = f'“{sentence}”\n{title} [{key}]'

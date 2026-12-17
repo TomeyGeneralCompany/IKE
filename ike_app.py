@@ -41,6 +41,10 @@ if __name__ == "__main__":
         replies, metrics = controller.review("What does the Lord's Prayer say about petitions?", lambda _: ("[1] Fabricated.", {"tokens_generated": 1}))
         if "WORK-" not in "".join(replies) or metrics["review"] != "Source context":
             raise RuntimeError("Unverified local claim")
+        answers, metrics = controller.review("Does God's love mean he tolerates sin?", None)
+        answer = "".join(answers)
+        if "Christ" not in answer or "WORK-002" not in answer:
+            raise RuntimeError("Missing doctrinal sources")
         if resolve_device("cpu").type != "cpu":
             raise RuntimeError("CPU runtime missing")
         root = tkinter.Tk()

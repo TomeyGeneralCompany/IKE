@@ -9,7 +9,7 @@ def explain(question, records, generate, cancelled, follow):
     task = "Explain the next part of the argument" if follow else "Answer the question directly"
     prompt = (f"Reading passage:\n{context}\n\nQuestion: {question}\n"
               f"{task} in one or two short sentences in your own words. "
-              "Use only the passage. Explain the reason. Do not add a citation.")
+              "Apply your governing premises. Ground factual claims in the passage. Explain the reason. Do not add a citation.")
     for _ in range(2):
         if cancelled():
             break

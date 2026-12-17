@@ -78,7 +78,11 @@ class FatherSonRuntime:
         self.use_prefix_cache = bool(use_prefix_cache)
         self._kv_cache: StaticKVCache = model.make_kv_cache(max_seq_len=self.max_seq_len)
         self._prefix_tokens: int = 0
-        self._prefix_ids: list[int] = self.tokenizer.encode(INSTRUCTION_PREFIX, add_special_tokens=True)
+        self.instruction_prefix = INSTRUCTION_PREFIX
+        if hasattr(controller, "review"):
+            from .foundations import preamble
+            self.instruction_prefix = preamble(controller.constitution) + INSTRUCTION_PREFIX
+        self._prefix_ids = self.tokenizer.encode(self.instruction_prefix, add_special_tokens=True)
         if self.use_prefix_cache:
             self.warm_prefix_cache()
 
@@ -126,7 +130,8 @@ class FatherSonRuntime:
         if examples and mode == "direct" and hasattr(self.controller, "review"):
             import re
             task = instruction.rsplit("\nCurrent question: ", 1)[-1].strip()
-            if not re.match(r"(?i)^(?:please\s+)?(?:write|rewrite|edit|draft|compose|explain|make this)\b", task):
+            from .foundations import THEOLOGY
+            if THEOLOGY.search(task) or not re.match(r"(?i)^(?:please\s+)?(?:write|rewrite|edit|draft|compose|explain|make this)\b", task):
                 examples = ""
         if examples:
             sample = self.tokenizer.encode(examples + suffix_text, add_special_tokens=False)
@@ -136,7 +141,7 @@ class FatherSonRuntime:
             self._kv_cache.restore_prefix()
             return self.tokenizer.encode(suffix_text, add_special_tokens=False)
         self._kv_cache.reset()
-        full = f"{INSTRUCTION_PREFIX}{suffix_text}"
+        full = f"{self.instruction_prefix}{suffix_text}"
         return self.tokenizer.encode(full, add_special_tokens=True)
 
     def _clamped_budget(self, requested: int, prompt_len: int) -> int:
