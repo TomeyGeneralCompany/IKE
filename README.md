@@ -1,6 +1,6 @@
 # IKE Desktop
 
-[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-web/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-web/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-web)
+[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-dialogue/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-dialogue/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-dialogue)
 
 1. Extract the whole archive and keep its files together.
 2. Open **IKE.exe** on Windows or **IKE** on Linux. The CPU builds include Python and the inference runtime.
@@ -29,7 +29,7 @@ Pages are converted to a readable text layout. Images, original styling and Java
 
 ## Test evidence review
 
-Use the **Web research preview** linked above. The previous desktop builds do not update themselves. The v2 preview and evidence build share the same model cache. Look for **Controller active** when the model loads.
+Use the **Conversation preview** linked above. The previous desktop builds do not update themselves. The v2 builds share the same model cache. Keep **Include recent replies** enabled to follow a library answer with **elaborate**. Clear starts a fresh conversation. Look for **Controller active** when the model loads.
 
 Try each message separately. Include the premises and the question together in a single message. You can paste multiple sentences and use Shift+Enter for line breaks.
 
