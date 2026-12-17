@@ -227,10 +227,11 @@ class LiveController(Controller):
             elif not result and number is None and audit.requires_review(question):
                 result, mode, path = audit.review(question, self, generate, cancelled, follow)
                 if mode == "Source context":
-                    from .synthesis import explain
-                    answer = explain(question, path, generate, cancelled, follow) if draft is not None else None
+                    from .synthesis import explain, causal_answer
+                    direct = causal_answer(question, path)
+                    answer = direct or (explain(question, path, generate, cancelled, follow) if draft is not None else None)
                     if answer:
-                        mode = "Source-based draft"
+                        mode = "Causal explanation" if direct else "Source-based draft"
                         result = answer
                     else:
                         result += "\n\n" + " ".join(r.text for r in path)

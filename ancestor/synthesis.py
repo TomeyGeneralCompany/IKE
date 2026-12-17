@@ -16,7 +16,11 @@ def explain(question, records, generate, cancelled, follow):
         answer = generate(prompt)
         if not answer:
             break
-        reason = issue(answer, context)
+        answer = answer.strip()
+        complete = re.match(r"^(.+?[.!?])(?:\s|$)", answer)
+        if complete and answer[-1] not in ".!?":
+            answer = complete[1]
+        reason = issue(answer, context) if answer else "Give a complete answer."
         if not reason:
             return answer
         prompt = f"{prompt}\nRevise. {reason}"
@@ -37,4 +41,29 @@ def issue(answer, source):
             return "Stay on the subject of the passage."
         if any(conflict(sentence, line) for line in split(source)):
             return "Correct the contradiction with the passage."
+    return None
+
+
+def causal_answer(question, records):
+    """Restate explicit loss-of-input arguments without prompting the model."""
+    if not re.match(r"^(why|how|explain|what (?:happens|is the problem))\b", question, re.I):
+        return None
+    for row in records:
+        lines = re.split(r"(?<=[.!?])\s+", row.text)
+        for pos, line in enumerate(lines):
+            m = re.fullmatch(r"Remove (.{2,95}?) and ([^,;]+?) (loses?|lacks?) (.{3,240})\.", line)
+            if not m or re.search(r"\b(?:and|or|if|unless)\b", m[1]):
+                continue
+            condition, actor, verb, effect = m.groups()
+            link = re.fullmatch(r"(the |a |an )?(.+?) (?:through|by) which (.+?) (?:become|are made) ([\w -]+)", effect)
+            if link and link[2].endswith("s") and not re.search(r"\b(?:no|not|never|only|may|might)\b", effect):
+                _, resource, objects, property_ = link.groups()
+                subject = resource[0].upper() + resource[1:]
+                topic = re.fullmatch(r"why is ([a-zA-Z]+ism) (?:bad|stupid|wrong|a problem|inefficient)[?.!]*", question, re.I)
+                lead = ""
+                if topic and re.search(r"\b" + re.escape(topic[1][:-3]) + r"(ism|ist)\b", row.text, re.I):
+                    lead = f"The argument against {topic[1]} here is about {resource}. "
+                return (lead + f"{subject} make {objects} {property_}. "
+                        f"Without {condition}, {actor} {verb} those {resource}.")
+            return f"Without {condition}, {actor} {verb} {effect}."
     return None

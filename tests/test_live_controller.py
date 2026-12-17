@@ -296,3 +296,9 @@ class AnswerTests(unittest.TestCase):
         self.assertIn("¶323", first)
         second = "".join(self.c.review("elaborate", None, turns=[(q,first)])[0])
         self.assertIn("¶303", second)
+
+    def test_causal_transform(self):
+        from ancestor.synthesis import causal_answer
+        from ancestor.evidence import Record
+        source = Record("1", "Transport", "Remove fuel and the engine loses power.")
+        self.assertEqual(causal_answer("Why does it stop?", [source]), "Without fuel, the engine loses power.")
