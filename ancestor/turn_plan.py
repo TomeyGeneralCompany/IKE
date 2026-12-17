@@ -172,7 +172,7 @@ _ACTIONS = {"explaining":"Explain", "telling":"Tell", "showing":"Show", "writing
             "comparing":"Compare", "describing":"Describe", "calculating":"Calculate",
             "summarizing":"Summarize", "rewriting":"Rewrite", "checking":"Check"}
 _TOPIC = re.compile(
-    r"^(?:(?:can|could) we (?:go back|return) to|(?:going |getting )?back to|return to|"
+    r"^(?:let['’]?s revisit|(?:can|could) we revisit|(?:can|could) we (?:go back|return) to|(?:going |getting )?back to|return to|"
     r"what did (?:we|i|you) (?:say|discuss|conclude|talk|ask|decide)(?: earlier)? (?:about|on)|"
     r"remind me (?:what (?:we|you|i) (?:said|discussed|concluded|asked) about|about)|"
     r"what were we (?:saying|discussing) about)\s+(.{1,150}?)"
@@ -210,20 +210,24 @@ def direct_request(text):
     return "Explain " + body
 
 
-def focus_request(text, turns):
+def focus_request(text, turns, similarity=None):
     """Return a local reply or a selected prior exchange for evidence review."""
     from .context import ContextBuilder
-    if turns and turns[-1][1].startswith("Which earlier question do you mean?\n"):
+    if turns and turns[-1][1].startswith(("Which earlier question do you mean?\n","Did you mean this earlier question?\n")):
         choice = re.fullmatch(r"(?:the |number )?(first|second|third|fourth|[1-4])(?: one)?[.?! ]*", text, re.I)
-        if choice:
-            key = choice[1].casefold()
+        confirm = turns[-1][1].startswith("Did you mean this earlier question?\n")
+        if confirm and text.strip(" .?!").lower() in {"no", "nope", "neither"}:
+            return ("What else do you remember about the topic?", "clarify"), None
+        if choice or (confirm and text.strip(" .?!").lower() in {"yes", "yeah", "yep", "correct", "right"}):
+            key = choice[1].casefold() if choice else "first"
             position = int(key)-1 if key.isdigit() else _ORDER[key]
             question = direct_request(categorize(turns[-1][0], turns[-3:-1]).payload)
             original = _TOPIC.fullmatch(question)
-            hits = ContextBuilder.topic_matches(original[1], turns[:-1]) if original else []
-            if position >= len(hits):
+            hits = ContextBuilder.topic_candidates(original[1], turns[:-1], similarity).rows if original else []
+            if (position >= len(hits) or
+                    f"{position+1}. {hits[position][0][:120]}" not in turns[-1][1].splitlines()):
                 return ("Which of the listed questions do you mean?", "clarify"), None
-            return (hits[position][1], "recall"), None
+            return _selected(original, question, hits[position])
     if _SHORT.fullmatch(text):
         _, answer = active_turn(turns)
         if not answer:
@@ -245,13 +249,20 @@ def focus_request(text, turns):
     if not match:
         return None, None
     subject, action = match.groups()
-    hits = ContextBuilder.topic_matches(subject, turns)
+    matches = ContextBuilder.topic_candidates(subject, turns, similarity)
+    hits = matches.rows
     if not hits:
         return ("Which earlier question do you mean? Give me a few words from it.", "clarify"), None
-    if len(hits) > 1:
+    if len(hits) > 1 or matches.tentative:
         choices = "\n".join(f"{i}. {q[:120]}" for i, (q, _) in enumerate(hits[:4], 1))
-        return ("Which earlier question do you mean?\n" + choices, "clarify"), None
-    q, answer = hits[0]
+        label = "Which earlier question do you mean?" if len(hits)>1 else "Did you mean this earlier question?"
+        return (label + "\n" + choices, "clarify"), None
+    return _selected(match, text, hits[0])
+
+
+def _selected(match, text, row):
+    q, answer = row
+    action = match[2]
     if not action:
         if re.match(r"(?i)^what did i ask", text):
             return (q, "recall"), None
@@ -264,7 +275,7 @@ def focus_request(text, turns):
     return None, ("Elaborate", [(q, answer)])
 
 
-def resumed_history(turns):
+def resumed_history(turns, similarity=None):
     """Reconnect a selected question to later follow-ups, including after a saved session."""
     from .context import ContextBuilder
     for i in range(len(turns)-1, max(-1, len(turns)-25), -1):
@@ -272,14 +283,14 @@ def resumed_history(turns):
         cat = categorize(routing.OFFLINE.sub("", q), turns[max(0, i-2):i])
         match = _TOPIC.fullmatch(direct_request(cat.payload))
         if match:
-            hits = ContextBuilder.topic_matches(match[1], turns[:i])
+            hits = ContextBuilder.topic_candidates(match[1], turns[:i], similarity).rows
             if len(hits) == 1 and hits[0][1] == answer:
                 return [hits[0], *turns[i+1:]]
-            if len(hits)>1 and i+1<len(turns):
+            if hits and i+1<len(turns):
                 selected = [row for row in hits[:4] if row[1] == turns[i+1][1]]
                 if len(selected) == 1:
                     return [selected[0], *turns[i+2:]]
             break
-        if cat.category not in _SIDEBAR | FOLLOWUP_CATEGORIES and not _ORDINAL.fullmatch(q.strip(" .?!")) and not re.fullmatch("[1-4]", q):
+        if cat.category not in _SIDEBAR | FOLLOWUP_CATEGORIES and not _ORDINAL.fullmatch(q.strip(" .?!")) and not re.fullmatch(r"(?i)(?:[1-4]|yes|yeah|yep|correct|right)[.!? ]*", q):
             break
     return None

@@ -92,7 +92,10 @@ class FatherSonRuntime:
         model.response_profile = "editor"
         from .source_adapter import attach
         model.owner_adapter_active = attach(model, {"payload_sha256":getattr(tokenizer,"ike_payload",None)})
-        return cls(model, tokenizer, controller=LiveController.startup())
+        from .topic_memory import WordSimilarity
+        controller = LiveController.startup()
+        controller.word_similarity = WordSimilarity(tokenizer, model.model.embed_tokens.weight)
+        return cls(model, tokenizer, controller=controller)
 
     def warm_prefix_cache(self) -> int:
         """Father pre-encodes the shared rail prefix ONCE so every query skips re-prefilling it."""

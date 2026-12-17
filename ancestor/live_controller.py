@@ -193,9 +193,10 @@ class LiveController(Controller):
             if direct != cat.payload:
                 request = ("/offline " if offline or routing.PRIVATE.search(raw) else "") + direct
                 cat = categorize(direct, turns)
-            recall, focus = turn_plan.focus_request(cat.payload, turns)
+            similarity = getattr(self, "word_similarity", None)
+            recall, focus = turn_plan.focus_request(cat.payload, turns, similarity)
             if not recall and not focus and cat.category.startswith("followup_"):
-                selected = turn_plan.resumed_history(turns)
+                selected = turn_plan.resumed_history(turns, similarity)
                 if selected:
                     focus = (cat.payload, selected)
             completed = None if recall or focus else turn_plan.complete_request(cat, turns)

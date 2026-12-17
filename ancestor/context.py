@@ -62,30 +62,12 @@ class ContextBuilder:
         return self.build(records, task, reserve=reserve)
 
     @staticmethod
+    def topic_candidates(topic, turns, similarity=None):
+        from .topic_memory import find
+        return find(topic, turns, similarity)
+
+    @staticmethod
     def topic_matches(topic, turns):
-        """Locate prior user requests, never matching incidentally generated prose."""
-        import re
-        from .routing import OFFLINE
-        ignored = set("the a an about on for of to in and is are was were do does did what when how why who "
-                      "me you my your our we i please explain compare describe tell show research look up "
-                      "can could would question discussion conversation earlier previous original topic".split())
-
-        def terms(s):
-            words = set(re.findall(r"[\w]+", s.casefold())) - ignored
-            return {w[:-1] if len(w)>4 and w.endswith("s") and not w.endswith(("ss","is","us","ics"))
-                    else w for w in words}
-
-        wanted = terms(topic)
-        if not wanted:
-            return []
-        hits = {}
-        for q, answer in reversed(turns):
-            prompt = OFFLINE.sub("", q, count=1).strip()
-            if len(prompt) > 600 or re.match(
-                    r"(?i)^(?:back to|return to|going back|what (?:did|were) (?:we|you|i)|"
-                    r"remind me|earlier|can we (?:return|go back)|which one)", prompt):
-                continue
-            keys = terms(prompt)
-            if wanted <= keys:
-                hits.setdefault(prompt.casefold().rstrip("?!."), (q, answer))
-        return list(hits.values())
+        """Return only resolved concept matches to callers without a choice UI."""
+        matches = ContextBuilder.topic_candidates(topic, turns)
+        return [] if matches.tentative else matches.rows

@@ -6,7 +6,7 @@ In the issue, post `/ike What do you believe?` and wait for IKE to reply before 
 
 For a single question, open [Talk to IKE in Actions](https://github.com/TomeyGeneralCompany/IKE/actions/workflows/talk-to-ike.yml), select **Run workflow**, enter a message, then open the completed run summary. Both paths use the desktop CPU INT8 model and live controller. Files imported on your own computer stay there.
 
-To return to an earlier subject, try `Back to the tidal clock` or `What did we say about the tidal clock?`. IKE matches topic words against your earlier questions in this conversation. It asks you to choose if several match. A recalled answer is a copy of the earlier reply, without a fresh web check. Try `Back to the tidal clock, sources?` to recover citations. The desktop can search a resumed conversation when **Include recent replies** is enabled.
+To return to an earlier subject, try `Back to the tidal clock` or `What did we say about the tidal clock?`. IKE searches your earlier questions in English. For example, after asking how a firm could lower expenses, try `Back to cutting business costs`. The controller recognizes common phrases and checks details such as negation and numbers. If those rules don't resolve the topic, it can suggest a related question using the word embeddings already in your local model. Reply `yes` or `no` to one suggestion, or choose a number from a list. It asks you to choose if several match. A recalled answer is a copy of the earlier reply, without a fresh web check. Try `Back to the tidal clock, sources?` to recover citations. The desktop can search a resumed conversation when **Include recent replies** is enabled.
 
 IKE can handle independent requests in one turn. Try `What is 12 times 3? And who are you?`, then `What was the second one?`. For a calculation, try `What is 17 times 19?`, `thanks`, then `now add 5`. Keep recent replies enabled. IKE checks the earlier arithmetic before using a result. Clarifications that reuse text from the previous turn stay offline.
 
@@ -14,7 +14,7 @@ Try `hey hows it going what is 17 times 19?` or `What is 2+2 and what is 6 times
 
 The desktop and GitHub session apply the owner’s Reformed Protestant premises. The controller can answer certain questions directly from its configured positions and numbered sources. Other answers use model generation, local sources, or explicit reasoning rules.
 
-[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-context/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-context/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-context)
+[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-english-recall/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-english-recall/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-english-recall)
 
 1. Extract the whole archive and keep its files together.
 2. Open **IKE.exe** on Windows or **IKE** on Linux. The CPU builds include Python and the inference runtime.
@@ -78,7 +78,7 @@ The checkout launcher installs the research library automatically. To verify or 
 
 ## Test evidence review
 
-Use the **Topic recall and indirect requests** preview linked above. The previous desktop builds do not update themselves. The v2 builds share the same model cache. Keep **Include recent replies** enabled to follow a library answer with **elaborate**. Clear starts a fresh conversation. Look for **Controller active** when the model loads.
+Use the **English topic recall** preview linked above. The previous desktop builds do not update themselves. The v2 builds share the same model cache. Keep **Include recent replies** enabled to follow a library answer with **elaborate**. Clear starts a fresh conversation. Look for **Controller active** when the model loads.
 
 Try each message separately. Include the premises and the question together in a single message. You can paste multiple sentences and use Shift+Enter for line breaks.
 

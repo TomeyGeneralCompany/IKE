@@ -30,6 +30,7 @@ def messages(kind, event):
                 "hey hows it going", "hey hows it going what is 17 times 19?", "thanks", "now add 5", "hmm",
                 "What is 12 times 3? And who are you?", "What was the second one?", "What do you believe?",
                 "Would you mind calculating 23 times 4?", "What is 2+3?", "What did we say about 23 times 4?",
+                "What did we say about guiding principles?",
                 "What is evolution?", "Look up photosynthesis", "Where did you get that?", "That doesn’t follow.", "Look up plate tectonics", "What is your worldview?", "Does God's love mean that he must be inclusive and tolerant of sin?",
                 "Elaborate", "What is justification by faith?", "Explain the role of prayer in the Christian life.", "What is 17 times 19?",
                 "Why is socialism stupid?", "Compare Knox and Calvin on faith.",
@@ -45,6 +46,13 @@ def main():
     runtime, _ = load_runtime(fetch(), True)
     if kind=="push":
         assert runtime.model.owner_adapter_active
+        # Probe unlisted English neighbors using only the installed embedding table.
+        similarity = runtime.controller.word_similarity
+        for word, related, distractor in [("aircraft","airplane","banana"), ("dog","puppy","window"),
+                                          ("ocean","sea","desk"), ("rainfall","precipitation","pencil")]:
+            scores = similarity((word,), [(related,), (distractor,)])
+            print("Word similarity", word, related, distractor, scores, flush=True)
+            assert all(-1.001 <= x <= 1.001 for x in scores)
     runtime.model.response_profile = "editor"
     output = []
     for q in questions:
@@ -67,6 +75,9 @@ def main():
                 assert answer == "92" and not stats["attempts"] and not stats["web_lookup"]
                 if question.startswith("What did"):
                     assert stats["response_strategy"] == "recall"
+            if question == "What did we say about guiding principles?":
+                assert stats["response_strategy"] == "recall" and not stats["attempts"]
+                assert "Reformed Protestant" in answer and not stats["web_lookup"]
             if question == "now add 5":
                 assert answer == "328" and not stats["attempts"]
             if question == "What is 12 times 3? And who are you?":
