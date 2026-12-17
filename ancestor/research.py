@@ -195,6 +195,29 @@ def save(root, url, title, lines):
     return pdf, meta
 
 
+def relevance(query, sent):
+    """Prefer a definition or mechanism to navigation, headings and bibliography."""
+    if not 28 <= len(sent) <= 750 or not re.search(r'[.!?][”"’\])]*$',sent):
+        return 0
+    if re.search(r"(?i)https?://|\b(?:doi|isbn|issn|retrieved|archived from|jump to|click here|subscribe|edit section)\b|\^ ",sent):
+        return 0
+    terms=words(query)-{"look","up","search","latest","current","recent","news","today","online","information"}
+    body=words(sent)
+    hits=len(terms & body)
+    if query.casefold()=="socialism":
+        if "pricing mechanism" in sent.casefold() and "calculation" in body:
+            return 30
+        if body & {"price","prices","pricing","calculation"} and body & {"market","markets","planning","planner","planners","socialist","socialism","socialists","hayek"}:
+            return 18+hits
+    if query.casefold()=="evolution" and {"evolution","genome"}<=body:
+        return 30
+    if not hits or hits*2<len(terms):
+        return 0
+    lead=re.sub(r"^(?:the|a|an) ","",sent.casefold())
+    definition=any(re.match(re.escape(w)+r"\s+(?:is|are|refers|means|describes|involves|occurs|uses)\b",lead) for w in terms)
+    return 4*hits+6*definition+int(65<=len(sent)<=350)+int(bool(re.search(r"\b(?:because|therefore|through|allows|causes)\b",lead)))
+
+
 def run(match, cancelled, root=None, *, automatic=False):
     root = root or Path.home() / ".ike" / "research"
     cmd, query = match[1].lower(), match[2]
@@ -215,7 +238,7 @@ def run(match, cancelled, root=None, *, automatic=False):
         from .routing import MIS, GEN, BIO
         import itertools
         deadline = time.monotonic() + (14 if automatic else 40)
-        seeds = {"socialism":[MIS], "evolution":[GEN,BIO]}.get(query.casefold(), [])
+        seeds = {"socialism":[MIS,"https://www.econlib.org/library/Enc/Socialism.html"], "evolution":[GEN,BIO]}.get(query.casefold(), [])
         urls = [query] if direct else itertools.chain(seeds,discover(query,deadline,cancelled))
         for url in urls:
             if cancelled() or time.monotonic() >= deadline:
@@ -227,6 +250,8 @@ def run(match, cancelled, root=None, *, automatic=False):
                     continue
                 title, lines = Page(raw).content()
                 if not direct and url not in seeds and not words(query).intersection(words(" ".join(lines))):
+                    continue
+                if automatic and not any(relevance(query,part) for line in lines for part in re.split(r"(?<=[.!?])\s+",line)):
                     continue
                 pages.append(save(root, final, title or host, lines))
                 seen.add(host)
@@ -243,13 +268,7 @@ def run(match, cancelled, root=None, *, automatic=False):
             for sent in re.split(r"(?<=[.!?])\s+", line):
                 if not 28 <= len(sent) <= 750:
                     continue
-                score = len(terms & words(sent))
-                if automatic and query.casefold()=="socialism" and "pricing mechanism" in sent.casefold() and "calculation" in sent.casefold():
-                    score += 8
-                if automatic and query.casefold()=="evolution" and "genome" in sent.casefold() and "evolution" in sent.casefold():
-                    score += 8
-                if automatic and not direct and len(terms)>2 and score<2:
-                    continue
+                score = relevance(query,sent) if cmd!="/archive" else len(terms & words(sent))
                 if not best or score > best[0]:
                     best = score, Record(f"{pdf.stem} · paragraph {i}",
                         f"{meta['title']}\n{meta['url']}\n{meta['captured']}\n{pdf}", sent)

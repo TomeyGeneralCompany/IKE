@@ -23,6 +23,7 @@ def subject(q):
 
 
 def topic(q):
+    q=re.sub(r"^(?:(?:can|could|would) you )?find me (sources|studies|articles|evidence|information)","find "+r"\1",q,flags=re.I)
     if (len(q)>200 or PRIVATE.search(q) or q.startswith("/") or
             re.match(r"(?i)^(?:write|rewrite|compose|translate|edit|debug|implement|format|draft|quote|summarize this)\b",q)):
         return ""

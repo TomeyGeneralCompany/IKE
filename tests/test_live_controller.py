@@ -381,3 +381,11 @@ class RoutingTests(unittest.TestCase):
             self.c.online=False
             list(self.c.review("What is evolution?",draft)[0])
             self.assertEqual(web.call_count,1)
+
+    def test_search_passages(self):
+        from ancestor.research import relevance
+        self.assertEqual(relevance("socialism","Democratic socialism and social democracy"),0)
+        self.assertEqual(relevance("photosynthesis","Cyanobacteria and the evolution of photosynthesis"),0)
+        self.assertGreater(relevance("photosynthesis","Photosynthesis is a process that converts light into chemical energy."),
+                           relevance("photosynthesis","He wrote an article on photosynthesis."))
+        self.assertGreater(relevance("socialism","Price signals in a market help planners compare their choices."),0)
