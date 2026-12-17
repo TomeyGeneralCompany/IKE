@@ -252,20 +252,19 @@ def review(question, controller, generate, cancelled, follow=None):
         index = Index(records)
     else:
         query = question
+        from .manuscripts import rows, rank
         if not hasattr(controller, "_index"):
-            controller._index = Index(Record(key, controller.documents[doc], text)
-                                      for key, doc, text in controller.sentences(set()))
+            import itertools
+            local = rows(controller.home) if hasattr(controller, "home") else ()
+            bundled = (Record(key, controller.documents[doc], text)
+                       for key, doc, text in controller.sentences(set()))
+            controller._index = Index(itertools.chain(local, bundled))
         index = controller._index
     queries = split(query) or [query]
     if len(queries) > 6:
         return "Please ask up to six questions at a time.", "Withheld", ()
-    groups = [index.find(part) for part in queries]
-    if not parsed:
-        for part, group in zip(queries, groups):
-            focus = topic(part) - set("stupid bad good wrong right important interesting dumb terrible better worse think really just question document related relevant".split())
-            group[:] = [row for row in group if usable(row.text) and
-                        (not focus or len(topic(row.text) & focus) * 2 >= len(focus))]
-            group.sort(key=lambda row: -len(topic(row.text) & focus))
+    groups = [index.find(part) if parsed else rank(index, part, index.find(part, limit=100))[:6]
+              for part in queries]
     candidates = list(dict.fromkeys(row for group in groups for row in group))
     if not parsed and len(queries) == 1 and candidates:
         # Expand backwards to find the stated premises for matching implications.

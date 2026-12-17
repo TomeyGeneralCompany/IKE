@@ -176,7 +176,11 @@ class FatherSonRuntime:
                     prompt = instruction
                 if len(self.tokenizer.encode(prompt + RESPONSE_SUFFIX, add_special_tokens=False)) + len(self._prefix_ids) >= self.max_seq_len:
                     return None
-                chunks, metrics = self._draft_stream(prompt, spec, cancelled)
+                draft_spec = spec
+                if prompt.startswith("Reading passage:"):
+                    from dataclasses import replace
+                    draft_spec = replace(spec, max_new_tokens=min(80, spec.max_new_tokens))
+                chunks, metrics = self._draft_stream(prompt, draft_spec, cancelled)
                 parts = []
                 try:
                     for chunk in chunks:

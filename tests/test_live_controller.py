@@ -151,7 +151,7 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(stats["review"], "Partial evidence")
 
     def test_no_match(self):
-        _, stats = self.run_chat("Who discovered kryptonite?")
+        _, stats = self.run_chat("Cite evidence. Who discovered kryptonite?")
         self.assertEqual(stats["review"], "Withheld")
 
     def test_library_inference(self):
@@ -256,3 +256,43 @@ class ContinuityTests(unittest.TestCase):
         self.assertIn("connection",reply)
         self.assertNotIn("cassette",reply)
         self.assertIn("Which point", "".join(self.c.review("elaborate", None)[0]))
+
+
+class AnswerTests(unittest.TestCase):
+    setUp = ReviewTests.setUp
+
+    def test_no_match_generates(self):
+        output, metrics = self.c.review("What is a nebula?", lambda p: ("A cloud of dust and gas.", {"tokens_generated": 8}))
+        self.assertIn("dust", "".join(output))
+        self.assertEqual(metrics["review"], "Unverified draft")
+
+    def test_subject_over_incidental_and_retry(self):
+        from zipfile import ZipFile
+        self.c.home = self.c.ledger.path.parent
+        self.c.passages = (("WORK-001:1", "WORK-001", "This management framework makes a passing analogy to mercantilism."),)
+        path = self.c.home / "Economic theory.docx"
+        with ZipFile(path, "w") as doc:
+            doc.writestr("word/document.xml", """<document><p><t>[15] mercantilism and scarcity concern production and exchange. Market prices compare uses of capital.</t></p><p><t>[16] mercantilism also changes how production plans are compared.</t></p></document>""")
+        self.c.add_manuscript(path)
+        outputs = iter(["The temperature is 350 degrees.", "Market prices help compare alternative uses of capital."])
+        def draft(p):
+            self.assertIn("Market prices", p)
+            return next(outputs), {"tokens_generated": 9}
+        q = "Why is mercantilism stupid?"
+        stream, stats = self.c.review(q, draft)
+        first = "".join(stream)
+        self.assertIn("Economic theory", first)
+        self.assertIn("alternative", first)
+        self.assertNotIn("350", first)
+        self.assertEqual(stats["attempts"], 2)
+        self.assertEqual(stats["review"], "Source-based draft")
+        stream, _ = self.c.review("Elaborate", None, turns=[(q, first)])
+        self.assertIn("¶16", "".join(stream))
+
+    def test_commerce(self):
+        self.c.home = self.c.ledger.path.parent
+        q = "why is socialism stupid"
+        first = "".join(self.c.review(q, None)[0])
+        self.assertIn("¶323", first)
+        second = "".join(self.c.review("elaborate", None, turns=[(q,first)])[0])
+        self.assertIn("¶303", second)

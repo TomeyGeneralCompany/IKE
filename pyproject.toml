@@ -23,5 +23,5 @@ include = ["ancestor*", "published_library"]
 testpaths = ["tests"]
 
 [tool.setuptools.package-data]
-ancestor = ["brand/*.png"]
+ancestor = ["brand/*.png", "books/*.txt"]
 published_library = ["*.txt"]

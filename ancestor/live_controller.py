@@ -111,10 +111,17 @@ class LiveController(Controller):
         constitution = Constitution(OWNER_THREE_AXIOMS)
         instance = cls(Corpus(temp.name), ContextBuilder(ByteBPE([]), constitution, 2048),
                        LearningLedger((home or Path.home() / ".ike") / "reviews.jsonl"), constitution)
+        instance.home = home or Path.home() / ".ike"
         instance._temp = temp
         instance.snapshot()
         instance.corpus.db.close()
         return instance
+
+    def add_manuscript(self, path):
+        from .manuscripts import install
+        count = install(self.home, path)
+        self.__dict__.pop("_index", None)
+        return count
 
     def snapshot(self):
         # The web server handles requests on different threads. Keep SQLite out of them.
@@ -155,6 +162,13 @@ class LiveController(Controller):
         query -= {i.lower() for i in ids}
         if not query and not ids:
             return None
+        if hasattr(self, "home") and (not ids or "WORK-012" in ids):
+            from .manuscripts import rows, rank
+            matches = rank(audit.Index([]), question, [r for r in rows(self.home)
+                           if (not ids or r.key.split(":")[0] in ids) and (query or r.key.startswith("WORK-012:¶"))])
+            if matches and (ids or query & terms(matches[0].text)):
+                row = matches[0]
+                return row.key, row.title, row.text
         best, score = None, 0
         for key, doc, sentence in self.sentences(ids):
             hits = query & terms(sentence)
@@ -182,7 +196,7 @@ class LiveController(Controller):
             from .dialogue import followup
             follow = followup(question, turns)
             if follow:
-                if follow[1] and "[WORK-" in follow[2] and not follow[1].startswith("/"):
+                if follow[1] and ("[WORK-" in follow[2] or "[LOCAL-" in follow[2]) and not follow[1].startswith("/"):
                     _, question = conversation(follow[1])
                 elif follow[0] == "challenge":
                     reply = "I can’t establish a connection between that answer and your question."
@@ -213,8 +227,17 @@ class LiveController(Controller):
             elif not result and number is None and audit.requires_review(question):
                 result, mode, path = audit.review(question, self, generate, cancelled, follow)
                 if mode == "Source context":
-                    result += "\n\n" + " ".join(r.text for r in path)
+                    from .synthesis import explain
+                    answer = explain(question, path, generate, cancelled, follow) if draft is not None else None
+                    if answer:
+                        mode = "Source-based draft"
+                        result = answer
+                    else:
+                        result += "\n\n" + " ".join(r.text for r in path)
                     result += "\n\n" + path[0].title + " " + " ".join(dict.fromkeys(f"[{r.key}]" for r in path))
+                elif mode == "Withheld" and draft is not None and not (SOURCE.search(question) or audit.supplied(question)):
+                    # A library miss still allows an ordinary answer without invented citations.
+                    result, mode = None, "Unverified draft"
                 elif path:
                     result += "\n\n" + "\n\n".join(row.render() for row in path)
             if not result and number is None and audit.excerpt_request(question):

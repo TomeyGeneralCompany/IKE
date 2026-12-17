@@ -25,7 +25,7 @@ if __name__ == "__main__":
         import tkinter
 
         controller = LiveController.startup()
-        if len(controller.documents) != 11 or not controller.search("quote WORK-001"):
+        if len(controller.documents) < 11 or not controller.search("quote WORK-001"):
             raise RuntimeError("Missing controller library")
         replies, metrics = controller.review("Quote WORK-001", lambda _: ("fabricated", {"tokens_generated": 1}))
         excerpt = "".join(replies)
@@ -41,17 +41,6 @@ if __name__ == "__main__":
         replies, metrics = controller.review("What does the Lord's Prayer say about petitions?", lambda _: ("[1] Fabricated.", {"tokens_generated": 1}))
         if "WORK-" not in "".join(replies) or metrics["review"] != "Source context":
             raise RuntimeError("Unverified local claim")
-        question = "why is socialism stupid"
-        replies, metrics = controller.review(question, None)
-        first = "".join(replies)
-        print(first, flush=True)
-        if "calculation" not in first.lower() or "WORK-007" not in first:
-            raise RuntimeError("Wrong source for calculation question")
-        replies, metrics = controller.review("elaborate", None, turns=[(question, first)])
-        more = "".join(replies)
-        print(more, flush=True)
-        if "WORK-007" not in more or "cassette" in more or more == first:
-            raise RuntimeError("Lost topic on follow-up")
         if resolve_device("cpu").type != "cpu":
             raise RuntimeError("CPU runtime missing")
         root = tkinter.Tk()

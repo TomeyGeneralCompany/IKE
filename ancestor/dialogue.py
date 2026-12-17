@@ -40,6 +40,11 @@ def select(index, query, group, follow):
     intent, _, seen = follow or ("", "", "")
     lead = group[0]
     doc = lead.key.split(":")[0]
+    if lead.key.startswith(("LOCAL-", "WORK-012:")):
+        related = [r for r in group if r.key.split(":")[0] == doc and f"[{r.key}]" not in seen]
+        if not related:
+            return "I don't have another supporting paragraph in that source.", "No further evidence", ()
+        return "From the manuscript", "Source context", (related[0],)
     pos = index.positions[lead]
     rows = index.records
     def same(row):

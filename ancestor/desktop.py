@@ -70,6 +70,10 @@ def worker(jobs, results, stop, loader):
                              (" INT8" if option else "") +
                              ("   /   Controller active" if getattr(runtime, "controller", None) else "")))
                 continue
+            if kind == "import":
+                count = runtime.controller.add_manuscript(Path(text))
+                results.put(("imported", f"Added {count} paragraphs from {Path(text).name}"))
+                continue
             question, turns, profile = text
             if hasattr(runtime, "model"):
                 runtime.model.response_profile = profile
@@ -133,6 +137,9 @@ class Desktop:
         self.clear.pack(side="right")
         button(header, "Export text", self.export).pack(side="right", padx=6)
 
+        self.import_doc = button(header, "Add book", self.choose_book)
+        self.import_doc.pack(side="right", padx=6)
+        self.import_doc.config(state="disabled")
         models = row()
         self.get_model = button(models, "Get IKE", lambda: self.load(None), True)
         self.get_model.pack(side="left", padx=(0, 6))
@@ -210,6 +217,11 @@ class Desktop:
             self.add("Test a local model\n", "IKE")
             self.add("Get IKE installs the model once. You can also open a local .ike file or a trusted ike-chat-model ZIP.\n")
 
+    def choose_book(self):
+        path = filedialog.askopenfilename(filetypes=[("Manuscripts", "*.docx *.txt *.md")])
+        if path:
+            self.start("import", path, None)
+
     def export(self):
         path = filedialog.asksaveasfilename(defaultextension=".txt", initialfile="IKE-session.txt")
         if path:
@@ -235,6 +247,7 @@ class Desktop:
 
     def start(self, kind, text, option):
         self.busy = True
+        self.import_doc.config(state="disabled")
         self.stop.clear()
         for widget in (self.get_model, self.open, self.quant, self.clear, self.memory, self.mode, self.profile):
             widget.configure(state="disabled")
@@ -256,6 +269,7 @@ class Desktop:
 
     def idle(self):
         self.busy = False
+        self.import_doc.config(state="normal" if self.loaded else "disabled")
         for widget in (self.open, self.quant, self.clear, self.memory):
             widget.configure(state="normal")
         self.get_model.config(state="disabled" if self.loaded else "normal")
@@ -295,7 +309,11 @@ class Desktop:
                 self.answer += value
                 self.add(value)
                 continue
-            if kind == "ready":
+            if kind == "imported":
+                self.reset()
+                self.add(value + "\n", "note")
+                self.status.config(text="Ready")
+            elif kind == "ready":
                 self.loaded = True
                 self.model.config(text=value)
                 self.reset()
