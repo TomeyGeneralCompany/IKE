@@ -182,23 +182,14 @@ class State:
         return Result("I’m missing a supported link between those points.", "Open question")
 
     def prove(self, claim):
-        edge = parse(claim)
-        if edge:
-            yes,no = self.edges.get(edge),self.edges.get(edge.opposite())
-            if yes and no:
-                return Result("The premises disagree on that point.", "Conflicting premises",(yes,no))
-            if yes or no:
-                return Result("Yes, given your premise." if yes else "Your premise says the opposite.",
-                              "Supported by premises" if yes else "Opposed by premises",(yes or no,))
-            if edge.reverse() in self.edges:
-                return Result("That reverses the roles. The reverse claim hasn’t been established.",
-                              "Open question",(self.edges[edge.reverse()],))
-        if len(self.facts)<=100:
-            proof = ev.reason(tuple(self.facts.values()),claim)
-            if proof:
-                mode, body, rows = proof
-                return Result(body,mode,rows)
-        return Result("That doesn’t follow from the available premises.", "Open question")
+        from .formal import solve
+        proof = solve(tuple(self.facts.values()),claim)
+        if proof.mode == "Unresolved inference":
+            edge = parse(claim)
+            if edge and edge.reverse() in self.edges:
+                proof.text = "That reverses the roles. " + proof.text
+            proof.mode = "Open question"
+        return proof
 
     def process(self, text, index):
         q = text.strip().rstrip(".?! ")

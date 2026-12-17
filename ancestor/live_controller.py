@@ -194,7 +194,9 @@ class LiveController(Controller):
                 request = ("/offline " if offline or routing.PRIVATE.search(raw) else "") + direct
                 cat = categorize(direct, turns)
             from .discourse import resolve
-            reasoning = resolve(raw, turns, cancelled)
+            from .formal import argument
+            proof = argument(cat.payload if cat.preface_text and cat.payload else raw, cancelled)
+            reasoning = proof or resolve(raw, turns, cancelled)
             if cancelled():
                 return
             similarity = getattr(self, "word_similarity", None)
@@ -232,6 +234,8 @@ class LiveController(Controller):
                 family = "analytical" if strategy == "math_engine" else "followup"
                 if reasoning:
                     mode, family = reasoning.mode, "analytical"
+                    if proof:
+                        category, strategy = "logic_verification", "formal_verification"
             else:
                 replies, reports = [], []
                 for part in tasks:

@@ -18,6 +18,9 @@ on:
       - ancestor/context.py
       - ancestor/topic_memory.py
       - ancestor/discourse.py
+      - ancestor/formal.py
+      - ancestor/datalog.py
+      - ancestor/assessment.py
       - ancestor/inquiry.py
       - repair-ike-linux.sh
       - tests/test_categorizer.py
@@ -25,6 +28,8 @@ on:
       - tests/test_conversation_context.py
       - tests/test_topic_memory.py
       - tests/test_reasoning_state.py
+      - tests/test_formal.py
+      - Z3-LICENSE.txt
       - ancestor/desktop.py
       - ancestor/model_store.py
       - ancestor/father_son.py
@@ -63,6 +68,7 @@ jobs:
           python -m unittest discover -s tests -p test_conversation_context.py -v
           python -m unittest discover -s tests -p test_topic_memory.py -v
           python -m unittest discover -s tests -p test_reasoning_state.py -v
+          python -m unittest discover -s tests -p test_formal.py -v
           python -m unittest discover -s tests -p test_inquiry.py -v
           git -c core.autocrlf=false archive HEAD published_library | tar -xf -
       - name: Load the checked offline library and test attribution
@@ -70,7 +76,7 @@ jobs:
           python -m ancestor.install_shelf
           python -m unittest discover -s tests -p test_reading.py -v
       - name: Bundle desktop application
-        run: python -m PyInstaller --noconfirm --clean --onedir --windowed --add-data "ancestor/books:ancestor/books" --collect-data reportlab --collect-data certifi --add-data "published_library:published_library" --name IKE ike_app.py
+        run: python -m PyInstaller --noconfirm --clean --onedir --windowed --add-data "ancestor/books:ancestor/books" --collect-all z3 --add-data "Z3-LICENSE.txt:." --collect-data reportlab --collect-data certifi --add-data "published_library:published_library" --name IKE ike_app.py
       - name: Test Windows application
         if: runner.os == 'Windows'
         shell: pwsh
@@ -104,7 +110,7 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
-      TAG: ike-desktop-v2-reasoning-70f9b32
+      TAG: ike-desktop-v2-proof-0da15a7
     steps:
       - name: Publish verified desktop builds using the existing preview model
         run: |
@@ -122,12 +128,13 @@ jobs:
           This build reuses the v2-preview weights, cache and model terms. First launch requires internet if the model is missing.
           Use Add book to import a DOCX, TXT or Markdown file locally. IKE drafts explanations using relevant text and falls back to passages when checks fail.
           Look for Controller active. Greetings and common social replies are handled locally without generating tokens. Try "Source: All humans are mortal. Ada is a human. Claim: Ada is mortal." Try "Quote WORK-001" or "A -> B; B; therefore A".
+          Try "/prove C -> M; M -> P; not P; therefore not C" or "A -> B; B; therefore A". Z3 is bundled under the MIT License. See Z3-LICENSE.txt.
           Try "Premise: North acquired Pine." followed by "Did Pine acquire North?" and "Show reasoning state". Use Correction: or Dispute: to update a premise. Save the conversation to retain it.
           Keep Include recent replies enabled. Ask a library question and type "elaborate" for additional context.
           The controller reviews private drafts before display. It checks simple integer arithmetic, single-symbol implication chains and exact excerpts from twelve local works. A matching excerpt does not prove a conclusion. Questions use local retrieval and citation checking. Explicit facts, conjunctions, simple class rules and implications support cited deductions. Conflicts or missing evidence can block answers. Creative writing, chat and code remain unverified. Automatic web research is enabled. Clear the checkbox or prefix a message with /offline to keep automatic searches local. Use /research followed by a topic for online search or /pdf followed by an HTTPS URL to save a page. Text PDFs and metadata are saved in ~/.ike/research. Search offline with /archive followed by a topic.
           Review metadata is stored in ~/.ike/reviews.jsonl without chat text.
           NOTES
-          gh release create "$TAG" --target main --prerelease --title "IKE Desktop v2 • Session reasoning and evidence" --notes-file notes.md IKE-Windows.zip IKE-Linux.tar.gz SHA256SUMS.txt
+          gh release create "$TAG" --target main --prerelease --title "IKE Desktop v2 • Formal verification and counterexamples" --notes-file notes.md IKE-Windows.zip IKE-Linux.tar.gz SHA256SUMS.txt
 
   first-launch:
     needs: publish
@@ -137,7 +144,7 @@ jobs:
     steps:
       - name: Download public Linux desktop without credentials
         run: |
-          url=https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-reasoning-70f9b32
+          url=https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-proof-0da15a7
           curl -fsSL --retry 3 "$url/IKE-Linux.tar.gz" -o IKE-Linux.tar.gz
           curl -fsSL --retry 3 "$url/SHA256SUMS.txt" | grep '  IKE-Linux.tar.gz$' | sha256sum -c -
           tar -xzf IKE-Linux.tar.gz

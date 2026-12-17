@@ -41,7 +41,11 @@ def messages(kind, event):
                 "How does private property lead to market prices?",
                 "Dispute: Voluntary exchange produces market prices.",
                 "Does that still follow?", "North acquired Pine.", "Did Pine acquire North?",
-                "Correction: Pine acquired North.", "Who bought North?"]
+                "Correction: Pine acquired North.", "Who bought North?",
+                "/prove C → M; M → P; ¬P; therefore ¬C",
+                "A only if B; B; therefore A",
+                "/prove A; ¬A; therefore B",
+                "/datalog parent(ada,bob); parent(bob,cal); grand(X,Z) :- parent(X,Y), parent(Y,Z); ?- grand(ada,cal)"]
 
 
 def main():
@@ -95,6 +99,17 @@ def main():
                 assert stats["review"] == "Open question" and not stats["attempts"]
             if question == "Who bought North?":
                 assert "Pine" in answer and stats["review"] == "Supported by premises"
+            if question.startswith(("/prove", "/datalog", "A only if")):
+                assert not stats["attempts"] and not stats["web_lookup"]
+                assert stats["response_strategy"] == "formal_verification"
+                if question.startswith("/prove C"):
+                    assert stats["review"] == "Supported by premises" and len(stats["sources"]) == 3
+                elif question.startswith("/datalog"):
+                    assert "grand(ada, cal)" in answer
+                elif question.startswith("/prove A"):
+                    assert stats["review"] == "Conflicting premises"
+                else:
+                    assert "Counterexample" in answer and "A = false" in answer
             if question == "now add 5":
                 assert answer == "328" and not stats["attempts"]
             if question == "What is 12 times 3? And who are you?":

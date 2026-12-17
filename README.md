@@ -14,7 +14,7 @@ Try `hey hows it going what is 17 times 19?` or `What is 2+2 and what is 6 times
 
 The desktop and GitHub session apply the owner’s Reformed Protestant premises. The controller can answer certain questions directly from its configured positions and numbered sources. Other answers use model generation, local sources, or explicit reasoning rules.
 
-[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-reasoning-70f9b32/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-reasoning-70f9b32/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-reasoning-70f9b32)
+[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-proof-0da15a7/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-proof-0da15a7/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-proof-0da15a7)
 
 1. Extract the whole archive and keep its files together.
 2. Open **IKE.exe** on Windows or **IKE** on Linux. The CPU builds include Python and the inference runtime.
@@ -24,6 +24,36 @@ The desktop and GitHub session apply the owner’s Reformed Protestant premises.
 The downloaded model stays in `~/.ike/models/v2-preview/ike-sovereign.ike`. Subsequent launches work offline. Chats stay local. If setup fails, check free disk space and internet access, then click **Get IKE**.
 
 The model uses modified [Qwen3-1.7B-Base](https://huggingface.co/Qwen/Qwen3-1.7B-Base) weights. See the [model release notice](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-preview) for attribution. This is an experimental model. Verify important answers independently.
+
+## Formal verification
+
+Try the following messages in desktop or GitHub chat. In the GitHub issue prefix each message with `/ike ` as usual.
+
+| Message | Expected result |
+| --- | --- |
+| `/prove C → M; M → P; ¬P; therefore ¬C` | Follows by contraposition |
+| `Premises: Economic calculation requires market prices. Market prices require private ownership. Not private ownership. Claim: Not economic calculation.` | Same argument using English propositions |
+| `A only if B; B; therefore A` | Underdetermined. A can be false while B is true. |
+| `A; ¬A; therefore B` | Inconsistent premises |
+| `x >= 7; x < 8; therefore x = 7` | Follows for integer x |
+| `/datalog parent(ada,bob); parent(bob,cal); grand(X,Z) :- parent(X,Y), parent(Y,Z); ?- grand(ada,Z)` | Returns grand(ada, cal) and the supporting facts and rule |
+
+The controller tests consistency first. It checks both the claim and its negation against the premises with Z3. It replays the cited proof subset, checks counterexamples in Python and independently enumerates Boolean arguments with at most ten atoms. Read the formal translation to check that the controller understood your wording. The arrow points from a sufficient condition to a necessary one. Proof establishes what follows from those assumptions. It does not authenticate them.
+
+Use parentheses, inclusive `or`, `and`, `not`, `if … then …`, `only if`, `if and only if`, `unless` (inclusive), or symbolic operators. Keep proposition wording consistent. Simple regular plural class rules apply to named individuals. Integer comparisons accept one quantity and an integer literal. A standalone statement can be an opaque proposition. Ambiguous wording, limits and unsupported syntax can leave a question unresolved. Maximum 100 premises, 512 grounded formulas, 1.5 seconds per solver check.
+
+Datalog is a local positive rule engine. Use lowercase predicates and constants, uppercase variables, up to four arguments and no functions or negation. Recursion is allowed. Each head variable must occur in the rule body. A missing derivation leaves the question open. The controller limits joins and result counts.
+
+For assessments outside deduction, try these bounded formats.
+
+- `/assess induction 37 of 50 pumps passed` reports a sample rate.
+- `/assess abduction If rain then wet. If sprinkler then wet. ? wet` identifies compatible single-step explanations.
+- `/assess causal Heat causes vapor. Vapor produces pressure. ? Heat -> pressure` traces stated links.
+- `/assess analogy A has wheels. B has wheels. A has brakes. ? B has brakes` checks shared properties.
+
+For theology and philosophy, state the premises explicitly to test an inference. Ordinary questions retain the existing doctrine and source review. The solver never counts the model's prose as an assumption.
+
+Source installations need the updated dependencies. Run `python -m pip install -e .` from the checkout. Desktop builds include Z3 4.13.4 and [its MIT license](Z3-LICENSE.txt). No additional model download is required.
 
 ## Reasoning across turns
 
@@ -97,7 +127,7 @@ The checkout launcher installs the research library automatically. To verify or 
 
 ## Test evidence review
 
-Use the **Session reasoning and evidence** preview linked above. The previous desktop builds do not update themselves. The v2 builds share the same model cache. Keep **Include recent replies** enabled to follow a library answer with **elaborate**. Clear starts a fresh conversation. Look for **Controller active** when the model loads.
+Use the **Formal verification and counterexamples** preview linked above. The previous desktop builds do not update themselves. The v2 builds share the same model cache. Keep **Include recent replies** enabled to follow a library answer with **elaborate**. Clear starts a fresh conversation. Look for **Controller active** when the model loads.
 
 Try each message separately. Include the premises and the question together in a single message. You can paste multiple sentences and use Shift+Enter for line breaks.
 

@@ -7,7 +7,7 @@ name = "ancestor"
 version = "0.1.0"
 description = "Original locally trained neural model with owner-governed curriculum controller"
 requires-python = ">=3.10"
-dependencies = ["torch>=2.2", "PyYAML>=6", "reportlab>=4.2,<5", "certifi"]
+dependencies = ["torch>=2.2", "PyYAML>=6", "reportlab>=4.2,<5", "certifi", "z3-solver==4.13.4.0"]
 
 [project.optional-dependencies]
 test = ["pytest>=8"]

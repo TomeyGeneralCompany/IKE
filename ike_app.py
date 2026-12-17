@@ -25,6 +25,9 @@ if __name__ == "__main__":
         import tkinter
 
         controller = LiveController.startup()
+        replies, metrics = controller.review("/prove C -> M; M -> P; not P; therefore not C", None)
+        if "conclusion follows" not in "".join(replies) or metrics["review"] != "Supported by premises":
+            raise RuntimeError("Bundled Z3 verification failed")
         if len(controller.documents) < 11 or not controller.search("quote WORK-001"):
             raise RuntimeError("Missing controller library")
         replies, metrics = controller.review("Quote WORK-001", lambda _: ("fabricated", {"tokens_generated": 1}))
