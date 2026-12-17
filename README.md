@@ -14,7 +14,7 @@ Try `hey hows it going what is 17 times 19?` or `What is 2+2 and what is 6 times
 
 The desktop and GitHub session apply the owner’s Reformed Protestant premises. The controller can answer certain questions directly from its configured positions and numbered sources. Other answers use model generation, local sources, or explicit reasoning rules.
 
-[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-english-recall/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-english-recall/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-english-recall)
+[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-reasoning/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-reasoning/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-reasoning)
 
 1. Extract the whole archive and keep its files together.
 2. Open **IKE.exe** on Windows or **IKE** on Linux. The CPU builds include Python and the inference runtime.
@@ -24,6 +24,25 @@ The desktop and GitHub session apply the owner’s Reformed Protestant premises.
 The downloaded model stays in `~/.ike/models/v2-preview/ike-sovereign.ike`. Subsequent launches work offline. Chats stay local. If setup fails, check free disk space and internet access, then click **Get IKE**.
 
 The model uses modified [Qwen3-1.7B-Base](https://huggingface.co/Qwen/Qwen3-1.7B-Base) weights. See the [model release notice](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-preview) for attribution. This is an experimental model. Verify important answers independently.
+
+## Reasoning across turns
+
+Keep **Include recent replies** enabled. Try these messages in order, one per turn.
+
+1. `Premise: Private property enables voluntary exchange.`
+2. `Premise: Voluntary exchange produces market prices.`
+3. `How does private property lead to market prices?`
+4. `Dispute: Voluntary exchange produces market prices.`
+5. `Does that still follow?`
+6. `Show reasoning state`
+
+Each link refers to its user turn and premise number. For example, T2.P1 identifies the first premise in the second retained turn. The graph describes the supplied relationships. It does not establish their truth or make causation transitive. For formal checks use `Premises: All humans are mortal. Ada is a human.` then `Claim: Ada is mortal.` Try `Fact: North acquired Pine.`, `Did Pine acquire North?`, `Correction: Pine acquired North.` and `What changed?` A correction can supersede the reverse relation or an explicit opposite. For other edits, retract the previous sentence with `Retract:` and add the replacement.
+
+State is rebuilt from the user messages in the active or resumed conversation. Clearing the conversation resets it. GitHub retains up to 96 completed exchanges, so old premises can age out. Model drafts are never promoted to premises. The supported English relations and their inflections are defined in `ancestor/discourse.py`. Draft checks cover recognized relationships, contradictions and repetitions. They cannot establish arbitrary entailment.
+
+If several topic candidates remain, the controller can compare up to six short sentences using the first six transformer layers. The controller keeps ambiguous selections open for you. This uses the installed weights without generating text or advancing the conversation cache.
+
+Run `python -m unittest discover -s tests -p test_reasoning_state.py -v` for the 320 generated role and correction cases, 24 abstract chains, saved-session checks, draft review and contextual encoding tests.
 
 ## Research conversations
 
@@ -78,7 +97,7 @@ The checkout launcher installs the research library automatically. To verify or 
 
 ## Test evidence review
 
-Use the **English topic recall** preview linked above. The previous desktop builds do not update themselves. The v2 builds share the same model cache. Keep **Include recent replies** enabled to follow a library answer with **elaborate**. Clear starts a fresh conversation. Look for **Controller active** when the model loads.
+Use the **Session reasoning and evidence** preview linked above. The previous desktop builds do not update themselves. The v2 builds share the same model cache. Keep **Include recent replies** enabled to follow a library answer with **elaborate**. Clear starts a fresh conversation. Look for **Controller active** when the model loads.
 
 Try each message separately. Include the premises and the question together in a single message. You can paste multiple sentences and use Shift+Enter for line breaks.
 

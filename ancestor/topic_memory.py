@@ -143,6 +143,8 @@ class Matches:
 
 def find(topic, turns, similarity=None):
     from .routing import OFFLINE
+    from .discourse import parse
+    relation = parse(topic)
     query = _terms(topic)
     wanted = set(query)
     if not wanted - _NEG:
@@ -154,6 +156,10 @@ def find(topic, turns, similarity=None):
         if len(prompt)>600 or key in seen or _META.match(prompt):
             continue
         seen.add(key)
+        if relation:
+            candidate = parse(re.sub(r"(?i)^(?:premise|fact|source|correction): *", "", prompt))
+            if candidate and candidate.actor != candidate.obj and candidate in (relation.reverse(),relation.opposite()):
+                continue
         terms = _terms(prompt)
         keys = set(terms)
         if not keys or _conflict(wanted, keys) or _reversed(query, terms):
@@ -163,6 +169,11 @@ def find(topic, turns, similarity=None):
         elif len(candidates)<96 and len(terms)<=20:
             candidates.append((terms,(q,answer)))
     if exact or not candidates or len(query)>16:
+        if len(exact)>1:
+            # Preserve all eligible alternatives, weighting concept coverage and recency.
+            weights = [len(wanted)/max(1,len(_terms(q))) + .08/(1+i)
+                       for i,(q,_) in enumerate(exact)]
+            exact = rerank(topic,exact,similarity,weights)
         return Matches(exact)
     # Partial vocabulary overlap and embedding neighbors may only suggest
     # choices. Neither may silently select an answer or trigger a web request.
@@ -173,7 +184,8 @@ def find(topic, turns, similarity=None):
             if score >= .38:
                 scores[i] = max(scores[i], score)
     ranked = sorted(range(len(scores)),key=scores.__getitem__,reverse=True)
-    rows = [candidates[i][1] for i in ranked if scores[i]>=max(.38,scores[ranked[0]]-.12)]
+    selected = [i for i in ranked if scores[i]>=max(.38,scores[ranked[0]]-.12)][:6]
+    rows = rerank(topic,[candidates[i][1] for i in selected],similarity,[scores[i] for i in selected])
     return Matches(rows[:4], bool(rows))
 
 
@@ -208,3 +220,45 @@ class WordSimilarity:
                 block = dots[:,[index[w] for w in terms]]
                 scores.append(float(.75*block.amax(1).mean()+.25*block.amax(0).mean()))
             return scores
+
+
+class ContextualSimilarity(WordSimilarity):
+    """Rerank a small shortlist using contextual states from the installed model."""
+    def __init__(self, tokenizer, model):
+        super().__init__(tokenizer, model.model.embed_tokens.weight)
+        self.model = model
+
+    def sentences(self, query, choices):
+        import torch
+        from torch.nn.functional import normalize
+        # Right-padding is invisible to earlier positions under causal attention.
+        batch = [self.tokenizer.encode(s, add_special_tokens=False) for s in [query,*choices]]
+        if any(not ids or len(ids)>96 for ids in batch):
+            return None
+        width = max(map(len,batch))
+        device = self.table.device
+        with torch.inference_mode():
+            ids = torch.tensor([row+[0]*(width-len(row)) for row in batch], device=device)
+            lengths = torch.tensor(list(map(len,batch)), device=device)
+            mask = (torch.arange(width,device=device)[None,:] < lengths[:,None]).unsqueeze(-1)
+            x = self.model.model.embed_tokens(ids)
+            cos,sin = self.model.rotary.get(0,width,device=device,dtype=x.dtype)
+            # Never read or advance the chat KV cache. No vocabulary projection or decoding.
+            for i,layer in enumerate(self.model.model.layers):
+                if i>=6:
+                    break
+                x = layer(x,cos,sin,layer_idx=i,kv_cache=None)
+            pooled = normalize((normalize(x.float(),dim=-1)*mask).sum(1))
+            return (pooled[1:] @ pooled[0]).tolist()
+
+
+def rerank(topic, rows, similarity, scores):
+    """Context breaks ties only. Semantic rank is never treated as proof."""
+    if not isinstance(similarity, ContextualSimilarity) or len(rows)<2:
+        return rows
+    n = min(6,len(rows))
+    contextual = similarity.sentences(topic, [q for q,_ in rows[:n]])
+    if contextual is None:
+        return rows
+    order = sorted(range(n), key=lambda i: .65*scores[i]+.35*contextual[i], reverse=True)
+    return [rows[i] for i in order]+rows[n:]

@@ -17,6 +17,7 @@ on:
       - ancestor/turn_plan.py
       - ancestor/context.py
       - ancestor/topic_memory.py
+      - ancestor/discourse.py
       - ancestor/inquiry.py
       - ancestor/live_controller.py
       - ancestor/foundations.py

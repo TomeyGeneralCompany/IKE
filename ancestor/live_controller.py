@@ -193,8 +193,15 @@ class LiveController(Controller):
             if direct != cat.payload:
                 request = ("/offline " if offline or routing.PRIVATE.search(raw) else "") + direct
                 cat = categorize(direct, turns)
+            from .discourse import resolve
+            reasoning = resolve(raw, turns, cancelled)
+            if cancelled():
+                return
             similarity = getattr(self, "word_similarity", None)
-            recall, focus = turn_plan.focus_request(cat.payload, turns, similarity)
+            if reasoning:
+                recall, focus = (reasoning.render(), "premise_graph"), None
+            else:
+                recall, focus = turn_plan.focus_request(cat.payload, turns, similarity)
             if not recall and not focus and cat.category.startswith("followup_"):
                 selected = turn_plan.resumed_history(turns, similarity)
                 if selected:
@@ -219,10 +226,12 @@ class LiveController(Controller):
                     return
                 result, strategy = recall
                 category = {"math_engine": "calculation", "clarify": "clarification",
-                            "recall": "followup_recall"}[strategy]
+                            "recall": "followup_recall", "premise_graph": "session_reasoning"}[strategy]
                 mode = "Arithmetic" if strategy == "math_engine" else "Conversation"
                 reports = []
                 family = "analytical" if strategy == "math_engine" else "followup"
+                if reasoning:
+                    mode, family = reasoning.mode, "analytical"
             else:
                 replies, reports = [], []
                 for part in tasks:
@@ -245,6 +254,8 @@ class LiveController(Controller):
             elapsed = max(time.perf_counter() - start, 1e-6)
             totals = {key: sum(r[key] for r in reports) for key in ("attempts", "search_count", "tokens_generated")}
             sources = [key for r in reports for key in r["sources"]]
+            if reasoning:
+                sources = [r.key for r in reasoning.rows]
             categories = [r["category"] for r in reports]
             self.ledger.append(dict(type="CHAT_REVIEW", review=mode, category=category,
                                     category_family=family, attempts=totals["attempts"], source_id=None,

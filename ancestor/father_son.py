@@ -92,9 +92,9 @@ class FatherSonRuntime:
         model.response_profile = "editor"
         from .source_adapter import attach
         model.owner_adapter_active = attach(model, {"payload_sha256":getattr(tokenizer,"ike_payload",None)})
-        from .topic_memory import WordSimilarity
+        from .topic_memory import ContextualSimilarity
         controller = LiveController.startup()
-        controller.word_similarity = WordSimilarity(tokenizer, model.model.embed_tokens.weight)
+        controller.word_similarity = ContextualSimilarity(tokenizer, model)
         return cls(model, tokenizer, controller=controller)
 
     def warm_prefix_cache(self) -> int:

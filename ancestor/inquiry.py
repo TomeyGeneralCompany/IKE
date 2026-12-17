@@ -232,6 +232,12 @@ def answer(topic,question,turns,generate,cancelled,online=True):
         if not generate or cancelled():
             break
         draft=generate(prompt)
+        from .discourse import relation_issue
+        problem = relation_issue(draft or "", "\n".join(r.text for r in rows))
+        if problem:
+            prompt += "\nRevise. " + problem
+            mapped = None
+            continue
         mapped=verify(draft,rows)
         for line in re.split(r"(?<=[.!?])\s+",(draft or "").strip()):
             match=mapped_claim(line,rows)

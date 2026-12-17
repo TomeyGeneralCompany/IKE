@@ -35,7 +35,13 @@ def messages(kind, event):
                 "Elaborate", "What is justification by faith?", "Explain the role of prayer in the Christian life.", "What is 17 times 19?",
                 "Why is socialism stupid?", "Compare Knox and Calvin on faith.",
                 "Compare Kirby and Hooker on eternal law.", "What does Knight say about uncertainty?",
-                "How do Fetter and Wieser explain value?", "Explain Fetter’s account of capital."]
+                "How do Fetter and Wieser explain value?", "Explain Fetter’s account of capital.",
+                "Premise: Private property enables voluntary exchange.",
+                "Premise: Voluntary exchange produces market prices.",
+                "How does private property lead to market prices?",
+                "Dispute: Voluntary exchange produces market prices.",
+                "Does that still follow?", "North acquired Pine.", "Did Pine acquire North?",
+                "Correction: Pine acquired North.", "Who bought North?"]
 
 
 def main():
@@ -48,6 +54,11 @@ def main():
         assert runtime.model.owner_adapter_active
         # Probe unlisted English neighbors using only the installed embedding table.
         similarity = runtime.controller.word_similarity
+        before = runtime._kv_cache.seq_len
+        scores = similarity.sentences("Who bought Pine?", ["Which firm acquired Pine?", "What makes water evaporate?"])
+        print("Contextual scores", scores, flush=True)
+        assert len(scores) == 2 and all(-1.001 <= x <= 1.001 for x in scores)
+        assert runtime._kv_cache.seq_len == before
         for word, related, distractor in [("aircraft","airplane","banana"), ("dog","puppy","window"),
                                           ("ocean","sea","desk"), ("rainfall","precipitation","pencil")]:
             scores = similarity((word,), [(related,), (distractor,)])
@@ -78,6 +89,12 @@ def main():
             if question == "What did we say about guiding principles?":
                 assert stats["response_strategy"] == "recall" and not stats["attempts"]
                 assert "Reformed Protestant" in answer and not stats["web_lookup"]
+            if question == "How does private property lead to market prices?":
+                assert stats["review"] == "Premise path" and len(stats["sources"]) == 2
+            if question in ("Did Pine acquire North?", "Does that still follow?"):
+                assert stats["review"] == "Open question" and not stats["attempts"]
+            if question == "Who bought North?":
+                assert "Pine" in answer and stats["review"] == "Supported by premises"
             if question == "now add 5":
                 assert answer == "328" and not stats["attempts"]
             if question == "What is 12 times 3? And who are you?":

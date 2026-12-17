@@ -79,7 +79,16 @@ def issue(answer, source):
     for quote in re.findall(r'[“"]([^”"]+)[”"]',answer):
         if quote not in source:
             return "Remove the inaccurate quotation."
+    from .discourse import relation_issue
+    problem = relation_issue(answer, source)
+    if problem:
+        return problem
+    seen = set()
     for sentence in split(answer):
+        normalized = " ".join(sentence.lower().rstrip(".!?").split())
+        if normalized in seen:
+            return "Remove the repeated claim and explain the next supported step."
+        seen.add(normalized)
         if not words(sentence) & words(source) and not re.match(
                 r"(?i)^(?:thus|so|consequently|therefore|hence|it follows|this means|that means|we can infer)\b",sentence):
             return "Tie each factual assertion to evidence and explain the inference."

@@ -17,12 +17,14 @@ on:
       - ancestor/turn_plan.py
       - ancestor/context.py
       - ancestor/topic_memory.py
+      - ancestor/discourse.py
       - ancestor/inquiry.py
       - repair-ike-linux.sh
       - tests/test_categorizer.py
       - tests/test_turn_plan.py
       - tests/test_conversation_context.py
       - tests/test_topic_memory.py
+      - tests/test_reasoning_state.py
       - ancestor/desktop.py
       - ancestor/model_store.py
       - ancestor/father_son.py
@@ -60,6 +62,7 @@ jobs:
           python -m unittest discover -s tests -p test_turn_plan.py -v
           python -m unittest discover -s tests -p test_conversation_context.py -v
           python -m unittest discover -s tests -p test_topic_memory.py -v
+          python -m unittest discover -s tests -p test_reasoning_state.py -v
           python -m unittest discover -s tests -p test_inquiry.py -v
           git -c core.autocrlf=false archive HEAD published_library | tar -xf -
       - name: Load the checked offline library and test attribution
@@ -101,7 +104,7 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
-      TAG: ike-desktop-v2-english-recall
+      TAG: ike-desktop-v2-reasoning
     steps:
       - name: Publish verified desktop builds using the existing preview model
         run: |
@@ -123,7 +126,7 @@ jobs:
           The controller reviews private drafts before display. It checks simple integer arithmetic, single-symbol implication chains and exact excerpts from twelve local works. A matching excerpt does not prove a conclusion. Questions use local retrieval and citation checking. Explicit facts, conjunctions, simple class rules and implications support cited deductions. Conflicts or missing evidence can block answers. Creative writing, chat and code remain unverified. Automatic web research is enabled. Clear the checkbox or prefix a message with /offline to keep automatic searches local. Use /research followed by a topic for online search or /pdf followed by an HTTPS URL to save a page. Text PDFs and metadata are saved in ~/.ike/research. Search offline with /archive followed by a topic.
           Review metadata is stored in ~/.ike/reviews.jsonl without chat text.
           NOTES
-          gh release create "$TAG" --target main --prerelease --title "IKE Desktop v2 • English topic recall" --notes-file notes.md IKE-Windows.zip IKE-Linux.tar.gz SHA256SUMS.txt
+          gh release create "$TAG" --target main --prerelease --title "IKE Desktop v2 • Session reasoning and evidence" --notes-file notes.md IKE-Windows.zip IKE-Linux.tar.gz SHA256SUMS.txt
 
   first-launch:
     needs: publish
@@ -133,7 +136,7 @@ jobs:
     steps:
       - name: Download public Linux desktop without credentials
         run: |
-          url=https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-english-recall
+          url=https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-reasoning
           curl -fsSL --retry 3 "$url/IKE-Linux.tar.gz" -o IKE-Linux.tar.gz
           curl -fsSL --retry 3 "$url/SHA256SUMS.txt" | grep '  IKE-Linux.tar.gz$' | sha256sum -c -
           tar -xzf IKE-Linux.tar.gz
