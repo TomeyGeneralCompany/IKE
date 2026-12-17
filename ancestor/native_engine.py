@@ -35,6 +35,7 @@ import torch.nn.functional as F
 
 IKE_MAGIC = b"IKE\x00MODL"
 IKE_FORMAT_VERSION = 1
+IKE_FORMAT_VERSION_V2 = 2
 
 _STR_TO_DTYPE: dict[str, torch.dtype] = {
     "F32": torch.float32,
@@ -81,6 +82,7 @@ class SovereignConfig:
     bos_token_id: int = 151643
     eos_token_id: int = 151643
     model_type: str = "ike_sovereign_gqa"
+    fused_projections: bool = False
 
     @classmethod
     def from_dict(cls, data: dict) -> "SovereignConfig":
@@ -110,6 +112,7 @@ class SovereignConfig:
             bos_token_id=int(bos),
             eos_token_id=int(eos),
             model_type=str(data.get("model_type", "ike_sovereign_gqa")),
+            fused_projections=bool(data.get("fused_projections", False)),
         )
 
     @classmethod
@@ -240,10 +243,17 @@ class GroupedQueryAttention(nn.Module):
         self.num_kv_heads = cfg.num_key_value_heads
         self.head_dim = cfg.head_dim
         self.num_kv_groups = self.num_heads // self.num_kv_heads
-        self.q_proj = nn.Linear(cfg.hidden_size, self.num_heads * self.head_dim, bias=cfg.attention_bias)
-        self.k_proj = nn.Linear(cfg.hidden_size, self.num_kv_heads * self.head_dim, bias=cfg.attention_bias)
-        self.v_proj = nn.Linear(cfg.hidden_size, self.num_kv_heads * self.head_dim, bias=cfg.attention_bias)
-        self.o_proj = nn.Linear(self.num_heads * self.head_dim, cfg.hidden_size, bias=cfg.attention_bias)
+        self.fused = bool(cfg.fused_projections)
+        self._q_dim = self.num_heads * self.head_dim
+        self._kv_dim = self.num_kv_heads * self.head_dim
+        if self.fused:
+            self.qkv_proj = nn.Linear(cfg.hidden_size, self._q_dim + 2 * self._kv_dim, bias=cfg.attention_bias)
+            self.out_proj = nn.Linear(self._q_dim, cfg.hidden_size, bias=cfg.attention_bias)
+        else:
+            self.q_proj = nn.Linear(cfg.hidden_size, self._q_dim, bias=cfg.attention_bias)
+            self.k_proj = nn.Linear(cfg.hidden_size, self._kv_dim, bias=cfg.attention_bias)
+            self.v_proj = nn.Linear(cfg.hidden_size, self._kv_dim, bias=cfg.attention_bias)
+            self.o_proj = nn.Linear(self._q_dim, cfg.hidden_size, bias=cfg.attention_bias)
         self.q_norm = RMSNorm(self.head_dim, eps=cfg.rms_norm_eps)
         self.k_norm = RMSNorm(self.head_dim, eps=cfg.rms_norm_eps)
 
@@ -258,9 +268,15 @@ class GroupedQueryAttention(nn.Module):
         attn_mask: torch.Tensor | None = None,
     ) -> torch.Tensor:
         bsz, seq_len, _ = x.shape
-        q = self.q_proj(x).view(bsz, seq_len, self.num_heads, self.head_dim)
-        k = self.k_proj(x).view(bsz, seq_len, self.num_kv_heads, self.head_dim)
-        v = self.v_proj(x).view(bsz, seq_len, self.num_kv_heads, self.head_dim)
+        if self.fused:
+            q_raw, k_raw, v_raw = self.qkv_proj(x).split((self._q_dim, self._kv_dim, self._kv_dim), dim=-1)
+            q = q_raw.view(bsz, seq_len, self.num_heads, self.head_dim)
+            k = k_raw.view(bsz, seq_len, self.num_kv_heads, self.head_dim)
+            v = v_raw.view(bsz, seq_len, self.num_kv_heads, self.head_dim)
+        else:
+            q = self.q_proj(x).view(bsz, seq_len, self.num_heads, self.head_dim)
+            k = self.k_proj(x).view(bsz, seq_len, self.num_kv_heads, self.head_dim)
+            v = self.v_proj(x).view(bsz, seq_len, self.num_kv_heads, self.head_dim)
 
         q = self.q_norm(q).transpose(1, 2)
         k = self.k_norm(k).transpose(1, 2)
@@ -285,18 +301,25 @@ class GroupedQueryAttention(nn.Module):
                 q, k, v, attn_mask=attn_mask, is_causal=use_causal
             )
 
-        out = out.transpose(1, 2).contiguous().view(bsz, seq_len, self.num_heads * self.head_dim)
-        return self.o_proj(out)
+        out = out.transpose(1, 2).contiguous().view(bsz, seq_len, self._q_dim)
+        return self.out_proj(out) if self.fused else self.o_proj(out)
 
 
 class SwiGLUMLP(nn.Module):
     def __init__(self, cfg: SovereignConfig):
         super().__init__()
-        self.gate_proj = nn.Linear(cfg.hidden_size, cfg.intermediate_size, bias=False)
-        self.up_proj = nn.Linear(cfg.hidden_size, cfg.intermediate_size, bias=False)
+        self.fused = bool(cfg.fused_projections)
+        if self.fused:
+            self.gate_up_proj = nn.Linear(cfg.hidden_size, 2 * cfg.intermediate_size, bias=False)
+        else:
+            self.gate_proj = nn.Linear(cfg.hidden_size, cfg.intermediate_size, bias=False)
+            self.up_proj = nn.Linear(cfg.hidden_size, cfg.intermediate_size, bias=False)
         self.down_proj = nn.Linear(cfg.intermediate_size, cfg.hidden_size, bias=False)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if self.fused:
+            gate, up = self.gate_up_proj(x).chunk(2, dim=-1)
+            return self.down_proj(F.silu(gate) * up)
         return self.down_proj(F.silu(self.gate_proj(x)) * self.up_proj(x))
 
 
@@ -579,7 +602,7 @@ class SovereignTokenizer:
         stops = {self.eos_token_id}
         for sid in stop_token_ids:
             stops.add(int(sid))
-        for tok_str in ("<|endoftext|>", "<|im_end|>"):
+        for tok_str in ("<|ike_eos|>", "<|ike_end|>", "<|endoftext|>", "<|im_end|>"):
             tid = self._vocab.get(tok_str)
             if tid is not None:
                 stops.add(int(tid))
@@ -876,6 +899,49 @@ def is_ike_file(path: str | Path) -> bool:
         return False
 
 
+_V2_TOP_TO_IKE = {
+    "model.embed_tokens.weight": "tok_emb",
+    "model.norm.weight": "final_norm",
+    "lm_head.weight": "out_head",
+}
+_V2_IKE_TO_TOP = {v: k for k, v in _V2_TOP_TO_IKE.items()}
+_V2_LAYER_TO_IKE = {
+    "input_layernorm.weight": "norm_a",
+    "post_attention_layernorm.weight": "norm_f",
+    "self_attn.qkv_proj.weight": "attn.qkv.w",
+    "self_attn.qkv_proj.bias": "attn.qkv.b",
+    "self_attn.out_proj.weight": "attn.out.w",
+    "self_attn.out_proj.bias": "attn.out.b",
+    "self_attn.q_norm.weight": "attn.qn",
+    "self_attn.k_norm.weight": "attn.kn",
+    "mlp.gate_up_proj.weight": "ffn.gate_up",
+    "mlp.down_proj.weight": "ffn.down",
+}
+_V2_IKE_TO_LAYER = {v: k for k, v in _V2_LAYER_TO_IKE.items()}
+
+
+def _to_ike_v2_key(name: str) -> str:
+    if name in _V2_TOP_TO_IKE:
+        return _V2_TOP_TO_IKE[name]
+    if name.startswith("model.layers."):
+        rest = name[len("model.layers."):]
+        idx, _, sub = rest.partition(".")
+        if sub in _V2_LAYER_TO_IKE:
+            return f"blk.{idx}.{_V2_LAYER_TO_IKE[sub]}"
+    return name
+
+
+def _from_ike_v2_key(name: str) -> str:
+    if name in _V2_IKE_TO_TOP:
+        return _V2_IKE_TO_TOP[name]
+    if name.startswith("blk."):
+        rest = name[len("blk."):]
+        idx, _, sub = rest.partition(".")
+        if sub in _V2_IKE_TO_LAYER:
+            return f"model.layers.{idx}.{_V2_IKE_TO_LAYER[sub]}"
+    return name
+
+
 def save_ike_model(
     model: SovereignLM,
     tokenizer: SovereignTokenizer,
@@ -888,15 +954,16 @@ def save_ike_model(
     dest = Path(out_path)
     dest.parent.mkdir(parents=True, exist_ok=True)
     tok_blob = zlib.compress(tokenizer.to_json_bytes(), level=6)
-
+    use_v2 = bool(getattr(model.config, "fused_projections", False))
+    fmt_ver = IKE_FORMAT_VERSION_V2 if use_v2 else IKE_FORMAT_VERSION
+    fmt_name = "ike-sovereign-v2" if use_v2 else "ike-sovereign-v1"
     state_items = list(model.state_dict().items())
     tensor_meta: dict[str, dict] = {}
     cursor = len(tok_blob)
     payload_hasher = sha256()
     payload_hasher.update(tok_blob)
-
-    # Pass 1: build header metadata + compute exact payload SHA-256 with minimal peak RAM
     for name, tensor in state_items:
+        disk_name = _to_ike_v2_key(name) if use_v2 else name
         t = tensor.detach().cpu()
         if dtype is not None and t.is_floating_point() and t.ndim >= 2:
             t = t.to(dtype)
@@ -906,17 +973,16 @@ def save_ike_model(
             raise ValueError(f"Unsupported tensor dtype for .ike export: {t.dtype} ({name})")
         raw = _tensor_to_raw_bytes(t)
         payload_hasher.update(raw)
-        tensor_meta[name] = {
+        tensor_meta[disk_name] = {
             "dtype": dtype_str,
             "shape": list(t.shape),
             "offset": cursor,
             "nbytes": len(raw),
         }
         cursor += len(raw)
-
     payload_digest = payload_hasher.hexdigest()
     header = {
-        "format": "ike-sovereign-v1",
+        "format": fmt_name,
         "owner": "Tomey General Company, LLC",
         "created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "config": asdict(model.config),
@@ -933,13 +999,11 @@ def save_ike_model(
         "payload_sha256": payload_digest,
     }
     header_bytes = json.dumps(header, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-
-    # Pass 2: atomic write of single self-contained `.ike` binary file
     tmp = dest.with_suffix(dest.suffix + f".tmp.{os.getpid()}")
     try:
         with tmp.open("wb") as fh:
             fh.write(IKE_MAGIC)
-            fh.write(struct.pack("<IQ", IKE_FORMAT_VERSION, len(header_bytes)))
+            fh.write(struct.pack("<IQ", fmt_ver, len(header_bytes)))
             fh.write(header_bytes)
             fh.write(tok_blob)
             for _name, tensor in state_items:
@@ -952,10 +1016,10 @@ def save_ike_model(
         if tmp.exists():
             tmp.unlink(missing_ok=True)
         raise
-
     return {
         "path": str(dest),
         "bytes": dest.stat().st_size,
+        "format": fmt_name,
         "payload_sha256": payload_digest,
         "tensor_count": len(tensor_meta),
         "config": header["config"],
@@ -977,7 +1041,7 @@ def load_ike_model(
         if magic != IKE_MAGIC:
             raise ValueError(f"Not a valid .ike model file: {fpath}")
         ver, header_len = struct.unpack("<IQ", fh.read(12))
-        if ver != IKE_FORMAT_VERSION:
+        if ver not in (IKE_FORMAT_VERSION, IKE_FORMAT_VERSION_V2):
             raise ValueError(f"Unsupported .ike format version: {ver}")
         header = json.loads(fh.read(header_len).decode("utf-8"))
         payload_base = len(IKE_MAGIC) + 12 + header_len
@@ -1011,8 +1075,10 @@ def load_ike_model(
             dtype = torch.bfloat16 if (prec == "bf16" and hasattr(torch, "bfloat16")) else torch.float32
 
         raw_state: dict[str, torch.Tensor] = {}
+        is_v2 = (ver == IKE_FORMAT_VERSION_V2) or (header.get("format") == "ike-sovereign-v2")
         with mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ) as mm:
-            for name, meta in header["tensors"].items():
+            for disk_name, meta in header["tensors"].items():
+                name = _from_ike_v2_key(disk_name) if is_v2 else disk_name
                 if cfg.tie_word_embeddings and name == "lm_head.weight":
                     continue
                 t = _tensor_from_buffer_view(

@@ -22,8 +22,8 @@ from .native_engine import SovereignConfig, SovereignLM, _tensor_to_raw_bytes
 
 @dataclass(frozen=True)
 class SurgerySpec:
-    target_layers: int = 28
-    target_intermediate_size: int = 6080
+    target_layers: int = 26
+    target_intermediate_size: int = 5120
     allow_adjacent_drop: bool = False
     protect_first_layers: int = 3
     protect_last_layers: int = 3
@@ -377,3 +377,365 @@ def partition_parameter_blocks(model: SovereignLM, num_blocks: int = 4) -> list[
     if model.lm_head is not None:
         blocks[-1].append(("lm_head.weight", model.lm_head.weight))
     return [b for b in blocks if b]
+
+
+# ---------------------------------------------------------------------------
+# Tier A + B: Exact Function-Preserving Sovereign Basis Transform & Fusion
+# ---------------------------------------------------------------------------
+
+def untie_lm_head(model: SovereignLM) -> SovereignLM:
+    """Decouple lm_head from embed_tokens so input & output projections can evolve independently."""
+    cfg = model.config
+    if model.lm_head is not None and not cfg.tie_word_embeddings:
+        return model
+    emb = model.model.embed_tokens.weight.detach()
+    head = nn.Linear(cfg.hidden_size, cfg.vocab_size, bias=False, device=emb.device, dtype=emb.dtype)
+    with torch.no_grad():
+        head.weight.copy_(emb.clone())
+    model.lm_head = head
+    model.config = SovereignConfig(
+        vocab_size=cfg.vocab_size,
+        hidden_size=cfg.hidden_size,
+        intermediate_size=cfg.intermediate_size,
+        num_hidden_layers=cfg.num_hidden_layers,
+        num_attention_heads=cfg.num_attention_heads,
+        num_key_value_heads=cfg.num_key_value_heads,
+        head_dim=cfg.head_dim,
+        rms_norm_eps=cfg.rms_norm_eps,
+        rope_theta=cfg.rope_theta,
+        max_position_embeddings=cfg.max_position_embeddings,
+        tie_word_embeddings=False,
+        attention_bias=cfg.attention_bias,
+        bos_token_id=cfg.bos_token_id,
+        eos_token_id=cfg.eos_token_id,
+        model_type=cfg.model_type,
+        fused_projections=cfg.fused_projections,
+    )
+    return model
+
+
+def _random_orthogonal_f64(dim: int, generator: torch.Generator) -> torch.Tensor:
+    """Sample a Haar-uniform random orthogonal matrix Q in O(dim) in float64."""
+    mat = torch.randn((dim, dim), generator=generator, dtype=torch.float64)
+    q, r = torch.linalg.qr(mat)
+    diag = torch.diagonal(r)
+    signs = torch.where(diag >= 0, torch.ones_like(diag), -torch.ones_like(diag))
+    return q * signs.unsqueeze(0)
+
+
+def _apply_col_scale(linear: nn.Linear, scale_f64: torch.Tensor) -> None:
+    w = linear.weight.detach().to(device="cpu", dtype=torch.float64)
+    w.mul_(scale_f64.unsqueeze(0))
+    linear.weight.data.copy_(w.to(device=linear.weight.device, dtype=linear.weight.dtype))
+
+
+def _apply_right_matmul(linear: nn.Linear, mat_f64: torch.Tensor) -> None:
+    w = linear.weight.detach().to(device="cpu", dtype=torch.float64)
+    out = w @ mat_f64
+    linear.weight.data.copy_(out.to(device=linear.weight.device, dtype=linear.weight.dtype))
+
+
+def _apply_left_matmul(linear: nn.Linear, mat_f64: torch.Tensor) -> None:
+    w = linear.weight.detach().to(device="cpu", dtype=torch.float64)
+    out = mat_f64 @ w
+    linear.weight.data.copy_(out.to(device=linear.weight.device, dtype=linear.weight.dtype))
+
+
+def apply_sovereign_basis_transform(
+    model: SovereignLM,
+    *,
+    seed: int = 20260401,
+    rotate_residual: bool = True,
+    rotate_vo_heads: bool = True,
+    permute_heads: bool = True,
+    permute_and_scale_mlp: bool = True,
+) -> dict:
+    """Apply exact function-preserving symmetry transforms across 100% of layers."""
+    cfg = model.config
+    if cfg.fused_projections:
+        raise ValueError("apply_sovereign_basis_transform must run before fuse_sovereign_projections")
+
+    gen = torch.Generator(device="cpu")
+    gen.manual_seed(int(seed))
+
+    if rotate_residual:
+        untie_lm_head(model)
+
+    hidden = cfg.hidden_size
+    n_heads = cfg.num_attention_heads
+    n_kv = cfg.num_key_value_heads
+    head_dim = cfg.head_dim
+    n_groups = n_heads // n_kv
+    inter = cfg.intermediate_size
+
+    q_orth = _random_orthogonal_f64(hidden, gen) if rotate_residual else None
+    q_orth_t = q_orth.T.contiguous() if q_orth is not None else None
+
+    with torch.no_grad():
+        if rotate_residual and q_orth is not None:
+            fin_w = model.model.norm.weight.detach().to(device="cpu", dtype=torch.float64)
+            _apply_col_scale(model.lm_head, fin_w)
+            model.model.norm.weight.data.fill_(1.0)
+
+            emb = model.model.embed_tokens.weight.detach().to(device="cpu", dtype=torch.float64)
+            model.model.embed_tokens.weight.data.copy_(
+                (emb @ q_orth).to(
+                    device=model.model.embed_tokens.weight.device,
+                    dtype=model.model.embed_tokens.weight.dtype,
+                )
+            )
+            _apply_right_matmul(model.lm_head, q_orth)
+
+        for layer in model.model.layers:
+            attn = layer.self_attn
+            mlp = layer.mlp
+
+            if rotate_residual and q_orth is not None and q_orth_t is not None:
+                in_w = layer.input_layernorm.weight.detach().to(device="cpu", dtype=torch.float64)
+                for proj in (attn.q_proj, attn.k_proj, attn.v_proj):
+                    _apply_col_scale(proj, in_w)
+                    _apply_right_matmul(proj, q_orth)
+                layer.input_layernorm.weight.data.fill_(1.0)
+
+                _apply_left_matmul(attn.o_proj, q_orth_t)
+                if attn.o_proj.bias is not None:
+                    b = attn.o_proj.bias.detach().to(device="cpu", dtype=torch.float64)
+                    attn.o_proj.bias.data.copy_(
+                        (b @ q_orth).to(device=attn.o_proj.bias.device, dtype=attn.o_proj.bias.dtype)
+                    )
+
+                post_w = layer.post_attention_layernorm.weight.detach().to(device="cpu", dtype=torch.float64)
+                for proj in (mlp.gate_proj, mlp.up_proj):
+                    _apply_col_scale(proj, post_w)
+                    _apply_right_matmul(proj, q_orth)
+                layer.post_attention_layernorm.weight.data.fill_(1.0)
+
+                _apply_left_matmul(mlp.down_proj, q_orth_t)
+
+            if rotate_vo_heads:
+                vw = attn.v_proj.weight.detach().to(device="cpu", dtype=torch.float64).view(n_kv, head_dim, hidden)
+                ow = attn.o_proj.weight.detach().to(device="cpu", dtype=torch.float64).view(hidden, n_heads, head_dim)
+                vb = (
+                    attn.v_proj.bias.detach().to(device="cpu", dtype=torch.float64).view(n_kv, head_dim)
+                    if attn.v_proj.bias is not None
+                    else None
+                )
+                for g in range(n_kv):
+                    r_mat = _random_orthogonal_f64(head_dim, gen)
+                    vw[g] = r_mat.T @ vw[g]
+                    if vb is not None:
+                        vb[g] = vb[g] @ r_mat
+                    for h in range(g * n_groups, (g + 1) * n_groups):
+                        ow[:, h, :] = ow[:, h, :] @ r_mat
+                attn.v_proj.weight.data.copy_(
+                    vw.reshape(n_kv * head_dim, hidden).to(
+                        device=attn.v_proj.weight.device, dtype=attn.v_proj.weight.dtype
+                    )
+                )
+                if vb is not None and attn.v_proj.bias is not None:
+                    attn.v_proj.bias.data.copy_(
+                        vb.reshape(n_kv * head_dim).to(
+                            device=attn.v_proj.bias.device, dtype=attn.v_proj.bias.dtype
+                        )
+                    )
+                attn.o_proj.weight.data.copy_(
+                    ow.reshape(hidden, n_heads * head_dim).to(
+                        device=attn.o_proj.weight.device, dtype=attn.o_proj.weight.dtype
+                    )
+                )
+
+            if permute_heads and n_kv > 1:
+                kv_perm = torch.randperm(n_kv, generator=gen).tolist()
+                q_perm: list[int] = []
+                for g in kv_perm:
+                    intra = torch.randperm(n_groups, generator=gen).tolist()
+                    for offset in intra:
+                        q_perm.append(g * n_groups + offset)
+                kv_idx = torch.tensor(kv_perm, dtype=torch.long)
+                q_idx = torch.tensor(q_perm, dtype=torch.long)
+
+                for proj, idx, n_h in ((attn.q_proj, q_idx, n_heads), (attn.k_proj, kv_idx, n_kv), (attn.v_proj, kv_idx, n_kv)):
+                    w = proj.weight.detach().cpu().view(n_h, head_dim, hidden)[idx].reshape(n_h * head_dim, hidden)
+                    proj.weight.data.copy_(w.to(device=proj.weight.device, dtype=proj.weight.dtype))
+                    if proj.bias is not None:
+                        b = proj.bias.detach().cpu().view(n_h, head_dim)[idx].reshape(n_h * head_dim)
+                        proj.bias.data.copy_(b.to(device=proj.bias.device, dtype=proj.bias.dtype))
+                ow = attn.o_proj.weight.detach().cpu().view(hidden, n_heads, head_dim)[:, q_idx, :].reshape(
+                    hidden, n_heads * head_dim
+                )
+                attn.o_proj.weight.data.copy_(ow.to(device=attn.o_proj.weight.device, dtype=attn.o_proj.weight.dtype))
+
+            if permute_and_scale_mlp and inter > 1:
+                mlp_perm = torch.randperm(inter, generator=gen)
+                log_s = torch.empty(inter, dtype=torch.float64).uniform_(-0.45, 0.45, generator=gen)
+                scale = torch.exp(log_s)
+                inv_scale = torch.exp(-log_s)
+
+                gw = mlp.gate_proj.weight.detach().cpu()[mlp_perm]
+                uw = mlp.up_proj.weight.detach().to(device="cpu", dtype=torch.float64)[mlp_perm] * scale.unsqueeze(1)
+                dw = mlp.down_proj.weight.detach().to(device="cpu", dtype=torch.float64)[:, mlp_perm] * inv_scale.unsqueeze(0)
+
+                mlp.gate_proj.weight.data.copy_(gw.to(device=mlp.gate_proj.weight.device, dtype=mlp.gate_proj.weight.dtype))
+                mlp.up_proj.weight.data.copy_(uw.to(device=mlp.up_proj.weight.device, dtype=mlp.up_proj.weight.dtype))
+                mlp.down_proj.weight.data.copy_(dw.to(device=mlp.down_proj.weight.device, dtype=mlp.down_proj.weight.dtype))
+
+    return {
+        "seed": int(seed),
+        "rotate_residual": bool(rotate_residual),
+        "rotate_vo_heads": bool(rotate_vo_heads),
+        "permute_heads": bool(permute_heads),
+        "permute_and_scale_mlp": bool(permute_and_scale_mlp),
+        "untied_lm_head": not model.config.tie_word_embeddings,
+        "norms_absorbed": bool(rotate_residual),
+        "layers_transformed": len(model.model.layers),
+    }
+
+
+def fuse_sovereign_projections(model: SovereignLM) -> SovereignLM:
+    """Convert unfused attention/MLP projections into IKE v2 fused qkv_proj, out_proj, and gate_up_proj."""
+    cfg = model.config
+    if cfg.fused_projections:
+        return model
+
+    import gc
+
+    with torch.no_grad():
+        for layer in model.model.layers:
+            attn = layer.self_attn
+            dev = attn.q_proj.weight.device
+            dt = attn.q_proj.weight.dtype
+            has_bias = attn.q_proj.bias is not None
+            qkv_out = attn._q_dim + 2 * attn._kv_dim
+            qkv = nn.Linear(cfg.hidden_size, qkv_out, bias=has_bias, device=dev, dtype=dt)
+            qkv.weight.copy_(
+                torch.cat(
+                    (attn.q_proj.weight.detach(), attn.k_proj.weight.detach(), attn.v_proj.weight.detach()),
+                    dim=0,
+                )
+            )
+            if has_bias and qkv.bias is not None:
+                qkv.bias.copy_(
+                    torch.cat(
+                        (attn.q_proj.bias.detach(), attn.k_proj.bias.detach(), attn.v_proj.bias.detach()),
+                        dim=0,
+                    )
+                )
+            out_proj = attn.o_proj
+            del attn.q_proj, attn.k_proj, attn.v_proj, attn.o_proj
+            attn.qkv_proj = qkv
+            attn.out_proj = out_proj
+            attn.fused = True
+
+            mlp = layer.mlp
+            m_dev = mlp.gate_proj.weight.device
+            m_dt = mlp.gate_proj.weight.dtype
+            gate_up = nn.Linear(cfg.hidden_size, 2 * cfg.intermediate_size, bias=False, device=m_dev, dtype=m_dt)
+            gate_up.weight.copy_(
+                torch.cat((mlp.gate_proj.weight.detach(), mlp.up_proj.weight.detach()), dim=0)
+            )
+            del mlp.gate_proj, mlp.up_proj
+            mlp.gate_up_proj = gate_up
+            mlp.fused = True
+        gc.collect()
+
+    model.config = SovereignConfig(
+        vocab_size=cfg.vocab_size,
+        hidden_size=cfg.hidden_size,
+        intermediate_size=cfg.intermediate_size,
+        num_hidden_layers=cfg.num_hidden_layers,
+        num_attention_heads=cfg.num_attention_heads,
+        num_key_value_heads=cfg.num_key_value_heads,
+        head_dim=cfg.head_dim,
+        rms_norm_eps=cfg.rms_norm_eps,
+        rope_theta=cfg.rope_theta,
+        max_position_embeddings=cfg.max_position_embeddings,
+        tie_word_embeddings=cfg.tie_word_embeddings,
+        attention_bias=cfg.attention_bias,
+        bos_token_id=cfg.bos_token_id,
+        eos_token_id=cfg.eos_token_id,
+        model_type="ike_sovereign_v2",
+        fused_projections=True,
+    )
+    return model
+
+
+def sovereignize_model(
+    model: SovereignLM,
+    *,
+    verification_seqs: Sequence[Sequence[int]] = (),
+    seed: int = 20260401,
+    untie_head: bool = True,
+    rotate_basis: bool = True,
+    fuse_projections: bool = True,
+) -> tuple[SovereignLM, dict]:
+    """Run full lossless sovereignization (untie + basis transform + fusion) and self-verify logits."""
+    device = model.model.embed_tokens.weight.device
+    probe_seqs = [list(s[:64]) for s in verification_seqs[:4] if len(s) >= 2]
+    if not probe_seqs:
+        vmax = max(2, min(model.config.vocab_size, 32))
+        probe_seqs = [list(range(1, min(9, vmax)))]
+
+    model.eval()
+    ref_logits: list[torch.Tensor] = []
+    with torch.inference_mode():
+        for seq in probe_seqs:
+            inp = torch.tensor([seq], dtype=torch.long, device=device)
+            lg, _ = model(inp)
+            ref_logits.append(lg.detach().float().cpu())
+
+    ref_emb_sample = model.model.embed_tokens.weight[: min(256, model.config.vocab_size)].detach().float().cpu().clone()
+    ref_down0_sample = model.model.layers[0].mlp.down_proj.weight.detach().float().cpu().clone()
+
+    if untie_head:
+        untie_lm_head(model)
+
+    basis_report = None
+    if rotate_basis:
+        basis_report = apply_sovereign_basis_transform(
+            model,
+            seed=seed,
+            rotate_residual=True,
+            rotate_vo_heads=True,
+            permute_heads=True,
+            permute_and_scale_mlp=True,
+        )
+
+    if fuse_projections:
+        fuse_sovereign_projections(model)
+
+    model.eval()
+    max_abs = 0.0
+    mean_abs_list: list[float] = []
+    top1_match = 0
+    top1_total = 0
+    with torch.inference_mode():
+        for seq, ref in zip(probe_seqs, ref_logits):
+            inp = torch.tensor([seq], dtype=torch.long, device=device)
+            lg, _ = model(inp)
+            cur = lg.detach().float().cpu()
+            diff = (cur - ref).abs()
+            max_abs = max(max_abs, float(diff.max().item()))
+            mean_abs_list.append(float(diff.mean().item()))
+            top1_match += int((cur.argmax(dim=-1) == ref.argmax(dim=-1)).sum().item())
+            top1_total += int(ref.shape[0] * ref.shape[1])
+
+    new_emb_sample = model.model.embed_tokens.weight[: ref_emb_sample.shape[0]].detach().float().cpu()
+    new_down0_sample = model.model.layers[0].mlp.down_proj.weight.detach().float().cpu()
+    emb_cos = float(F.cosine_similarity(ref_emb_sample.reshape(1, -1), new_emb_sample.reshape(1, -1)).item())
+    down0_cos = float(F.cosine_similarity(ref_down0_sample.reshape(1, -1), new_down0_sample.reshape(1, -1)).item())
+
+    report = {
+        "basis_transform": basis_report,
+        "fused_projections": bool(model.config.fused_projections),
+        "untied_lm_head": not model.config.tie_word_embeddings,
+        "model_type": model.config.model_type,
+        "verification": {
+            "sequences_checked": len(probe_seqs),
+            "max_logit_abs_diff": round(max_abs, 6),
+            "mean_logit_abs_diff": round(sum(mean_abs_list) / max(1, len(mean_abs_list)), 6),
+            "top1_agreement_pct": round(100.0 * top1_match / max(1, top1_total), 2),
+            "embed_cosine_vs_pre_transform": round(emb_cos, 6),
+            "layer0_down_cosine_vs_pre_transform": round(down0_cos, 6),
+        },
+    }
+    return model, report

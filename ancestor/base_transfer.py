@@ -1945,8 +1945,13 @@ def run_structural_rewrite_session(
     recovery_dir: str | Path | None = None,
     base_model_id: str | None = None,
     profile: str = "raw",
-    target_layers: int = 28,
-    target_intermediate_size: int = 6080,
+    target_layers: int = 26,
+    target_intermediate_size: int = 5120,
+    target_vocab_size: int = 65536,
+    untie_lm_head: bool = True,
+    rotate_basis: bool = True,
+    fuse_projections: bool = True,
+    basis_seed: int = 20260401,
     steps: int = 24,
     num_blocks: int = 6,
     grad_accum: int = 2,
@@ -1956,7 +1961,7 @@ def run_structural_rewrite_session(
     max_new_tokens: int = 96,
     seed: int = 1729,
 ) -> dict:
-    """Zero-HF structural architecture rewrite + BAdam 100% full-parameter training + .ike export & exam."""
+    """Zero-HF vocab pruning + structural rewrite + lossless basis transform + projection fusion + BAdam + .ike v2."""
     resolved_base = base_model_id or os.getenv("ANCESTOR_REWRITE_BASE_MODEL") or DEFAULT_REWRITE_BASE_MODEL
     assert_raw_base_model_id(resolved_base)
     torch, _ = _import_torch()
@@ -1967,7 +1972,9 @@ def run_structural_rewrite_session(
         partition_parameter_blocks,
         rewrite_architecture,
         snapshot_weight_fingerprints,
+        sovereignize_model,
     )
+    from .vocab_surgery import VocabSurgerySpec, prune_sovereign_vocab
     from .context import ContextBuilder
     from .controller import Controller, State
     from .father_son import FatherSonRuntime
@@ -2057,6 +2064,25 @@ def run_structural_rewrite_session(
         raise ValueError("Training record matches a held-out prompt")
     sources = [r["source_id"] for r in replay]
     print(json.dumps({"event": "training_mix", "sources": sources}), flush=True)
+    # 2a. English + code + owner-corpus vocabulary pruning & token-ID re-indexing
+    vocab_report: dict = {"skipped": True, "vocab_before": base_model.config.vocab_size, "vocab_after": base_model.config.vocab_size}
+    if target_vocab_size > 0 and target_vocab_size < base_model.config.vocab_size:
+        protect_texts = [
+            *(r.get("instruction", "") + "\n" + r.get("response", "") + "\n" + r.get("text", "") for r in core_records),
+            *(r.get("instruction", "") + "\n" + r.get("response", "") + "\n" + r.get("text", "") for r in val_records[:64]),
+            *(r.get("instruction", "") + "\n" + r.get("response", "") + "\n" + r.get("text", "") for r in fluency_records),
+            *(r.get("text", "") for r in heldout_eng_records),
+            *(p["prompt"] for p in (*CAPABILITY_CODE_PROBES, *CAPABILITY_MATH_PROBES, *CAPABILITY_ENGLISH_PROBES)),
+        ]
+        base_model, tokenizer, vocab_report = prune_sovereign_vocab(
+            base_model,
+            tokenizer,
+            corpus_texts=protect_texts,
+            spec=VocabSurgerySpec(target_vocab_size=target_vocab_size),
+        )
+        gc.collect()
+        print(json.dumps({"event": "sovereign_vocab_pruned", **vocab_report}), flush=True)
+
     calib_pool = calibration + fluency_records[:2] + core_records[:2]
     calib_seqs = [encode_sft_example(rec, tokenizer, max_length=128)[0] for rec in calib_pool]
     surgery_spec = SurgerySpec(
@@ -2071,6 +2097,7 @@ def run_structural_rewrite_session(
         "folded_prior_step": folded_prior_step,
         "target_layers": surgery_spec.target_layers,
         "target_intermediate_size": surgery_spec.target_intermediate_size,
+        "vocab_after": base_model.config.vocab_size,
         "pre_surgery_owner_val": round(pre_surgery_owner_val, 4),
         "pre_surgery_english_val": round(pre_surgery_english_val, 4),
         "cpu_threads": cpu_threads,
@@ -2080,6 +2107,20 @@ def run_structural_rewrite_session(
     model, surgery_report = rewrite_architecture(base_model, calib_seqs, spec=surgery_spec, in_place=True)
     del base_model
     gc.collect()
+
+    # 2b. Lossless basis transformation (untie lm_head + norm absorption + Q/R rotations + perms + fused IKE v2)
+    sovereignize_report: dict = {"skipped": True}
+    if untie_lm_head or rotate_basis or fuse_projections:
+        model, sovereignize_report = sovereignize_model(
+            model,
+            verification_seqs=calib_seqs[:3],
+            seed=basis_seed,
+            untie_head=untie_lm_head,
+            rotate_basis=rotate_basis,
+            fuse_projections=fuse_projections,
+        )
+        gc.collect()
+        print(json.dumps({"event": "sovereign_basis_transformed", **sovereignize_report}), flush=True)
 
     post_surgery_owner_val = _eval_records(model, val_records, limit=10)
     post_surgery_english_val = _eval_records(model, heldout_eng_records, limit=6)
@@ -2224,6 +2265,8 @@ def run_structural_rewrite_session(
             "params_before": surgery_report["params_before"],
             "params_after": surgery_report["params_after"],
         },
+        "vocab_surgery": vocab_report,
+        "basis_sovereignization": sovereignize_report,
         "full_param_steps": completed_steps,
         "mutated_tensors": rewrite_audit["mutated_tensors"],
         "total_tensors": rewrite_audit["total_tensors"],
@@ -2237,11 +2280,13 @@ def run_structural_rewrite_session(
     reloaded_model, reloaded_tok, ike_header = load_ike_model(
         ike_path, device=device, dtype=model_dtype, verify_sha256=True
     )
+    expected_fmt = "ike-sovereign-v2" if fuse_projections else "ike-sovereign-v1"
     ike_roundtrip_ok = (
-        ike_header.get("format") == "ike-sovereign-v1"
+        ike_header.get("format") == expected_fmt
         and ike_header.get("payload_sha256") == ike_info["payload_sha256"]
         and reloaded_model.config.num_hidden_layers == surgery_report["layers_after"]
         and reloaded_model.config.intermediate_size == surgery_report["ffn_after"]
+        and reloaded_model.config.vocab_size == vocab_report["vocab_after"]
     )
     if not ike_roundtrip_ok:
         raise RuntimeError(".ike round-trip verification failed")
@@ -2328,7 +2373,9 @@ def run_structural_rewrite_session(
         "base_model_id": resolved_base,
         "constitution_sha256": constitution.digest(),
         "folded_prior_step": folded_prior_step,
+        "vocab_surgery": vocab_report,
         "surgery": surgery_report,
+        "basis_sovereignization": sovereignize_report,
         "full_param_steps": completed_steps,
         "badam_blocks": num_blocks, "training_sources": sources,
         "weight_rewrite_audit": rewrite_audit,
@@ -2360,7 +2407,13 @@ def run_structural_rewrite_session(
 
     (out / "option-a-summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     (out / "ike-sovereign-manifest.json").write_text(
-        json.dumps({"ike_binary": summary["ike_binary"], "surgery": surgery_report, "weight_rewrite_audit": rewrite_audit}, indent=2),
+        json.dumps({
+            "ike_binary": summary["ike_binary"],
+            "vocab_surgery": vocab_report,
+            "surgery": surgery_report,
+            "basis_sovereignization": sovereignize_report,
+            "weight_rewrite_audit": rewrite_audit,
+        }, indent=2),
         encoding="utf-8",
     )
     print(json.dumps({"event": "sovereign_rewrite_complete", **summary}), flush=True)
@@ -2369,6 +2422,62 @@ def run_structural_rewrite_session(
     print("=== SOVEREIGN .IKE CODE + MATH + ENGLISH CAPABILITY EXAM ===", flush=True)
     print(json.dumps(capability_report, indent=2, ensure_ascii=False), flush=True)
     return summary
+
+def sovereignize_checkpoint(
+    model_path: str | Path,
+    out_path: str | Path,
+    *,
+    target_vocab_size: int = 65536,
+    untie_lm_head: bool = True,
+    rotate_basis: bool = True,
+    fuse_projections: bool = True,
+    basis_seed: int = 20260401,
+    corpus_texts: list[str] | None = None,
+) -> dict:
+    """Convert an existing .ike v1 or base model directly into a vocab-pruned, rotated, fused .ike v2 model."""
+    torch, _ = _import_torch()
+    from .architecture_surgery import sovereignize_model
+    from .native_engine import load_ike_model, load_sovereign_lm, save_ike_model
+    from .vocab_surgery import VocabSurgerySpec, prune_sovereign_vocab
+
+    dtype = torch.bfloat16 if hasattr(torch, "bfloat16") else torch.float32
+    model, tokenizer = load_sovereign_lm(model_path, device="cpu", dtype=dtype)
+    vocab_report = {"skipped": True, "vocab_before": model.config.vocab_size, "vocab_after": model.config.vocab_size}
+    if target_vocab_size > 0 and target_vocab_size < model.config.vocab_size:
+        model, tokenizer, vocab_report = prune_sovereign_vocab(
+            model,
+            tokenizer,
+            corpus_texts=corpus_texts or (),
+            spec=VocabSurgerySpec(target_vocab_size=target_vocab_size),
+        )
+    sample_seqs = [
+        tokenizer.encode("Clear definitions keep serious argument anchored to reality.", add_special_tokens=False),
+        tokenizer.encode("def fib(n): return n if n < 2 else fib(n - 1) + fib(n - 2)", add_special_tokens=False),
+    ]
+    model, sov_report = sovereignize_model(
+        model,
+        verification_seqs=sample_seqs,
+        seed=basis_seed,
+        untie_head=untie_lm_head,
+        rotate_basis=rotate_basis,
+        fuse_projections=fuse_projections,
+    )
+    info = save_ike_model(
+        model,
+        tokenizer,
+        out_path,
+        dtype=dtype,
+        lineage={"vocab_surgery": vocab_report, "basis_sovereignization": sov_report},
+    )
+    reloaded, _rtok, hdr = load_ike_model(out_path, device="cpu", dtype=dtype, verify_sha256=True)
+    del reloaded
+    return {
+        "ike_binary": info,
+        "format": hdr.get("format"),
+        "vocab_surgery": vocab_report,
+        "basis_sovereignization": sov_report,
+    }
+
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="ancestor.base_transfer", description="Option A raw -Base LoRA transfer")
@@ -2415,11 +2524,25 @@ def main(argv=None) -> int:
     rw.add_argument("--recovery-dir", default=None)
     rw.add_argument("--profile", choices=("editor", "plain", "brief", "raw"), default="raw")
     rw.add_argument("--grad-accum", type=int, choices=(2, 3, 4), default=2)
-    rw.add_argument("--target-layers", type=int, default=28)
-    rw.add_argument("--target-ffn", type=int, default=6080)
+    rw.add_argument("--target-layers", type=int, default=26)
+    rw.add_argument("--target-ffn", type=int, default=5120)
+    rw.add_argument("--target-vocab", type=int, default=65536)
+    rw.add_argument("--no-untie-lm-head", action="store_true")
+    rw.add_argument("--no-rotate-basis", action="store_true")
+    rw.add_argument("--no-fuse-projections", action="store_true")
+    rw.add_argument("--basis-seed", type=int, default=20260401)
     rw.add_argument("--steps", type=int, default=24)
     rw.add_argument("--lr", type=float, default=4e-6)
     rw.add_argument("--max-minutes", type=int, default=18)
+
+    sv = sub.add_parser("sovereignize", help="Prune vocab, rotate orthogonal basis, fuse projections, and export .ike v2")
+    sv.add_argument("--model", required=True)
+    sv.add_argument("--out", required=True)
+    sv.add_argument("--target-vocab", type=int, default=65536)
+    sv.add_argument("--basis-seed", type=int, default=20260401)
+    sv.add_argument("--no-untie-lm-head", action="store_true")
+    sv.add_argument("--no-rotate-basis", action="store_true")
+    sv.add_argument("--no-fuse-projections", action="store_true")
 
     args = p.parse_args(argv)
     if args.command == "build-dataset":
@@ -2467,9 +2590,24 @@ def main(argv=None) -> int:
             target_layers=args.target_layers,
             grad_accum=args.grad_accum,
             target_intermediate_size=args.target_ffn,
+            target_vocab_size=args.target_vocab,
+            untie_lm_head=not args.no_untie_lm_head,
+            rotate_basis=not args.no_rotate_basis,
+            fuse_projections=not args.no_fuse_projections,
+            basis_seed=args.basis_seed,
             steps=args.steps,
             lr=args.lr,
             max_minutes=args.max_minutes,
+        ), indent=2, ensure_ascii=False))
+    elif args.command == "sovereignize":
+        print(json.dumps(sovereignize_checkpoint(
+            args.model,
+            args.out,
+            target_vocab_size=args.target_vocab,
+            untie_lm_head=not args.no_untie_lm_head,
+            rotate_basis=not args.no_rotate_basis,
+            fuse_projections=not args.no_fuse_projections,
+            basis_seed=args.basis_seed,
         ), indent=2, ensure_ascii=False))
     return 0
 
