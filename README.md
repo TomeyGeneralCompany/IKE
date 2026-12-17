@@ -8,7 +8,7 @@ For a single question, open [Talk to IKE in Actions](https://github.com/TomeyGen
 
 The desktop and GitHub session apply the owner’s Reformed Protestant premises. The controller can answer certain questions directly from its configured positions and numbered sources. Other answers use model generation, local sources, or explicit reasoning rules.
 
-[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-inquiry-r2/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-inquiry-r2/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-inquiry-r2)
+[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-inquiry-r3/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-inquiry-r3/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-inquiry-r3)
 
 1. Extract the whole archive and keep its files together.
 2. Open **IKE.exe** on Windows or **IKE** on Linux. The CPU builds include Python and the inference runtime.

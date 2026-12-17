@@ -123,7 +123,7 @@ def gather(topic,cancelled,memory,challenge=False):
             continue
         _,_,rows=research.run(match,cancelled,automatic=True,study=(term,limit,{host(r) for r in pool if covers(term,r.text)}))
         for r in rows:
-            if r.text not in {p.text for p in pool} and not any(r.text in p.text for p in memory.evidence):
+            if r.text not in {p.text for p in pool} and not any(r.text in p.text or p.text in r.text for p in memory.evidence):
                 pool.append(r)
         matches=[r for r in pool if covers(term,r.text)]
         if (len({host(r) for r in matches})<2 or not any(ACTION.search(r.text) for r in matches)

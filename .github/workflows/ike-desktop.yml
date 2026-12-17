@@ -84,7 +84,7 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
-      TAG: ike-desktop-v2-inquiry-r2
+      TAG: ike-desktop-v2-inquiry-r3
     steps:
       - name: Publish verified desktop builds using the existing preview model
         run: |
@@ -116,7 +116,7 @@ jobs:
     steps:
       - name: Download public Linux desktop without credentials
         run: |
-          url=https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-inquiry-r2
+          url=https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-inquiry-r3
           curl -fsSL --retry 3 "$url/IKE-Linux.tar.gz" -o IKE-Linux.tar.gz
           curl -fsSL --retry 3 "$url/SHA256SUMS.txt" | grep '  IKE-Linux.tar.gz$' | sha256sum -c -
           tar -xzf IKE-Linux.tar.gz

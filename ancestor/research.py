@@ -244,15 +244,20 @@ def run(match, cancelled, root=None, *, automatic=False, study=None):
         if study and re.fullmatch(r"[a-zA-Z][a-zA-Z -]{2,60}",study[0]):
             slug="-".join(study[0].lower().split())
             seeds += ["https://education.nationalgeographic.org/resource/"+slug+"/",
+                      "https://en.wikipedia.org/wiki/"+quote(study[0].strip().replace(" ","_"),safe=""),
                       "https://www.britannica.com/science/"+slug]
         urls = [query] if direct else itertools.chain(seeds,discover(query,deadline,cancelled))
+        attempted=set()
         for url in urls:
+            if url in attempted:
+                continue
+            attempted.add(url)
             if cancelled() or time.monotonic() >= deadline:
                 break
             if study and urlsplit(url).hostname in study[2]:
                 continue
             try:
-                final, raw = fetch(url, deadline, cancelled)
+                final, raw = fetch(url, min(deadline,time.monotonic()+5) if study else deadline, cancelled)
                 host = urlsplit(final).hostname
                 if host in seen:
                     continue

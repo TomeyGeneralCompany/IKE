@@ -51,7 +51,7 @@ def main():
             raise ValueError("Empty answer")
         rendered = html.escape(answer)
         if kind == "push":
-            print(answer, stats["review"], stats.get("search_count"), flush=True)
+            print(answer, stats["review"], stats.get("search_count"), "links", len(set(re.findall(r"https://[^/ ]+",answer))), flush=True)
             assert not re.search(r"\b(?:thus|therefore|however)[., ]*$", answer, re.I)
             assert "the controller" not in answer.casefold()
             if question in questions[:3]:
