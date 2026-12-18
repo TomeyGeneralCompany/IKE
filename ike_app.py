@@ -24,7 +24,14 @@ if __name__ == "__main__":
         from ancestor.live_controller import LiveController
         import tkinter
 
+        from ancestor.study_index import PACK, search
+        for author,term in [("W. J. Torrance Kirby","law"),("Third Millennium Ministries","redemption")]:
+            if not search(author,term,[term],paths=[PACK]):
+                raise RuntimeError("Missing public library source "+author)
         controller = LiveController.startup()
+        text, info = controller.review("/offline Quote Thirdmill on redemption", None)
+        if "Third Millennium Ministries" not in "".join(text) or info["web_lookup"]:
+            raise RuntimeError("Bundled Thirdmill search failed")
         text, info = controller.review("/offline Quote John 3:16", None)
         if "[ED-ARCHIVE:John 3:16]" not in "".join(text) or info["web_lookup"]:
             raise RuntimeError("Bundled 1611 text unavailable")

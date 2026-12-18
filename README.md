@@ -14,7 +14,7 @@ Try `hey hows it going what is 17 times 19?` or `What is 2+2 and what is 6 times
 
 The desktop and GitHub session apply the owner’s Reformed Protestant premises. The controller can answer certain questions directly from its configured positions and numbered sources. Other answers use model generation, local sources, or explicit reasoning rules.
 
-[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-library-5fec97a/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-library-5fec97a/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-library-5fec97a)
+[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-library-4fdbfbd/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-library-4fdbfbd/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-library-4fdbfbd)
 
 1. Extract the whole archive and keep its files together.
 2. Open **IKE.exe** on Windows or **IKE** on Linux. The CPU builds include Python and the inference runtime.
@@ -125,20 +125,13 @@ Use `/ike Compare Knox and Calvin on faith.` in [GitHub chat](https://github.com
 
 ### Historical editions and longer answers
 
-The [historical index](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-library-50195985521) adds 149 editions and 233,380 searchable passages. Try `Quote John 3:16`, `Quote Psalm 23:1-6`, `Quote Augustine on grace` or `Compare Plato and Aristotle on justice`. The 1611 transcription retains period spelling and labels the Apocrypha separately. It includes the dedication and preface, with normalized whitespace and a restored section of the additions to Esther. It is a reading text, not a facsimile. See [the catalogue](ancestor/editions.json) for titles, URLs and hashes. The existing shelf includes Knox’s six collected volumes. The new collection includes Calvin commentaries, Hooker's Works, early Christian collections and classical philosophy. The controller asks for a Reformed interpretation of patristic evidence and separates interpretation from quotations.
+The [reading index](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-library-50288907736) adds 171 editions and 235,036 searchable passages. Try `Quote John 3:16`, `Quote Psalm 23:1-6`, `Quote Augustine on grace` or `Compare Plato and Aristotle on justice`. The 1611 transcription retains period spelling and labels the Apocrypha separately. It includes the dedication and preface, with normalized whitespace and a restored section of the additions to Esther. It is a reading text, not a facsimile. See [the catalogue](ancestor/editions.json) for titles, URLs and hashes. The existing shelf includes Knox’s six collected volumes. The new collection includes Calvin commentaries, Hooker's Works, early Christian collections and classical philosophy. The controller asks for a Reformed interpretation of patristic evidence and separates interpretation from quotations.
 
-Optional private studies include three Kirby essays and 19 Third Millennium lessons. Install Poppler utilities and Tesseract with English language data. From a checkout run `python -m ancestor.editions --personal`. With the Linux desktop installed by the repair script, run the following once and restart IKE.
-
-```bash
-sudo apt-get install poppler-utils tesseract-ocr tesseract-ocr-eng
-"$HOME/Applications/IKE/IKE/IKE" --personal-studies
-```
-
-Downloads go to `~/.ike/editions` and the local index is `~/.ike/studies.db`. These PDFs and their index stay out of public builds and shared training. Scanned pages may contain OCR errors. To try it, ask `Quote Thirdmill on redemption`.
+The same public database includes all three Kirby essays and 19 Third Millennium lessons. The original PDFs are stored in the SQLite `documents` table and the searchable text in `passages`. The desktop builds and GitHub chat use this database directly. Try `/offline Quote Thirdmill on redemption` or `/offline Quote Kirby on law`. Text recovered by OCR may contain errors. The publisher links and SHA-256 digests are in the catalogue.
 
 Long drafts can request additional windows automatically. The controller checks for new sentence content or parseable Python statements, checks reading drafts against their source, retries a loop once, and stops on completion, cancellation, a stall or a limit. It can track numeric requests such as `Write 10 sentences about trade`. Budgets grow to 768 tokens per window with ceilings of 64 windows and 16,384 generated tokens per draft. When context fills, the task, opening and recent output are retained. Earlier details can drop out. Progress checks do not establish correctness. Desktop builds retain the existing preview weights.
 
-Each reference-backed rewrite adds OT, NT and Apocrypha passages and rotates through 13 additional historical editions alongside the original replay mix. Set `IKE_READING_CYCLE` to a positive integer for reproducible selection. It defaults to the workflow run number or 1 locally. The complete historical index is available to chat independently of weight training.
+Each reference-backed rewrite adds OT, NT and Apocrypha passages and rotates through 13 additional editions, including the new studies in the rotation, alongside the original replay mix. Set `IKE_READING_CYCLE` to a positive integer for reproducible selection. It defaults to the workflow run number or 1 locally. The complete reading index is available to chat independently of weight training.
 
 The checkout launcher installs the research library automatically. To verify or restore the files, run `python -m ancestor.install_shelf` after installing dependencies. The installer checks each file against the release digest. The SQLite books table contains source IDs, titles, download URLs and normalized text hashes. Run `python -m ancestor.shelf` only to rebuild and train a new source selector from upstream editions.
 

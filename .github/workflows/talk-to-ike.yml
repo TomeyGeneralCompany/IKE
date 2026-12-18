@@ -51,6 +51,7 @@ jobs:
         run: |
           python -m ancestor.install_shelf
           python -m unittest discover -s tests -p test_reading.py -v
+          python -m unittest discover -s tests -p test_progress.py -v
       - name: Read the conversation
         if: github.event_name == 'issue_comment'
         env:

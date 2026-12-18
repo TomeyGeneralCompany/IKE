@@ -72,5 +72,25 @@ class TestProgress(TestCase):
         row=search("John Calvin","Calvin on Romans",["romans"])
         self.assertIn("Commentary on Romans",row.title)
         rows=list(training_samples(PACK,0,1))
-        self.assertEqual(len(rows),151)
+        self.assertEqual(len(rows),173)
         self.assertEqual(sum(r["field"]=="scripture" for r in rows),3)
+
+    @skipUnless(PACK.is_file(),"Requires the public library")
+    def test_standard_documents(self):
+        from contextlib import closing
+        from hashlib import sha256
+        from ancestor.editions import catalog
+        from ancestor.study_index import connect, search
+        expected={r["file"]:r["sha256"] for r in catalog() if r["kind"]=="pdf"}
+        self.assertEqual(len(expected),22)
+        with closing(connect(PACK)) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM books").fetchone()[0],171)
+            documents={name:sha256(data).hexdigest() for name,data in
+                       db.execute("SELECT filename,pdf FROM documents")}
+            self.assertEqual(documents,expected)
+            missing=db.execute("SELECT id FROM documents EXCEPT SELECT doc FROM passages").fetchall()
+            self.assertEqual(missing,[])
+        for author,term in [("W. J. Torrance Kirby","law"),("Third Millennium Ministries","redemption")]:
+            row=search(author,term,[term],paths=[PACK])
+            self.assertTrue(row.key.startswith("ED-"))
+            self.assertIn(author,row.title)
