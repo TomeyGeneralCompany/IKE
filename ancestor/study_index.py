@@ -91,6 +91,11 @@ def selected_books(books,query):
     exact=[r for r in books if matches(r[2])]
     if exact:
         return exact
+    if "goodman" in q:
+        goodman=[r for r in books if r[0].startswith("ED-KNOX-GOODMAN-")]
+        if goodman:
+            dates=re.findall(r"\b15[0-9]{2}\b",q)
+            return [r for r in goodman if any(y in r[2] for y in dates)] or goodman
     if re.search(r"\b(?:letters?|correspondence)\b",q):
         letters=[r for r in books if r[2].startswith("Letters of John Calvin")]
         if letters:return letters
@@ -155,6 +160,8 @@ def search(name,query,tokens,seen="",paths=None):
                 if not terms:terms=["prices","market","exchange"] if name=="Austrian School" else ["prices","competition","cost"]
             if quoted and name in {"John Knox","John Calvin"}:
                 terms=[t for t in terms if t not in {"sermons","sermon","letters","letter","correspondence"}]
+                if all(k.startswith("ED-KNOX-GOODMAN-") for k in ids):
+                    terms=[t for t in terms if t not in {"goodman","christopher"}]
                 if all("Sermons on" in t for t in ids.values()):
                     terms=[t for t in terms if not any(t in title.casefold().split() for title in ids.values())]
             if quoted and not terms:
@@ -214,9 +221,9 @@ def training_samples(pack, cycle, per_book=4):
                 lo,hi=AUTHOR_RANGES[key]
                 first+=lo-1
                 n=min(n,hi)-lo+1
+            # Spread reads through the book instead of repeatedly sampling title pages.
+            offset=int.from_bytes(hashlib.sha256(f"{key}/{cycle}".encode()).digest()[:8],"big")%n
             for j in range(min(n,per_book)):
-                # Spread reads through the book instead of repeatedly sampling title pages.
-                offset=int.from_bytes(hashlib.sha256(f"{key}/{cycle}".encode()).digest()[:8],"big")%n
                 index=first+(offset+j)%n
                 ref,text=db.execute("SELECT ref,body FROM passages WHERE rowid=?",(index,)).fetchone()
                 title_line=author+" — "+title
@@ -225,7 +232,7 @@ def training_samples(pack, cycle, per_book=4):
                     title_line=LENSES[field]+" "+title_line
                 if field=="patristics":
                     title_line="Reformed study. Distinguish the historical testimony from the rule of Scripture. "+title_line
-                yield dict(kind="continuation",field=field,source_id=ref,text=title_line+"\n"+text)
+                yield dict(kind="continuation",field=field,author=author,source_id=ref,text=title_line+"\n"+text)
 
 def reading_rotation(samples,cycle):
     """Preserve the 13-book budget and cover each group before restarting it."""
@@ -237,8 +244,8 @@ def reading_rotation(samples,cycle):
             continue
         group=row["field"]
         if group=="reformed":
-            if "John Knox —" in row["text"]: group="knox"
-            elif "John Calvin —" in row["text"]: group="calvin"
+            if row.get("author")=="John Knox": group="knox"
+            elif row.get("author")=="John Calvin": group="calvin"
         if group not in {"austrian","chicago","knox","calvin"}:group="other"
         groups[group].append(row)
     for group,size in (("austrian",2),("chicago",2),("calvin",3),("knox",1),("other",5)):

@@ -111,7 +111,7 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
-      TAG: ike-desktop-v2-reading-d8cb016
+      TAG: ike-desktop-v2-reading-966ff92
     steps:
       - name: Publish verified desktop builds using the existing preview model
         run: |
@@ -129,7 +129,7 @@ jobs:
           This build reuses the v2-preview weights, cache and model terms. First launch requires internet if the model is missing.
           Use Add book to import a DOCX, TXT or Markdown file locally. IKE drafts explanations using relevant text and falls back to passages when checks fail.
           Try "/offline Quote Mises on economic calculation", "/offline Quote Knox on predestination" or "Compare the Austrian and Chicago schools on prices". See READING-COVERAGE.md for editions and gaps.
-          The public library includes the original three Kirby PDFs and 19 Third Millennium lessons, indexed for offline use. Try "/offline Quote Thirdmill on redemption".
+          This release adds the five Knox letters to Christopher Goodman. Try "Quote Knox to Goodman in 1569". The public library includes the original three Kirby PDFs and 19 Third Millennium lessons, indexed for offline use. Try "/offline Quote Thirdmill on redemption".
           Try "Quote John 3:16" or "Compare Plato and Aristotle on justice". Long drafts can continue automatically while adding new material. This bundle uses the existing preview weights.
           Look for Controller active. Greetings and common social replies are handled locally without generating tokens. Try "Source: All humans are mortal. Ada is a human. Claim: Ada is mortal." Try "Quote WORK-001" or "A -> B; B; therefore A".
           Try "/prove C -> M; M -> P; not P; therefore not C" or "A -> B; B; therefore A". Z3 is bundled under the MIT License. See Z3-LICENSE.txt.
@@ -148,7 +148,7 @@ jobs:
     steps:
       - name: Download public Linux desktop without credentials
         run: |
-          url=https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-reading-d8cb016
+          url=https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-reading-966ff92
           curl -fsSL --retry 3 "$url/IKE-Linux.tar.gz" -o IKE-Linux.tar.gz
           curl -fsSL --retry 3 "$url/SHA256SUMS.txt" | grep '  IKE-Linux.tar.gz$' | sha256sum -c -
           tar -xzf IKE-Linux.tar.gz

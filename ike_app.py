@@ -31,6 +31,7 @@ if __name__ == "__main__":
         controller = LiveController.startup()
         for prompt,source in [("Quote Mises on economic calculation","Ludwig von Mises"),
                               ("Quote Friedman on inflation","Milton Friedman"),
+                              ("Quote Knox to Goodman in 1569","20 May 1569"),
                               ("Quote Calvin on Sermons on Deuteronomy","Sermons on Deuteronomy")]:
             text,info=controller.review("/offline "+prompt,None)
             answer="".join(text)

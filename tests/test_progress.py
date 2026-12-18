@@ -72,7 +72,7 @@ class TestProgress(TestCase):
         row=search("John Calvin","Calvin on Romans",["romans"])
         self.assertIn("Commentary on Romans",row.title)
         rows=list(training_samples(PACK,0,1))
-        self.assertEqual(len(rows),341)
+        self.assertEqual(len(rows),346)
         self.assertEqual(sum(r["field"]=="scripture" for r in rows),3)
 
     @skipUnless(PACK.is_file(),"Requires the public library")
@@ -84,7 +84,7 @@ class TestProgress(TestCase):
         expected={r["file"]:r["sha256"] for r in catalog() if r["kind"]=="pdf"}
         self.assertEqual(len(expected),22)
         with closing(connect(PACK)) as db:
-            self.assertEqual(db.execute("SELECT COUNT(*) FROM books").fetchone()[0],339)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM books").fetchone()[0],344)
             documents={name:sha256(data).hexdigest() for name,data in
                        db.execute("SELECT filename,pdf FROM documents")}
             self.assertEqual(documents,expected)
@@ -125,3 +125,14 @@ class TestProgress(TestCase):
             result=lookup(q)[0]
             self.assertTrue(result.key.startswith("ED-"))
             self.assertIn(fragment,result.title)
+
+    @skipUnless(PACK.is_file(),"Requires the expanded public library")
+    def test_goodman_letters(self):
+        from ancestor.reading import lookup
+        from ancestor.study_index import connect
+        from contextlib import closing
+        with closing(connect(PACK)) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM books WHERE id LIKE 'ED-KNOX-GOODMAN-%'").fetchone()[0],5)
+        row=lookup("Quote Knox to Goodman in 1569")[0]
+        self.assertTrue(row.key.startswith("ED-KNOX-GOODMAN-5:"))
+        self.assertIn("20 May 1569",row.title)

@@ -1,10 +1,12 @@
 # IKE reading coverage
 
-The expansion contains 168 indexed editions. Counts include separate English translations, collected volumes and articles. Earlier translations can cover the same material as the later editions. The [machine-readable catalogue](ancestor/editions.json) contains source links, original transcription titles and SHA-256 hashes. The [original shelf](ancestor/shelf.py) also includes Calvin’s two-volume Institutes and all six volumes of Knox’s collected Works.
+The expansion contains 173 indexed entries. Counts include separate English translations, collected volumes and articles. Earlier translations can cover the same material as the later editions. The [machine-readable catalogue](ancestor/editions.json) contains source links, original transcription titles and SHA-256 hashes. The [original shelf](ancestor/shelf.py) also includes Calvin’s two-volume Institutes and all six volumes of Knox’s collected Works.
 
 ## Scope and gaps
 
 The [Text Creation Partnership catalogue](https://github.com/textcreationpartnership/Texts/blob/master/TCP.csv) yielded 59 records listing Calvin or Knox first. The import includes 45 Calvin and 13 Knox English records. B07434 is a Gaelic catechism. Another five English records list contributors separately. Attribution follows the edition, which can contain material by translators, editors, correspondents and other contributors.
+
+Five additional letters to Christopher Goodman come from [Dawson and Glassey, Scottish Historical Review 84 (2005), appendices A and B](https://www.pure.ed.ac.uk/ws/portalfiles/portal/11822202/Some_Unpublished_Letters_from_John_Knox_to_Christopher_Goodman.pdf#page=20). The 1566 letter uses the autograph transcription once. The four other letters survive in later copies. The date of one is an estimate. The [local text](ancestor/knox_letters.json) is a machine extraction of letter text with editorial notes omitted and some line breaks and note markers cleaned up. Its digest covers that text. Consult the printed pages for spelling and uncertain readings.
 
 The six-volume Knox collection has not been collated against every surviving letter or modern critical edition. Calvin’s Genesis commentary is included. His [separately published Genesis sermons](https://banneroftruth.org/us/store/pastors-special/sermons-on-genesis-2/) are a gap. The inventory does not establish completeness for all English translations. Later critical editions and uncollected correspondence require separate identification.
 
@@ -81,7 +83,7 @@ Each reference-backed structural rewrite selects two Austrian editions, two Chic
 | John Calvin | Twenty-Two Sermons on Psalm 119 (1580) | [A17724](https://raw.githubusercontent.com/textcreationpartnership/A17724/master/A17724.xml) |
 | John Calvin | Two godly and learned sermons, made by that famous and woorthy instrument in Gods church, M. Iohn… (1584) | [A17725](https://raw.githubusercontent.com/textcreationpartnership/A17725/master/A17725.xml) |
 
-## Knox (15)
+## Knox (20)
 
 | Author or editor | Edition | Source |
 |---|---|---|
@@ -100,6 +102,11 @@ Each reference-backed structural rewrite selects two Austrian editions, two Chic
 | John Knox | The copie of a letter, sent to the ladye Mary dowagire, Regent of Scotland, by Iohn Knox in the yeare.… (1556) | [A04924](https://raw.githubusercontent.com/textcreationpartnership/A04924/master/A04924.xml) |
 | John Knox | The copie of an epistle sent by Iohn Knox one of the ministers of the Englishe Church at Geneua vnto… (1559) | [A68306](https://raw.githubusercontent.com/textcreationpartnership/A68306/master/A68306.xml) |
 | John Knox | Writings of the Rev. John Knox, Minister of God's Word in Scotland | [Archive](https://archive.org/details/writingsofrevjoh00knox) |
+| John Knox | Letter to Christopher Goodman, 27 October 1566 | [pp. 183–186](https://www.pure.ed.ac.uk/ws/portalfiles/portal/11822202/Some_Unpublished_Letters_from_John_Knox_to_Christopher_Goodman.pdf#page=20) |
+| John Knox | Letter to Christopher Goodman, 18 February 1567 | [pp. 190–191](https://www.pure.ed.ac.uk/ws/portalfiles/portal/11822202/Some_Unpublished_Letters_from_John_Knox_to_Christopher_Goodman.pdf#page=27) |
+| John Knox | Letter to Christopher Goodman, late May or early June 1567, estimated | [pp. 192–195](https://www.pure.ed.ac.uk/ws/portalfiles/portal/11822202/Some_Unpublished_Letters_from_John_Knox_to_Christopher_Goodman.pdf#page=29) |
+| John Knox | Letter to Christopher Goodman, 3 November 1568 | [pp. 195–196](https://www.pure.ed.ac.uk/ws/portalfiles/portal/11822202/Some_Unpublished_Letters_from_John_Knox_to_Christopher_Goodman.pdf#page=32) |
+| John Knox | Letter to Christopher Goodman, 20 May 1569 | [pp. 197–198](https://www.pure.ed.ac.uk/ws/portalfiles/portal/11822202/Some_Unpublished_Letters_from_John_Knox_to_Christopher_Goodman.pdf#page=34) |
 
 ## Collaborative volumes (5)
 

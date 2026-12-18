@@ -60,7 +60,7 @@ def lookup(query,seen="",pack=PACK,router=predict):
             prior=next((r for r in original if r==reference(name,query)),None)
         fresh=study_index.search(name,query,tokens,seen)
         targeted=fresh and (name in EXCERPTS or study_index.selected_books(
-            [(fresh.key,name,fresh.title.split(" — ",1)[-1],"")],query))
+            [(fresh.key.split(":")[0],name,fresh.title.split(" — ",1)[-1],"")],query))
         if fresh and (not prior or targeted or len(words(fresh.text)&set(tokens))>len(words(prior.text)&set(tokens))):
             found.append(fresh)
         elif prior:
