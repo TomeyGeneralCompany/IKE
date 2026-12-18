@@ -213,10 +213,15 @@ class WordSimilarity:
             pooled = torch.zeros(len(words),vectors.shape[1],dtype=torch.float32)
             pooled.index_add_(0,torch.tensor(owners), normalize(vectors))
             pooled = normalize(pooled)
+            if not query:
+                return [0.0]*len(candidates)
             # Match each content word against its closest counterpart in both directions.
             dots = pooled[[index[w] for w in query]] @ pooled.T
             scores = []
             for terms in candidates:
+                if not terms:
+                    scores.append(0.0)
+                    continue
                 block = dots[:,[index[w] for w in terms]]
                 scores.append(float(.75*block.amax(1).mean()+.25*block.amax(0).mean()))
             return scores

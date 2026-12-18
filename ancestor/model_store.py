@@ -3,16 +3,34 @@ import hashlib
 import os
 from pathlib import Path
 import shutil
+import ssl
 import tempfile
-import urllib.error
 import time
+import urllib.error
 import urllib.request
 import zipfile
 
 REPO = "TomeyGeneralCompany/IKE"
-RELEASE = f"https://github.com/{REPO}/releases/download/ike-desktop-v2-preview"
+RELEASE = os.getenv("IKE_RELEASE_URL") or f"https://github.com/{REPO}/releases/download/ike-desktop-v2-preview"
 NAME = "ike-sovereign.ike"
 LIMIT = 8 * 1024 ** 3
+ALLOWED_ARCHIVE_EXTRAS = frozenset({
+    "ike-byte-bpe.json",
+    "ike-sovereign-manifest.json",
+    "option-a-summary.json",
+    "option-a-exam.json",
+    "ike-capability-exam.json",
+    "ike-capability-int8.json",
+    "SHA256SUMS.txt",
+})
+
+
+def _ssl_context():
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        return ssl.create_default_context()
 
 
 def cache_path():
@@ -32,7 +50,13 @@ def install(archive, target, expected=None):
         raise ValueError("GitHub archive checksum mismatch. Download it again.")
     target.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(archive) as bundle:
-        if sorted(bundle.namelist()) != [NAME, NAME + ".sha256"]:
+        names = bundle.namelist()
+        required = {NAME, NAME + ".sha256"}
+        allowed = required | ALLOWED_ARCHIVE_EXTRAS
+        if (
+            not required.issubset(names)
+            or any("/" in n or "\\" in n or ".." in n or n not in allowed for n in names)
+        ):
             raise ValueError("Expected the ike-chat-model ZIP from IKE training.")
         size = bundle.getinfo(NAME).file_size
         if not 8 < size <= LIMIT or bundle.getinfo(NAME + ".sha256").file_size > 256:
@@ -59,7 +83,8 @@ def install(archive, target, expected=None):
 
 
 def asset(name):
-    return urllib.request.urlopen(f"{RELEASE}/{name}", timeout=90)
+    base = (os.getenv("IKE_RELEASE_URL") or RELEASE).rstrip("/")
+    return urllib.request.urlopen(f"{base}/{name}", timeout=90, context=_ssl_context())
 
 
 def check_stop(stop):
@@ -80,12 +105,15 @@ def fetch(report=print, stop=None):
         if exc.code == 404:
             raise ValueError("The public IKE model is not available yet. Try Get IKE again later.") from exc
         raise
-    if len(manifest) != 3 or manifest[1] != NAME or len(manifest[0]) != 64:
+    if len(manifest) not in (3, 4) or manifest[1] != NAME or len(manifest[0]) != 64:
         raise ValueError("Invalid model manifest.")
-    expected, _, size = manifest
-    size = int(size)
+    expected, _, size_raw = manifest[:3]
+    declared_parts = int(manifest[3]) if len(manifest) == 4 else None
+    size = int(size_raw)
     if not 8 < size <= LIMIT:
         raise ValueError("Unexpected model size.")
+    if declared_parts is not None and not 1 <= declared_parts <= 32:
+        raise ValueError("Unexpected model part count.")
     target.parent.mkdir(parents=True, exist_ok=True)
     if shutil.disk_usage(target.parent).free < size:
         raise OSError(f"Make {size / 1e9:.1f} GB available for IKE.")
@@ -94,8 +122,11 @@ def fetch(report=print, stop=None):
         received = 0
         percent = -1
         h = hashlib.sha256()
+        max_parts = declared_parts if declared_parts is not None else 16
         with tmp.open("wb") as out:
-            for part in ("00", "01"):
+            part_index = 0
+            while received < size and part_index < max_parts:
+                part = f"{part_index:02d}"
                 start = received
                 before = h.copy()
                 for attempt in range(3):
@@ -116,9 +147,12 @@ def fetch(report=print, stop=None):
                                 if current // 10 != percent // 10:
                                     report(f"Downloading IKE… {current}% of {size / 1e9:.2f} GB")
                                     percent = current
-                        if received == start or (part == "01" and received != size):
+                        is_last = declared_parts is not None and part_index == declared_parts - 1
+                        if received == start or (is_last and received != size):
                             raise OSError("Incomplete model download.")
                         break
+                    except urllib.error.HTTPError:
+                        raise
                     except OSError:
                         if attempt == 2:
                             raise
@@ -128,6 +162,9 @@ def fetch(report=print, stop=None):
                         out.seek(start)
                         out.truncate()
                         time.sleep(2 ** attempt)
+                part_index += 1
+            if received != size:
+                raise OSError("Incomplete model download.")
         check_stop(stop)
         with tmp.open("rb") as model:
             if model.read(8) != b"IKE\x00MODL" or h.hexdigest() != expected:

@@ -41,24 +41,8 @@ def load_runtime(filename, int8, report=lambda text: None):
 
 def conversation_prompt(runtime, question, turns, mode):
     """Fit complete exchanges, reserving the selected response budget."""
-    from .father_son import RESPONSE_SUFFIX
-    spec = runtime.select_rail(question, mode)
-    limit = runtime.max_seq_len - runtime._prefix_tokens
-
-    def size(text):
-        return len(runtime.tokenizer.encode(text + RESPONSE_SUFFIX, add_special_tokens=False))
-
-    if size(question) >= limit:
-        raise ValueError("Question exceeds the model context. Shorten it and try again.")
-    prompt = question
-    previous = ""
-    for user, reply in reversed(turns):
-        previous = f"User: {user}\nIKE: {reply}\n" + previous
-        candidate = f"Conversation so far:\n{previous}\nCurrent question: {question}"
-        if size(candidate) + spec.max_new_tokens > limit:
-            break
-        prompt = candidate
-    return prompt, spec
+    from .father_son import conversation_prompt as _pack_prompt
+    return _pack_prompt(runtime, question, turns, mode)
 
 
 def worker(jobs, results, stop, loader):

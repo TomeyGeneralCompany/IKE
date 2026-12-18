@@ -28,7 +28,7 @@ def environment(desktop):
         subprocess.run([sys.executable, "-m", "venv", str(env)], check=True)
     if desktop and subprocess.call([python, "-c", "import tkinter"]):
         raise ValueError("Install Tk (Ubuntu: sudo apt install python3-tk) or use --web.")
-    probe = "from importlib.metadata import version; import torch, yaml, reportlab, certifi; version('ancestor')"
+    probe = "from importlib.metadata import version; import torch, yaml, reportlab, certifi, z3; version('ancestor')"
     if subprocess.call([python, "-c", probe], stderr=subprocess.DEVNULL):
         print("Installing IKE dependencies into .venv. The first run needs internet.", flush=True)
         subprocess.run([python, "-m", "pip", "install", "-e", str(ROOT)], check=True)

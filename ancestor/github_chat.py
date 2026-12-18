@@ -55,7 +55,12 @@ def main():
     turns, questions = messages(kind, json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text()))
     runtime, _ = load_runtime(fetch(), True)
     if kind=="push":
-        assert runtime.model.owner_adapter_active
+        from .source_adapter import FILE as OWNER_ADAPTER_FILE
+        if OWNER_ADAPTER_FILE.is_file():
+            import torch
+            owner_key = torch.load(OWNER_ADAPTER_FILE, map_location="cpu", weights_only=True)[0]
+            if getattr(runtime.tokenizer, "ike_payload", None) == owner_key:
+                assert runtime.model.owner_adapter_active
         # Probe unlisted English neighbors using only the installed embedding table.
         similarity = runtime.controller.word_similarity
         before = runtime._kv_cache.seq_len

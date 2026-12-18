@@ -58,6 +58,27 @@ class SonResponse:
     prefix_cached_tokens: int
 
 
+def conversation_prompt(runtime, question: str, turns, mode=None):
+    """Fit complete exchanges within the model context, reserving the response budget."""
+    spec = runtime.select_rail(question, mode)
+    limit = runtime.max_seq_len - runtime._prefix_tokens
+
+    def size(text: str) -> int:
+        return len(runtime.tokenizer.encode(text + RESPONSE_SUFFIX, add_special_tokens=False))
+
+    if size(question) >= limit:
+        raise ValueError("Question exceeds the model context. Shorten it and try again.")
+    prompt = question
+    previous = ""
+    for user, reply in reversed(turns):
+        previous = f"User: {user}\nIKE: {reply}\n" + previous
+        candidate = f"Conversation so far:\n{previous}\nCurrent question: {question}"
+        if size(candidate) + spec.max_new_tokens > limit:
+            break
+        prompt = candidate
+    return prompt, spec
+
+
 def requested_python_header(text):
     """Preserve an explicit function signature when asked to implement it."""
     import keyword
@@ -175,11 +196,11 @@ class FatherSonRuntime:
         return SonResponse(
             text=text,
             rail=spec.name,
-            tokens_generated=stats["tokens_generated"],
-            ttft_ms=stats["ttft_ms"],
-            elapsed_s=stats["elapsed_s"],
-            tok_per_sec=stats["tok_per_sec"],
-            stopped_by=stats["stopped_by"],
+            tokens_generated=stats.get("tokens_generated", 0),
+            ttft_ms=stats.get("ttft_ms", 0.0),
+            elapsed_s=stats.get("elapsed_s", 0.0),
+            tok_per_sec=stats.get("tok_per_sec", 0.0),
+            stopped_by=stats.get("stopped_by", "cancelled"),
             prefix_cached_tokens=self._prefix_tokens,
         )
 
@@ -219,6 +240,12 @@ class FatherSonRuntime:
                 return "".join(parts).strip(), metrics
 
             reviewed, stats = self.controller.review(current, draft, cancelled, turns=turns)
+            stats.setdefault("tokens_generated", 0)
+            stats.setdefault("ttft_ms", 0.0)
+            stats.setdefault("elapsed_s", 0.0)
+            stats.setdefault("tok_per_sec", 0.0)
+            stats.setdefault("stopped_by", "cancelled")
+            stats.setdefault("review", "")
             def forward():
                 for answer in reviewed:
                     stats["generation_turns"] = sum(c.get("turns",1) for c in calls)
@@ -243,7 +270,7 @@ class FatherSonRuntime:
         task = instruction + ("\n" + redirect if redirect else "")
         prompt_ids = self._prepare_ids_and_cache(task, spec.name)
         if self._kv_cache.seq_len + len(prompt_ids) >= self.max_seq_len:
-            return iter(()), {"tokens_generated":0,"stopped_by":"context_limit"}
+            return iter(()), {"tokens_generated":0,"ttft_ms":0.0,"elapsed_s":0.0,"tok_per_sec":0.0,"stopped_by":"context_limit"}
         if previous:
             # Refill from the original task and the answer itself, without a new user turn.
             # Retain the opening and newest work when rolling past the physical KV window.
@@ -255,7 +282,7 @@ class FatherSonRuntime:
                     prompt_ids=self._prefix_ids+prompt_ids
                 keep=room-len(prompt_ids)-min(spec.max_new_tokens, max(32,room//3))
                 if keep<32:
-                    return (s for s in ()), {"tokens_generated":0,"stopped_by":"context_limit"}
+                    return (s for s in ()), {"tokens_generated":0,"ttft_ms":0.0,"elapsed_s":0.0,"tok_per_sec":0.0,"stopped_by":"context_limit"}
                 if len(suffix)>keep:
                     split=min(128,keep//4)
                     suffix=suffix[:split]+suffix[-(keep-split):]
@@ -270,7 +297,7 @@ class FatherSonRuntime:
             else:
                 header = ""
         if len(prompt_ids)+self._kv_cache.seq_len >= self.max_seq_len:
-            return (s for s in ()), {"tokens_generated":0,"stopped_by":"context_limit"}
+            return (s for s in ()), {"tokens_generated":0,"ttft_ms":0.0,"elapsed_s":0.0,"tok_per_sec":0.0,"stopped_by":"context_limit"}
         budget = self._clamped_budget(spec.max_new_tokens, len(prompt_ids))
         chunks, stats = stream_generate(
             self.model,
@@ -333,7 +360,7 @@ def main(argv=None) -> int:
             sys.stdout.write(chunk)
             sys.stdout.flush()
         turns = (turns + [(q, "".join(parts))])[-8:]
-        sys.stdout.write(f"\n[{stats['review']} | {stats['tokens_generated']} tok | {stats['tok_per_sec']} tok/s | TTFT {stats['ttft_ms']} ms]\n")
+        sys.stdout.write(f"\n[{stats.get('review', 'Ready')} | {stats.get('tokens_generated', 0)} tok | {stats.get('tok_per_sec', 0.0)} tok/s | TTFT {stats.get('ttft_ms', 0.0)} ms]\n")
         sys.stdout.flush()
     return 0
 

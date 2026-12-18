@@ -2891,6 +2891,7 @@ def continue_sovereign_training(
         "weight_rewrite_audit": rewrite_audit,
         "cpu_threads": cpu_threads,
     }
+    expected_tok_digest = tokenizer.digest()
     save_dtype = torch.bfloat16 if (model_dtype == torch.bfloat16 and hasattr(torch, "bfloat16")) else torch.float32
     ike_info = save_ike_model(model, tokenizer, ike_path, dtype=save_dtype, lineage=lineage)
     tokenizer.save(out / "ike-byte-bpe.json")
@@ -2903,7 +2904,8 @@ def continue_sovereign_training(
     ike_roundtrip_ok = (
         ike_header.get("payload_sha256") == ike_info["payload_sha256"]
         and isinstance(reloaded_tok, ByteBPE)
-        and reloaded_tok.digest() == prior_header.get("tokenizer", {}).get("digest", reloaded_tok.digest())
+        and reloaded_tok.digest() == expected_tok_digest
+        and ike_header.get("tokenizer", {}).get("digest") == expected_tok_digest
     )
     if not ike_roundtrip_ok:
         raise RuntimeError(".ike continuation round-trip verification failed")

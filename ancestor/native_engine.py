@@ -69,7 +69,7 @@ _SDPA_SUPPORTS_GQA = _probe_sdpa_gqa()
 
 @dataclass(frozen=True)
 class SovereignConfig:
-    vocab_size: int = 151936
+    vocab_size: int = 65536
     hidden_size: int = 1024
     intermediate_size: int = 3072
     num_hidden_layers: int = 28
@@ -79,11 +79,11 @@ class SovereignConfig:
     rms_norm_eps: float = 1e-6
     rope_theta: float = 1_000_000.0
     max_position_embeddings: int = 32768
-    tie_word_embeddings: bool = True
+    tie_word_embeddings: bool = False
     attention_bias: bool = False
-    bos_token_id: int = 151643
-    eos_token_id: int = 151643
-    model_type: str = "ike_sovereign_gqa"
+    bos_token_id: int = 0
+    eos_token_id: int = 0
+    model_type: str = "ike_sovereign_v2"
     fused_projections: bool = False
 
     @classmethod
@@ -92,7 +92,7 @@ class SovereignConfig:
         n_heads = int(data["num_attention_heads"])
         n_kv = int(data.get("num_key_value_heads", n_heads))
         head_dim = int(data.get("head_dim") or (hidden // n_heads))
-        eos = data.get("eos_token_id", 151643)
+        eos = data.get("eos_token_id", 0)
         if isinstance(eos, list):
             eos = int(eos[0])
         bos = data.get("bos_token_id", eos)
@@ -548,7 +548,7 @@ class SovereignTokenizer:
         self,
         tokenizer_json: str | Path | bytes | dict,
         *,
-        eos_token_id: int = 151643,
+        eos_token_id: int = 0,
         stop_token_ids: tuple[int, ...] = (),
     ):
         if isinstance(tokenizer_json, dict):
@@ -604,14 +604,17 @@ class SovereignTokenizer:
         stops = {self.eos_token_id}
         for sid in stop_token_ids:
             stops.add(int(sid))
-        for tok_str in ("<|ike_eos|>", "<|ike_end|>", "<|endoftext|>", "<|im_end|>"):
+        for tok_str in ("<|ike_eos|>", "<|ike_end|>", "<|endoftext|>", "<|END|>"):
             tid = self._vocab.get(tok_str)
             if tid is not None:
+                stops.add(int(tid))
+        for tok_str, tid in self._added_tokens.items():
+            if tid in self._special_ids and (tok_str.endswith("_end|>") or tok_str.endswith("_eos|>")):
                 stops.add(int(tid))
         self.stop_token_ids = frozenset(stops)
 
     @classmethod
-    def from_file(cls, path: str | Path, *, eos_token_id: int = 151643, stop_token_ids: tuple[int, ...] = ()) -> "SovereignTokenizer":
+    def from_file(cls, path: str | Path, *, eos_token_id: int = 0, stop_token_ids: tuple[int, ...] = ()) -> "SovereignTokenizer":
         return cls(path, eos_token_id=eos_token_id, stop_token_ids=stop_token_ids)
 
     @classmethod
@@ -619,7 +622,7 @@ class SovereignTokenizer:
         cls,
         raw_bytes: bytes,
         *,
-        eos_token_id: int = 151643,
+        eos_token_id: int = 0,
         stop_token_ids: tuple[int, ...] = (),
     ) -> "SovereignTokenizer":
         return cls(raw_bytes, eos_token_id=eos_token_id, stop_token_ids=stop_token_ids)
@@ -999,6 +1002,7 @@ def save_ike_model(
             "nbytes": len(tok_blob),
             "eos_token_id": tokenizer.eos_token_id,
             "stop_token_ids": sorted(int(s) for s in tokenizer.stop_token_ids),
+            **({"digest": tokenizer.digest()} if isinstance(tokenizer, ByteBPE) else {}),
         },
         "tensors": tensor_meta,
         "payload_bytes": cursor,
@@ -1079,7 +1083,7 @@ def load_ike_model(
         elif kind == "legacy-bpe":
             tokenizer = SovereignTokenizer.from_json_bytes(
                 tok_raw,
-                eos_token_id=int(tok_meta.get("eos_token_id", header["config"].get("eos_token_id", 151643))),
+                eos_token_id=int(tok_meta.get("eos_token_id", header["config"].get("eos_token_id", 0))),
                 stop_token_ids=tuple(int(x) for x in tok_meta.get("stop_token_ids", [])),
             )
     
@@ -1197,16 +1201,58 @@ def save_sovereign_lm(
     return ike_file
 
 
+class Int8WeightLinear(nn.Module):
+    """Pure-PyTorch per-channel int8 weight-only linear fallback for PyTorch 2.10+ compatibility."""
+
+    def __init__(self, linear: nn.Linear):
+        super().__init__()
+        w = linear.weight.detach().cpu().float()
+        scale = w.abs().amax(dim=-1, keepdim=True).clamp(min=1e-8) / 127.0
+        qweight = torch.round(w / scale).clamp(-127, 127).to(torch.int8)
+        self.in_features = linear.in_features
+        self.out_features = linear.out_features
+        self.register_buffer("qweight", qweight)
+        self.register_buffer("scale", scale.squeeze(-1))
+        if linear.bias is not None:
+            self.register_buffer("bias", linear.bias.detach().cpu().float().clone())
+        else:
+            self.bias = None
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        w = self.qweight.float() * self.scale.unsqueeze(-1)
+        return F.linear(x.float(), w, self.bias).to(x.dtype)
+
+
+def _apply_int8_weight_only_fallback(module: nn.Module) -> nn.Module:
+    for name, child in list(module.named_children()):
+        if isinstance(child, nn.Linear):
+            setattr(module, name, Int8WeightLinear(child))
+        else:
+            _apply_int8_weight_only_fallback(child)
+    return module
+
+
+def _quantize_cpu_linears(target: SovereignLM) -> SovereignLM:
+    quant_ns = getattr(getattr(torch, "ao", None), "quantization", None) or getattr(torch, "quantization", None)
+    qdyn = getattr(quant_ns, "quantize_dynamic", None) if quant_ns is not None else None
+    if qdyn is not None:
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", DeprecationWarning)
+                warnings.simplefilter("ignore", UserWarning)
+                return qdyn(target, {nn.Linear}, dtype=torch.qint8, inplace=True)
+        except (AttributeError, RuntimeError, NotImplementedError):
+            pass
+    return _apply_int8_weight_only_fallback(target)
+
+
 def quantize_int8_cpu(model: SovereignLM, *, inplace: bool = False) -> SovereignLM:
-    """Return a dynamic int8-quantized CPU model of merged linear layers for fast local inference.
+    """Return an int8-quantized CPU model of merged linear layers for fast local inference.
 
     When inplace=True, converts weights in place so 1B-3B models never spike 2x-3x RAM.
     """
     import gc
 
-    quant_fn = getattr(getattr(torch, "ao", None), "quantization", None)
-    if quant_fn is None:
-        quant_fn = torch.quantization
     if inplace:
         model.eval()
         with torch.no_grad():
@@ -1215,7 +1261,7 @@ def quantize_int8_cpu(model: SovereignLM, *, inplace: bool = False) -> Sovereign
                     p.data = p.data.detach().cpu().float()
         model.rotary = RotaryCache(model.config.head_dim, theta=model.config.rope_theta)
         gc.collect()
-        return quant_fn.quantize_dynamic(model, {nn.Linear}, dtype=torch.qint8, inplace=True)
+        return _quantize_cpu_linears(model)
     with torch.device("meta"):
         cpu_copy = SovereignLM(model.config)
     state_fp32 = {}
@@ -1226,7 +1272,7 @@ def quantize_int8_cpu(model: SovereignLM, *, inplace: bool = False) -> Sovereign
     cpu_copy.rotary = RotaryCache(model.config.head_dim, theta=model.config.rope_theta)
     cpu_copy.eval()
     gc.collect()
-    return quant_fn.quantize_dynamic(cpu_copy, {nn.Linear}, dtype=torch.qint8, inplace=True)
+    return _quantize_cpu_linears(cpu_copy)
 
 
 def _sample_next_token(

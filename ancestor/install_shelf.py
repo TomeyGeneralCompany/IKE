@@ -2,8 +2,17 @@
 from hashlib import sha256
 from pathlib import Path
 import shutil
+import ssl
 import time
 from urllib.request import urlopen
+
+
+def _ssl_context():
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        return ssl.create_default_context()
 
 ROOT=Path(__file__).parent/"books"
 BASE="https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-sources-50047347620/"
@@ -34,7 +43,7 @@ def install_editions():
         expanded=Path(tmp)/dest.name
         for attempt in range(3):
             try:
-                with urlopen(url,timeout=120) as incoming,archive.open("wb") as out:
+                with urlopen(url,timeout=120,context=_ssl_context()) as incoming,archive.open("wb") as out:
                     shutil.copyfileobj(incoming,out)
                 if checksum(archive)!=digest:
                     raise OSError("Historical library checksum mismatch")
@@ -58,7 +67,7 @@ def install():
         tmp=dest.with_suffix(".part")
         for attempt in range(3):
             try:
-                with urlopen(BASE+filename,timeout=60) as incoming,tmp.open("wb") as out:
+                with urlopen(BASE+filename,timeout=60,context=_ssl_context()) as incoming,tmp.open("wb") as out:
                     shutil.copyfileobj(incoming,out)
                 if sha256(tmp.read_bytes()).hexdigest()!=expected:
                     raise ValueError("Checksum mismatch for "+filename)

@@ -756,7 +756,8 @@ IKE_STUDIO_HTML = r"""<!DOCTYPE html>
       document.getElementById("engine-body").innerHTML =
         "<table><tbody>" +
         `<tr><th>Runtime Dependencies</th><td class="mono">torch, PyYAML (0 HuggingFace packages)</td></tr>` +
-        `<tr><th>Container Format</th><td class="mono">IKE\\x00MODL v1 (.ike single-file binary + SHA-256)</td></tr>` +
+        `<tr><th>Container Format</th><td class="mono">${esc(data.container_format || "IKE\\x00MODL v2 (.ike single-file binary + SHA-256)")}</td></tr>` +
+        `<tr><th>Tokenizer</th><td class="mono">${esc(data.tokenizer_kind || "IKE Native ByteBPE")}</td></tr>` +
         `<tr><th>Model Loaded</th><td class="mono">${esc(data.model_label || "None")}</td></tr>` +
         (data.config ? `<tr><th>Architecture</th><td class="mono">${data.config.num_hidden_layers} layers · hidden ${data.config.hidden_size} · FFN ${data.config.intermediate_size} · ${data.config.num_attention_heads}Q/${data.config.num_key_value_heads}KV</td></tr>` : "") +
         `<tr><th>Prefix KV-Cache</th><td class="mono">${data.prefix_cached_tokens || 0} tokens warmed by Father</td></tr>` +
@@ -861,17 +862,35 @@ class IkeWebState:
 
     def info_payload(self) -> dict:
         cfg = None
+        container_format = "IKE\x00MODL (.ike single-file binary + SHA-256)"
+        tokenizer_kind = "None"
         if self.runtime is not None:
             raw_cfg = self.runtime.model.config
             cfg = asdict(raw_cfg) if is_dataclass(raw_cfg) else {
                 k: getattr(raw_cfg, k)
-                for k in ("num_hidden_layers", "hidden_size", "intermediate_size", "num_attention_heads", "num_key_value_heads")
+                for k in ("num_hidden_layers", "hidden_size", "intermediate_size", "num_attention_heads", "num_key_value_heads", "fused_projections", "tie_word_embeddings", "model_type")
                 if hasattr(raw_cfg, k)
             }
+            fused = bool(getattr(raw_cfg, "fused_projections", False))
+            container_format = (
+                "IKE\x00MODL v2 (fused sovereign binary + SHA-256)"
+                if fused
+                else "IKE\x00MODL v1 (.ike single-file binary + SHA-256)"
+            )
+            tok_obj = getattr(self.runtime, "tokenizer", None)
+            if tok_obj is not None:
+                from .tokenizer import ByteBPE
+                tokenizer_kind = (
+                    f"IKE Native ByteBPE ({tok_obj.vocab_size} tokens)"
+                    if isinstance(tok_obj, ByteBPE)
+                    else f"Legacy BPE ({getattr(tok_obj, 'vocab_size', 'unknown')} tokens)"
+                )
         return {
             "model_loaded": self.runtime is not None,
             "model_label": self.model_label,
             "int8": self.int8,
+            "container_format": container_format,
+            "tokenizer_kind": tokenizer_kind,
             "config": cfg,
             "prefix_cached_tokens": getattr(self.runtime, "_prefix_tokens", 0) if self.runtime else 0,
             "constitution": {
@@ -952,12 +971,19 @@ def make_handler(state: IkeWebState):
         def do_POST(self):
             path = urlparse(self.path).path
             if path == "/api/chat":
-                length = int(self.headers.get("Content-Length", "0"))
+                try:
+                    length = int(self.headers.get("Content-Length", "0"))
+                except ValueError:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid Content-Length header"})
+                    return
                 raw = self.rfile.read(max(0, min(length, 256 * 1024)))
                 try:
                     body = json.loads(raw.decode("utf-8"))
                 except Exception:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid JSON body"})
+                    return
+                if not isinstance(body, dict):
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Expected JSON object body"})
                     return
                 prompt = str(body.get("prompt", "")).strip()
                 from .research import COMMAND
@@ -983,15 +1009,33 @@ def make_handler(state: IkeWebState):
                 self.send_header("Cache-Control", "no-cache")
                 self.send_header("Connection", "close")
                 self.end_headers()
+                stream = None
                 try:
                     with state.lock:
                         history = body.get("turns", [])
+                        clean_turns = (
+                            [
+                                tuple(pair)
+                                for pair in history[-24:]
+                                if isinstance(pair, list) and len(pair) == 2 and all(isinstance(s, str) for s in pair)
+                            ]
+                            if isinstance(history, list)
+                            else []
+                        )
                         opts = {}
-                        if getattr(state.runtime,"controller",None) is not None:
-                            state.runtime.controller.online = body.get("online",True) is True
-                        if isinstance(history, list) and history and getattr(state.runtime, "controller", None):
-                            opts["turns"] = [pair for pair in history[-24:] if isinstance(pair, list) and len(pair)==2 and all(isinstance(s,str) for s in pair)]
-                        stream, stats = state.runtime.stream(prompt, rail=rail, **opts)
+                        if getattr(state.runtime, "controller", None) is not None:
+                            state.runtime.controller.online = body.get("online", True) is True
+                            opts["question"] = prompt
+                            if clean_turns:
+                                opts["turns"] = clean_turns
+                        instruction = prompt
+                        if clean_turns and hasattr(state.runtime, "select_rail") and hasattr(state.runtime, "tokenizer"):
+                            from .father_son import conversation_prompt
+                            try:
+                                instruction, rail = conversation_prompt(state.runtime, prompt, clean_turns, rail)
+                            except ValueError:
+                                instruction = prompt
+                        stream, stats = state.runtime.stream(instruction, rail=rail, **opts)
                         for chunk in stream:
                             evt = f"data: {json.dumps({'chunk': chunk}, ensure_ascii=False)}\n\n"
                             self.wfile.write(evt.encode("utf-8"))
@@ -999,10 +1043,18 @@ def make_handler(state: IkeWebState):
                         done_evt = f"data: {json.dumps({'done': True, 'stats': stats}, ensure_ascii=False)}\n\n"
                         self.wfile.write(done_evt.encode("utf-8"))
                         self.wfile.flush()
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
                 except Exception as exc:
-                    err_evt = f"data: {json.dumps({'error': str(exc)}, ensure_ascii=False)}\n\n"
-                    self.wfile.write(err_evt.encode("utf-8"))
-                    self.wfile.flush()
+                    try:
+                        err_evt = f"data: {json.dumps({'error': str(exc)}, ensure_ascii=False)}\n\n"
+                        self.wfile.write(err_evt.encode("utf-8"))
+                        self.wfile.flush()
+                    except (BrokenPipeError, ConnectionResetError, OSError):
+                        pass
+                finally:
+                    if stream is not None and hasattr(stream, "close"):
+                        stream.close()
                 return
 
             if path == "/api/exam/run":
