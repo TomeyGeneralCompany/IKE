@@ -185,8 +185,8 @@ jobs:
             --out "$RUNNER_TEMP/ancestor-trained" \
             --target-layers 28 --target-ffn 6080 --profile editor --steps 24 --lr 0.000004 --max-minutes 32
           python -m ancestor.father_son --model "$RUNNER_TEMP/ancestor-trained/ike-sovereign.ike" \
-            --rail concise --prompt "Give only the number: what is 17 times 19?" > "$RUNNER_TEMP/ike-answer.txt"
-          grep -q '[^[:space:]]' "$RUNNER_TEMP/ike-answer.txt"
+            --prompt "Give only the number: what is 17 times 19?" > "$RUNNER_TEMP/ike-answer.txt"
+          grep -qx '323' "$RUNNER_TEMP/ike-answer.txt"
           cat "$RUNNER_TEMP/ike-answer.txt"
 
       - name: Verify standalone chat export

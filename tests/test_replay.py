@@ -117,3 +117,11 @@ class TestExpandingLibrary(unittest.TestCase):
             db.close()
             with self.assertRaises(ValueError):
                 list(shelf_rows(root/"sources.db"))
+
+    def test_user_function_signature(self):
+        from ancestor.father_son import requested_python_header
+        self.assertEqual(requested_python_header("Implement a Python function `rate_of_change(x,y)`"),
+                         "def rate_of_change(x, y):\n")
+        for invalid in ("Explain f(x)", "Write a Python function del(x)",
+                        "Define a Python function f(x, x)", "Write a Python function f(1)"):
+            self.assertFalse(requested_python_header(invalid))

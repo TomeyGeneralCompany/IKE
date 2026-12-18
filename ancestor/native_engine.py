@@ -1283,6 +1283,11 @@ def stream_generate(
             inp = torch.tensor([prompt_ids], dtype=torch.long, device=device)
             logits, _ = model(inp, kv_cache=kv_cache, last_only=True)
             for step_i in range(max_new_tokens):
+                if isinstance(tokenizer, ByteBPE):
+                    # Keep protocol-only rows out of ordinary prose and code.
+                    eos = tokenizer.eos_token_id
+                    logits[..., tokenizer.base_vocab_size:eos] = -torch.inf
+                    logits[..., eos+1:] = -torch.inf
                 next_id = _sample_next_token(
                     logits,
                     generated,

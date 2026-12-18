@@ -13,7 +13,7 @@ def train_byte_bpe(texts, limit):
     from collections import Counter
     counts = Counter()
     for text in texts:
-        counts.update(re.findall(r" ?[^\W\d_]+|\d| ?[^\w\s]+|_+|\s+(?!\S)|\s", text))
+        counts.update(re.findall(r"[^\w\r\n]?[^\W\d_]+|_[^\W\d_]+|\d| ?(?:[^\w\s]|_)+[\r\n]*|\s+(?!\S)|\s", text))
     if not counts:
         raise ValueError("Missing ByteBPE training text")
     pieces = [word for word, count in counts.most_common(100000)

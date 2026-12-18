@@ -59,6 +59,21 @@ class SonResponse:
     prefix_cached_tokens: int
 
 
+def requested_python_header(text):
+    """Preserve an explicit function signature when asked to implement it."""
+    import keyword
+    import re
+    match = re.match(r"(?i)^(?:please\s+)?(?:write|implement|define|create)\s+(?:a\s+)?python\s+function\s+"
+                     r"`?([a-z_]\w*)\(([\w, \t]*)\)`?(?!\w)", text.strip())
+    if not match:
+        return ""
+    name, params = match.groups()
+    args = [arg.strip() for arg in params.split(",")] if params.strip() else []
+    if len(set(args)) != len(args) or any(keyword.iskeyword(a) or not a.isidentifier() for a in [name,*args]):
+        return ""
+    return f"def {name}({', '.join(args)}):\n"
+
+
 class FatherSonRuntime:
     """Harmonized inference runtime where the Father pre-warms KV rails for the Son."""
 
@@ -123,7 +138,7 @@ class FatherSonRuntime:
             or "answer with one word" in low
         ):
             return DEFAULT_RAILS["concise"]
-        if "write a python" in low or "return only the python code" in low:
+        if requested_python_header(instruction) or "write a python" in low or "return only the python code" in low:
             return DEFAULT_RAILS["code"]
         if "continue and develop the argument" in low:
             return DEFAULT_RAILS["deep"]
@@ -257,8 +272,17 @@ class FatherSonRuntime:
 
     def _stream_once(self, instruction, spec):
         prompt_ids = self._prepare_ids_and_cache(instruction, spec.name)
+        from .tokenizer import ByteBPE
+        header = ""
+        if spec.name == "code" and isinstance(self.tokenizer, ByteBPE):
+            header = requested_python_header(instruction)
+            prefix_ids = self.tokenizer.encode(header)
+            if self._kv_cache.seq_len + len(prompt_ids) + len(prefix_ids) + 1 < self.max_seq_len:
+                prompt_ids.extend(prefix_ids)
+            else:
+                header = ""
         budget = self._clamped_budget(spec.max_new_tokens, len(prompt_ids))
-        return stream_generate(
+        chunks, stats = stream_generate(
             self.model,
             self.tokenizer,
             prompt_ids,
@@ -268,6 +292,14 @@ class FatherSonRuntime:
             repetition_penalty=spec.repetition_penalty,
             stop_strings=spec.stop_strings,
         )
+        if not header:
+            return chunks, stats
+
+        def implementation():
+            yield header
+            yield from chunks
+
+        return implementation(), stats
 
 
 def main(argv=None) -> int:
