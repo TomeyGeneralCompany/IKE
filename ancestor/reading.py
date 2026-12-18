@@ -7,7 +7,10 @@ from .arguments import anchors
 from .notes import EXCERPTS, reference
 from .shelf import PACK, ROOT, features
 
+from . import study_index
+
 AUTHORS = {
+    **study_index.NAMES,
     **{name.split()[-1].lower():name for name in EXCERPTS},
     "knox": "John Knox", "calvin": "John Calvin", "hooker": "Richard Hooker",
     "kirby": "W. J. Torrance Kirby", "knight": "Frank Knight", "fetter": "Frank Fetter",
@@ -22,7 +25,7 @@ def authors(q):
     if re.search(r"\b(?:my (?:books?|works?|manuscripts?|writings?|view)|tomey)\b",q,re.I):
         names.insert(0,"OWNER")
     names.extend(dict.fromkeys(re.findall(r"\bWORK-\d+",q.upper())))
-    return names
+    return list(dict.fromkeys(names))
 
 
 @lru_cache(maxsize=1)
@@ -38,6 +41,27 @@ def predict(query):
 
 
 def lookup(query,seen="",pack=PACK,router=predict):
+    original=_original_lookup(query,seen,pack,router)
+    names=authors(query)
+    if not names or pack!=PACK:
+        return original
+    tokens=sorted(words(query)-SKIP-set(AUTHORS)-set(
+        "explain meaning write quote quotes passage what which according about tell says said give source from please".split()))
+    found=[]
+    for name in names:
+        prior=next((r for r in original if r.title.startswith(name)
+                    or r.key.split(":")[0]==name or (name=="OWNER" and r.key.startswith("WORK-"))),None)
+        if not prior and name in EXCERPTS:
+            prior=next((r for r in original if r==reference(name,query)),None)
+        fresh=study_index.search(name,query,tokens,seen)
+        if fresh and (not prior or len(words(fresh.text)&set(tokens))>len(words(prior.text)&set(tokens))):
+            found.append(fresh)
+        elif prior:
+            found.append(prior)
+    return found
+
+
+def _original_lookup(query,seen="",pack=PACK,router=predict):
     if not pack.is_file():
         return [r for name in authors(query) if name in EXCERPTS
                 and (r:=reference(name,query)) and f"[{r.key}]" not in seen]

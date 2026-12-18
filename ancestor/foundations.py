@@ -21,7 +21,7 @@ def preamble(constitution):
 
 def review_prose(question, text, metrics):
     text = TAIL.sub("", text.strip()).rstrip()
-    if metrics.get("stopped_by") == "max_tokens" and not re.search(r"[.!?][”\"')]*$", text):
+    if metrics.get("stopped_by") in {"max_tokens","token_limit","turn_limit","context_limit","no_progress","repetition","boundary"} and not re.search(r"[.!?][”\"')]*$", text):
         ends = list(re.finditer(r"[.!?](?=\s)", text))
         text = text[:ends[-1].end()] if ends else ""
     text = TAIL.sub("", text).strip()

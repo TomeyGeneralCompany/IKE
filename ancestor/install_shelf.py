@@ -14,7 +14,43 @@ HASHES={
 }
 
 
+def install_editions():
+    import gzip
+    from tempfile import TemporaryDirectory
+    url="https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-library-50195985521/editions.db.gz"
+    digest="cb8dc563b0768a3827b7c0c5c149a7cb0ea8ea99a17518967b48acb105e94ea8"
+    dest=ROOT/"editions.db"
+    stamp=ROOT/"editions.sha256"
+    def checksum(path):
+        h=sha256()
+        with path.open("rb") as stream:
+            for block in iter(lambda:stream.read(1024*1024),b""):
+                h.update(block)
+        return h.hexdigest()
+    if dest.is_file() and stamp.is_file() and stamp.read_text()==digest+" "+checksum(dest):
+        return
+    with TemporaryDirectory(dir=ROOT) as tmp:
+        archive=Path(tmp)/"editions.gz"
+        expanded=Path(tmp)/dest.name
+        for attempt in range(3):
+            try:
+                with urlopen(url,timeout=120) as incoming,archive.open("wb") as out:
+                    shutil.copyfileobj(incoming,out)
+                if checksum(archive)!=digest:
+                    raise OSError("Historical library checksum mismatch")
+                break
+            except OSError:
+                if attempt==2: raise
+                time.sleep(2**attempt)
+        with gzip.open(archive) as data,expanded.open("wb") as out:
+            shutil.copyfileobj(data,out)
+        expanded.replace(dest)
+        stamp.write_text(digest+" "+checksum(dest))
+
+
 def install():
+    ROOT.mkdir(exist_ok=True)
+    install_editions()
     for filename,expected in HASHES.items():
         dest=ROOT/filename
         if dest.exists() and sha256(dest.read_bytes()).hexdigest()==expected:

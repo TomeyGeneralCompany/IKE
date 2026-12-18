@@ -1300,6 +1300,7 @@ def stream_generate(
                     stats["stopped_by"] = "eos"
                     break
                 generated.append(next_id)
+                stats["tokens_generated"] = len(generated)
                 if isinstance(tokenizer, ByteBPE):
                     # Wait for a complete UTF-8 code point before emitting a delta.
                     import codecs

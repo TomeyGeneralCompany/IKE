@@ -302,7 +302,7 @@ class LiveController(Controller):
             from .dialogue import followup
             follow = None if reply or revisit else followup(question, turns)
             if follow:
-                if follow[1] and ("[WORK-" in follow[2] or "[LOCAL-" in follow[2] or "[REF-" in follow[2] or " · paragraph " in follow[2]) and not follow[1].startswith("/"):
+                if follow[1] and ("[WORK-" in follow[2] or "[LOCAL-" in follow[2] or "[REF-" in follow[2] or "[ED-" in follow[2] or " · paragraph " in follow[2]) and not follow[1].startswith("/"):
                     offline = offline or bool(routing.OFFLINE.match(follow[1]))
                     _, question = conversation(routing.OFFLINE.sub("",follow[1]))
                 elif follow[1] and follow[0] == "more" and not follow[1].startswith("/"):
@@ -337,8 +337,21 @@ class LiveController(Controller):
             from . import research, foundations
             from .reading import authors, support, lookup
             request = research.COMMAND.fullmatch(question)
+            from .study_index import verses
+            if not (request or result or audit.supplied(question) or number is not None) and ":" in question:
+                refs=verses(question)
+                if refs and not re.match(r"(?i)^(?:write|debug|implement|generate|create)\b",question):
+                    path=tuple(refs+[r for r in lookup(question) if not r.key.startswith("ED-ARCHIVE:")]) if authors(question) else tuple(refs)
+                    result="\n\n".join(r.render() for r in path)
+                    mode="Exact local excerpt"
+                    if draft and re.search(r"(?i)\b(explain|compare|interpret|why|how|mean|meaning|discuss|analyze)\b",question):
+                        from .synthesis import explain
+                        answer=explain(question,path,generate,cancelled,follow)
+                        if answer:
+                            result=answer+"\n\n"+result
+                            mode="Source-based draft"
             online = not offline and getattr(self,"online",False)
-            topic = routing.topic(question) if online and cat.response_plan.allow_web and not (request or result or number or audit.supplied(question)) else ""
+            topic = routing.topic(question) if online and cat.response_plan.allow_web and not (request or result or number or audit.supplied(question) or authors(question)) else ""
             web,web_mode=(),""
             queries=[]
             study=memory.topic if revisit else ""

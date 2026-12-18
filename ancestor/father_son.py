@@ -13,7 +13,6 @@ import json
 from pathlib import Path
 import sys
 from typing import Iterator
-import time
 
 import torch
 
@@ -197,6 +196,7 @@ class FatherSonRuntime:
         if hasattr(self.controller, "review"):
             current = question if question is not None else instruction
 
+            calls = []
             def draft(prompt):
                 if prompt == current:
                     prompt = instruction
@@ -215,72 +215,62 @@ class FatherSonRuntime:
                         parts.append(chunk)
                 finally:
                     chunks.close()
+                calls.append(metrics)
                 return "".join(parts).strip(), metrics
 
-            return self.controller.review(current, draft, cancelled, turns=turns)
+            reviewed, stats = self.controller.review(current, draft, cancelled, turns=turns)
+            def forward():
+                for answer in reviewed:
+                    stats["generation_turns"] = sum(c.get("turns",1) for c in calls)
+                    stats["repairs"] = sum(c.get("repairs",0) for c in calls)
+                    stats["generation_stops"] = [c.get("stopped_by") for c in calls]
+                    yield answer
+            return forward(),stats
         return self._draft_stream(instruction, spec, cancelled)
 
     def _draft_stream(self, instruction, spec, cancelled):
-        from .response_style import requested_sentences, sentence_count
-        count = requested_sentences(instruction) if (
-            spec.name == "direct" and getattr(self.model, "response_profile", "raw") == "editor"
-        ) else None
-        if not count:
-            return self._stream_once(instruction, spec)
+        from .progress import drive
+        from dataclasses import replace
 
-        # Keep an explicit length request local to the generator. A complete
-        # draft is required to count sentences. Never edit a draft or use a key.
-        stats = {}
+        def produce(previous, budget, redirect):
+            current=replace(spec,max_new_tokens=budget)
+            if not previous and not redirect:
+                return self._stream_once(instruction,current)
+            return self._stream_once(instruction,current,previous,redirect)
+        return drive(instruction,spec,produce,cancelled)
 
-        def drafts():
-            start = time.perf_counter()
-            best = ""
-            distance = count + 1
-            for attempt, prompt in enumerate((
-                instruction,
-                f"{instruction} Use exactly {count} complete sentences. Keep the original subject and include a concrete example when helpful.",
-                f"Respond in exactly {count} short sentences in a single paragraph. {instruction}",
-                f"{instruction} Write exactly {count} sentences in plain English. Make every sentence count.",
-            ), 1):
-                if attempt > 1 and len(self.tokenizer.encode(prompt, add_special_tokens=False)) + self._prefix_tokens + 16 >= self.max_seq_len:
-                    break
-                chunks, metrics = self._stream_once(prompt, spec)
-                parts = []
-                try:
-                    for chunk in chunks:
-                        if cancelled():
-                            return
-                        parts.append(chunk)
-                finally:
-                    chunks.close()
-                draft = "".join(parts).strip()
-                error = abs(sentence_count(draft) - count)
-                if draft and draft[-1] in ".!?" and error < distance:
-                    best, distance = draft, error
-                    stats.update(metrics)
-                if not best:
-                    best = draft
-                    stats.update(metrics)
-                if distance == 0:
-                    break
-            elapsed = max(1e-6, time.perf_counter() - start)
-            stats.update(attempts=attempt, elapsed_s=elapsed, ttft_ms=round(1000 * elapsed, 2),
-                         tok_per_sec=round(stats["tokens_generated"] / elapsed, 2))
-            yield best
-
-        return drafts(), stats
-
-    def _stream_once(self, instruction, spec):
-        prompt_ids = self._prepare_ids_and_cache(instruction, spec.name)
+    def _stream_once(self, instruction, spec, previous="", redirect=""):
+        task = instruction + ("\n" + redirect if redirect else "")
+        prompt_ids = self._prepare_ids_and_cache(task, spec.name)
+        if self._kv_cache.seq_len + len(prompt_ids) >= self.max_seq_len:
+            return iter(()), {"tokens_generated":0,"stopped_by":"context_limit"}
+        if previous:
+            # Refill from the original task and the answer itself, without a new user turn.
+            # Retain the opening and newest work when rolling past the physical KV window.
+            room = self.max_seq_len-self._kv_cache.seq_len
+            suffix = self.tokenizer.encode(previous, add_special_tokens=False)
+            if len(prompt_ids)+len(suffix)+spec.max_new_tokens > room:
+                prompt_ids = self.tokenizer.encode(task+RESPONSE_SUFFIX, add_special_tokens=False)
+                if not self.use_prefix_cache:
+                    prompt_ids=self._prefix_ids+prompt_ids
+                keep=room-len(prompt_ids)-min(spec.max_new_tokens, max(32,room//3))
+                if keep<32:
+                    return (s for s in ()), {"tokens_generated":0,"stopped_by":"context_limit"}
+                if len(suffix)>keep:
+                    split=min(128,keep//4)
+                    suffix=suffix[:split]+suffix[-(keep-split):]
+            prompt_ids.extend(suffix)
         from .tokenizer import ByteBPE
         header = ""
-        if spec.name == "code" and isinstance(self.tokenizer, ByteBPE):
+        if not previous and spec.name == "code" and isinstance(self.tokenizer, ByteBPE):
             header = requested_python_header(instruction)
             prefix_ids = self.tokenizer.encode(header)
             if self._kv_cache.seq_len + len(prompt_ids) + len(prefix_ids) + 1 < self.max_seq_len:
                 prompt_ids.extend(prefix_ids)
             else:
                 header = ""
+        if len(prompt_ids)+self._kv_cache.seq_len >= self.max_seq_len:
+            return (s for s in ()), {"tokens_generated":0,"stopped_by":"context_limit"}
         budget = self._clamped_budget(spec.max_new_tokens, len(prompt_ids))
         chunks, stats = stream_generate(
             self.model,

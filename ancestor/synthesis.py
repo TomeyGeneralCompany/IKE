@@ -34,7 +34,11 @@ def explain(question, records, generate, cancelled, follow):
     prompt = (f"Reading passage:\n{context}\n\nQuestion: {question}\n"
               f"{task} in your own words. "
               "State your conclusion, then explain how the evidence supports it. Use each source. Apply your governing premises. Distinguish inference from quotation. Write only the explanation.")
-    if len(records)>1 and any(r.key.startswith("REF-") for r in records):
+    if any(r.key.startswith("ED-SCHAFF-") for r in records):
+        prompt+=" Read the Fathers from a confessional Reformed standpoint. State their historical position accurately, then test it against Scripture. Distinguish your inference from their words."
+    if any("Apocrypha" in r.title for r in records):
+        prompt+=" Treat the Apocrypha as historical testimony, not a rule of faith."
+    if len(records)>1 and any(r.key.startswith(("REF-","ED-")) for r in records):
         prompt+=" Give each author a separate sentence naming them and a distinctive idea from their passage. Then explain the connection."
     for _ in range(2):
         if cancelled():
