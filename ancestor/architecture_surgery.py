@@ -130,7 +130,8 @@ def rewrite_architecture(
     dropped_set = set(dropped_layers)
     kept_layers = [i for i in range(orig_layers) if i not in dropped_set]
 
-    # Phase B: Build new SovereignConfig and copy pruned weights
+    # Phase B: Build new SovereignConfig and copy pruned weights (supports both fused v2 and unfused)
+    is_fused = bool(cfg.fused_projections)
     new_cfg = SovereignConfig(
         vocab_size=cfg.vocab_size,
         hidden_size=cfg.hidden_size,
@@ -146,7 +147,9 @@ def rewrite_architecture(
         attention_bias=cfg.attention_bias,
         bos_token_id=cfg.bos_token_id,
         eos_token_id=cfg.eos_token_id,
-        model_type="ike_sovereign_gqa",
+        model_type="ike_sovereign_v2" if is_fused else "ike_sovereign_gqa",
+        fused_projections=is_fused,
+        use_qk_norm=bool(cfg.use_qk_norm),
     )
     if in_place:
         import gc
@@ -158,21 +161,29 @@ def rewrite_architecture(
             if target_inter < orig_inter:
                 for new_idx, old_idx in enumerate(kept_layers):
                     layer = model.model.layers[new_idx]
-                    gate_w = layer.mlp.gate_proj.weight.detach()
-                    up_w = layer.mlp.up_proj.weight.detach()
                     down_w = layer.mlp.down_proj.weight.detach()
                     mean_act = ffn_act_sum[old_idx].to(device=down_w.device) / max(1, ffn_tokens[old_idx])
                     col_norm = down_w.float().norm(dim=0)
                     importance = mean_act * col_norm
                     keep_ch = torch.topk(importance, k=target_inter, largest=True).indices.sort().values
-                    new_gate = nn.Linear(cfg.hidden_size, target_inter, bias=False, device=device, dtype=dtype)
-                    new_up = nn.Linear(cfg.hidden_size, target_inter, bias=False, device=device, dtype=dtype)
                     new_down = nn.Linear(target_inter, cfg.hidden_size, bias=False, device=device, dtype=dtype)
-                    new_gate.weight.copy_(gate_w[keep_ch, :].to(device=device, dtype=dtype))
-                    new_up.weight.copy_(up_w[keep_ch, :].to(device=device, dtype=dtype))
                     new_down.weight.copy_(down_w[:, keep_ch].to(device=device, dtype=dtype))
-                    layer.mlp.gate_proj = new_gate
-                    layer.mlp.up_proj = new_up
+                    if layer.mlp.fused:
+                        gate_w, up_w = layer.mlp.gate_up_proj.weight.detach().chunk(2, dim=0)
+                        new_gu = nn.Linear(cfg.hidden_size, 2 * target_inter, bias=False, device=device, dtype=dtype)
+                        new_gu.weight.copy_(
+                            torch.cat((gate_w[keep_ch, :], up_w[keep_ch, :]), dim=0).to(device=device, dtype=dtype)
+                        )
+                        layer.mlp.gate_up_proj = new_gu
+                    else:
+                        gate_w = layer.mlp.gate_proj.weight.detach()
+                        up_w = layer.mlp.up_proj.weight.detach()
+                        new_gate = nn.Linear(cfg.hidden_size, target_inter, bias=False, device=device, dtype=dtype)
+                        new_up = nn.Linear(cfg.hidden_size, target_inter, bias=False, device=device, dtype=dtype)
+                        new_gate.weight.copy_(gate_w[keep_ch, :].to(device=device, dtype=dtype))
+                        new_up.weight.copy_(up_w[keep_ch, :].to(device=device, dtype=dtype))
+                        layer.mlp.gate_proj = new_gate
+                        layer.mlp.up_proj = new_up
                     layer.mlp.down_proj = new_down
                     del gate_w, up_w, down_w
         model.config = new_cfg
@@ -190,31 +201,50 @@ def rewrite_architecture(
                 dst_layer = new_model.model.layers[new_idx]
                 dst_layer.input_layernorm.weight.copy_(src_layer.input_layernorm.weight.detach().cpu())
                 dst_layer.post_attention_layernorm.weight.copy_(src_layer.post_attention_layernorm.weight.detach().cpu())
-                dst_layer.self_attn.q_proj.weight.copy_(src_layer.self_attn.q_proj.weight.detach().cpu())
-                dst_layer.self_attn.k_proj.weight.copy_(src_layer.self_attn.k_proj.weight.detach().cpu())
-                dst_layer.self_attn.v_proj.weight.copy_(src_layer.self_attn.v_proj.weight.detach().cpu())
-                dst_layer.self_attn.o_proj.weight.copy_(src_layer.self_attn.o_proj.weight.detach().cpu())
-                if dst_layer.self_attn.q_proj.bias is not None and src_layer.self_attn.q_proj.bias is not None:
-                    dst_layer.self_attn.q_proj.bias.copy_(src_layer.self_attn.q_proj.bias.detach().cpu())
-                    dst_layer.self_attn.k_proj.bias.copy_(src_layer.self_attn.k_proj.bias.detach().cpu())
-                    dst_layer.self_attn.v_proj.bias.copy_(src_layer.self_attn.v_proj.bias.detach().cpu())
-                    dst_layer.self_attn.o_proj.bias.copy_(src_layer.self_attn.o_proj.bias.detach().cpu())
-                dst_layer.self_attn.q_norm.weight.copy_(src_layer.self_attn.q_norm.weight.detach().cpu())
-                dst_layer.self_attn.k_norm.weight.copy_(src_layer.self_attn.k_norm.weight.detach().cpu())
-                gate_w = src_layer.mlp.gate_proj.weight.detach().cpu()
-                up_w = src_layer.mlp.up_proj.weight.detach().cpu()
+                if is_fused:
+                    dst_layer.self_attn.qkv_proj.weight.copy_(src_layer.self_attn.qkv_proj.weight.detach().cpu())
+                    dst_layer.self_attn.out_proj.weight.copy_(src_layer.self_attn.out_proj.weight.detach().cpu())
+                    if dst_layer.self_attn.qkv_proj.bias is not None and src_layer.self_attn.qkv_proj.bias is not None:
+                        dst_layer.self_attn.qkv_proj.bias.copy_(src_layer.self_attn.qkv_proj.bias.detach().cpu())
+                    if dst_layer.self_attn.out_proj.bias is not None and src_layer.self_attn.out_proj.bias is not None:
+                        dst_layer.self_attn.out_proj.bias.copy_(src_layer.self_attn.out_proj.bias.detach().cpu())
+                else:
+                    dst_layer.self_attn.q_proj.weight.copy_(src_layer.self_attn.q_proj.weight.detach().cpu())
+                    dst_layer.self_attn.k_proj.weight.copy_(src_layer.self_attn.k_proj.weight.detach().cpu())
+                    dst_layer.self_attn.v_proj.weight.copy_(src_layer.self_attn.v_proj.weight.detach().cpu())
+                    dst_layer.self_attn.o_proj.weight.copy_(src_layer.self_attn.o_proj.weight.detach().cpu())
+                    if dst_layer.self_attn.q_proj.bias is not None and src_layer.self_attn.q_proj.bias is not None:
+                        dst_layer.self_attn.q_proj.bias.copy_(src_layer.self_attn.q_proj.bias.detach().cpu())
+                        dst_layer.self_attn.k_proj.bias.copy_(src_layer.self_attn.k_proj.bias.detach().cpu())
+                        dst_layer.self_attn.v_proj.bias.copy_(src_layer.self_attn.v_proj.bias.detach().cpu())
+                        dst_layer.self_attn.o_proj.bias.copy_(src_layer.self_attn.o_proj.bias.detach().cpu())
+                if dst_layer.self_attn.q_norm is not None and src_layer.self_attn.q_norm is not None:
+                    dst_layer.self_attn.q_norm.weight.copy_(src_layer.self_attn.q_norm.weight.detach().cpu())
+                if dst_layer.self_attn.k_norm is not None and src_layer.self_attn.k_norm is not None:
+                    dst_layer.self_attn.k_norm.weight.copy_(src_layer.self_attn.k_norm.weight.detach().cpu())
+                if is_fused:
+                    gate_w, up_w = src_layer.mlp.gate_up_proj.weight.detach().cpu().chunk(2, dim=0)
+                else:
+                    gate_w = src_layer.mlp.gate_proj.weight.detach().cpu()
+                    up_w = src_layer.mlp.up_proj.weight.detach().cpu()
                 down_w = src_layer.mlp.down_proj.weight.detach().cpu()
                 if target_inter < orig_inter:
                     mean_act = ffn_act_sum[old_idx] / max(1, ffn_tokens[old_idx])
                     col_norm = down_w.float().norm(dim=0)
                     importance = mean_act * col_norm
                     keep_ch = torch.topk(importance, k=target_inter, largest=True).indices.sort().values
-                    dst_layer.mlp.gate_proj.weight.copy_(gate_w[keep_ch, :])
-                    dst_layer.mlp.up_proj.weight.copy_(up_w[keep_ch, :])
+                    if is_fused:
+                        dst_layer.mlp.gate_up_proj.weight.copy_(torch.cat((gate_w[keep_ch, :], up_w[keep_ch, :]), dim=0))
+                    else:
+                        dst_layer.mlp.gate_proj.weight.copy_(gate_w[keep_ch, :])
+                        dst_layer.mlp.up_proj.weight.copy_(up_w[keep_ch, :])
                     dst_layer.mlp.down_proj.weight.copy_(down_w[:, keep_ch])
                 else:
-                    dst_layer.mlp.gate_proj.weight.copy_(gate_w)
-                    dst_layer.mlp.up_proj.weight.copy_(up_w)
+                    if is_fused:
+                        dst_layer.mlp.gate_up_proj.weight.copy_(torch.cat((gate_w, up_w), dim=0))
+                    else:
+                        dst_layer.mlp.gate_proj.weight.copy_(gate_w)
+                        dst_layer.mlp.up_proj.weight.copy_(up_w)
                     dst_layer.mlp.down_proj.weight.copy_(down_w)
         new_model.to(device=device, dtype=dtype)
     from .native_engine import RMSNorm
@@ -572,7 +602,13 @@ def apply_sovereign_basis_transform(
                 for proj in (mlp.gate_proj, mlp.up_proj):
                     _apply_col_scale(proj, inv_d_post)
 
-            if reweight_qk_norms and head_dim >= 2 and head_dim % 2 == 0:
+            if (
+                reweight_qk_norms
+                and attn.q_norm is not None
+                and attn.k_norm is not None
+                and head_dim >= 2
+                and head_dim % 2 == 0
+            ):
                 half = head_dim // 2
                 c_half, inv_c_half = _draw_pos_diag(half)
                 c_full = torch.cat((c_half, c_half), dim=0)
@@ -665,7 +701,7 @@ def apply_sovereign_basis_transform(
         "permute_heads": bool(permute_heads),
         "permute_and_scale_mlp": bool(permute_and_scale_mlp),
         "reweight_norms": bool(reweight_norms),
-        "reweight_qk_norms": bool(reweight_qk_norms),
+        "reweight_qk_norms": bool(reweight_qk_norms and cfg.use_qk_norm),
         "untied_lm_head": not model.config.tie_word_embeddings,
         "norms_absorbed": bool(rotate_residual),
         "layers_transformed": len(model.model.layers),
@@ -736,6 +772,77 @@ def fuse_sovereign_projections(model: SovereignLM) -> SovereignLM:
         eos_token_id=cfg.eos_token_id,
         model_type="ike_sovereign_v2",
         fused_projections=True,
+        use_qk_norm=bool(cfg.use_qk_norm),
+    )
+    return model
+
+
+def unfuse_sovereign_projections(model: SovereignLM) -> SovereignLM:
+    """Lossless inverse of fuse_sovereign_projections: split qkv_proj and gate_up_proj for basis surgery."""
+    cfg = model.config
+    if not cfg.fused_projections:
+        return model
+
+    import gc
+
+    with torch.no_grad():
+        for layer in model.model.layers:
+            attn = layer.self_attn
+            dev = attn.qkv_proj.weight.device
+            dt = attn.qkv_proj.weight.dtype
+            has_bias = attn.qkv_proj.bias is not None
+            qw, kw, vw = attn.qkv_proj.weight.detach().split((attn._q_dim, attn._kv_dim, attn._kv_dim), dim=0)
+            q_proj = nn.Linear(cfg.hidden_size, attn._q_dim, bias=has_bias, device=dev, dtype=dt)
+            k_proj = nn.Linear(cfg.hidden_size, attn._kv_dim, bias=has_bias, device=dev, dtype=dt)
+            v_proj = nn.Linear(cfg.hidden_size, attn._kv_dim, bias=has_bias, device=dev, dtype=dt)
+            q_proj.weight.copy_(qw)
+            k_proj.weight.copy_(kw)
+            v_proj.weight.copy_(vw)
+            if has_bias and attn.qkv_proj.bias is not None:
+                qb, kb, vb = attn.qkv_proj.bias.detach().split((attn._q_dim, attn._kv_dim, attn._kv_dim), dim=0)
+                q_proj.bias.copy_(qb)
+                k_proj.bias.copy_(kb)
+                v_proj.bias.copy_(vb)
+            o_proj = attn.out_proj
+            del attn.qkv_proj, attn.out_proj
+            attn.q_proj = q_proj
+            attn.k_proj = k_proj
+            attn.v_proj = v_proj
+            attn.o_proj = o_proj
+            attn.fused = False
+
+            mlp = layer.mlp
+            m_dev = mlp.gate_up_proj.weight.device
+            m_dt = mlp.gate_up_proj.weight.dtype
+            gw, uw = mlp.gate_up_proj.weight.detach().chunk(2, dim=0)
+            gate_proj = nn.Linear(cfg.hidden_size, cfg.intermediate_size, bias=False, device=m_dev, dtype=m_dt)
+            up_proj = nn.Linear(cfg.hidden_size, cfg.intermediate_size, bias=False, device=m_dev, dtype=m_dt)
+            gate_proj.weight.copy_(gw)
+            up_proj.weight.copy_(uw)
+            del mlp.gate_up_proj
+            mlp.gate_proj = gate_proj
+            mlp.up_proj = up_proj
+            mlp.fused = False
+        gc.collect()
+
+    model.config = SovereignConfig(
+        vocab_size=cfg.vocab_size,
+        hidden_size=cfg.hidden_size,
+        intermediate_size=cfg.intermediate_size,
+        num_hidden_layers=cfg.num_hidden_layers,
+        num_attention_heads=cfg.num_attention_heads,
+        num_key_value_heads=cfg.num_key_value_heads,
+        head_dim=cfg.head_dim,
+        rms_norm_eps=cfg.rms_norm_eps,
+        rope_theta=cfg.rope_theta,
+        max_position_embeddings=cfg.max_position_embeddings,
+        tie_word_embeddings=cfg.tie_word_embeddings,
+        attention_bias=cfg.attention_bias,
+        bos_token_id=cfg.bos_token_id,
+        eos_token_id=cfg.eos_token_id,
+        model_type=cfg.model_type,
+        fused_projections=False,
+        use_qk_norm=bool(cfg.use_qk_norm),
     )
     return model
 
@@ -799,6 +906,10 @@ def sovereignize_model(
     if untie_head:
         untie_lm_head(model)
 
+    was_fused = bool(model.config.fused_projections)
+    if rotate_basis and was_fused:
+        unfuse_sovereign_projections(model)
+
     spectra = balance_attention_spectra(model)
     basis_report = None
     if rotate_basis:
@@ -814,7 +925,7 @@ def sovereignize_model(
             reweight_qk_norms=True,
         )
 
-    if fuse_projections:
+    if fuse_projections or (was_fused and rotate_basis):
         fuse_sovereign_projections(model)
 
     model.eval()

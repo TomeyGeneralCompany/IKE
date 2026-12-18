@@ -11,6 +11,7 @@ Zero third-party ML/tokenizer/hub packages (`transformers`, `safetensors`, `toke
 
 from __future__ import annotations
 
+import codecs
 import ctypes
 from dataclasses import asdict, dataclass
 from hashlib import sha256
@@ -20,6 +21,7 @@ import mmap
 import os
 from pathlib import Path
 import re
+import ssl
 import struct
 import time
 import unicodedata
@@ -85,6 +87,7 @@ class SovereignConfig:
     eos_token_id: int = 0
     model_type: str = "ike_sovereign_v2"
     fused_projections: bool = False
+    use_qk_norm: bool = True
 
     @classmethod
     def from_dict(cls, data: dict) -> "SovereignConfig":
@@ -115,6 +118,7 @@ class SovereignConfig:
             eos_token_id=int(eos),
             model_type=str(data.get("model_type", "ike_sovereign_gqa")),
             fused_projections=bool(data.get("fused_projections", False)),
+            use_qk_norm=bool(data.get("use_qk_norm", True)),
         )
 
     @classmethod
@@ -256,8 +260,12 @@ class GroupedQueryAttention(nn.Module):
             self.k_proj = nn.Linear(cfg.hidden_size, self._kv_dim, bias=cfg.attention_bias)
             self.v_proj = nn.Linear(cfg.hidden_size, self._kv_dim, bias=cfg.attention_bias)
             self.o_proj = nn.Linear(self._q_dim, cfg.hidden_size, bias=cfg.attention_bias)
-        self.q_norm = RMSNorm(self.head_dim, eps=cfg.rms_norm_eps)
-        self.k_norm = RMSNorm(self.head_dim, eps=cfg.rms_norm_eps)
+        if cfg.use_qk_norm:
+            self.q_norm: RMSNorm | None = RMSNorm(self.head_dim, eps=cfg.rms_norm_eps)
+            self.k_norm: RMSNorm | None = RMSNorm(self.head_dim, eps=cfg.rms_norm_eps)
+        else:
+            self.q_norm = None
+            self.k_norm = None
 
     def forward(
         self,
@@ -280,8 +288,12 @@ class GroupedQueryAttention(nn.Module):
             k = self.k_proj(x).view(bsz, seq_len, self.num_kv_heads, self.head_dim)
             v = self.v_proj(x).view(bsz, seq_len, self.num_kv_heads, self.head_dim)
 
-        q = self.q_norm(q).transpose(1, 2)
-        k = self.k_norm(k).transpose(1, 2)
+        if self.q_norm is not None:
+            q = self.q_norm(q)
+        if self.k_norm is not None:
+            k = self.k_norm(k)
+        q = q.transpose(1, 2)
+        k = k.transpose(1, 2)
         v = v.transpose(1, 2)
 
         q = (q * cos) + (_rotate_half(q) * sin)
@@ -428,6 +440,58 @@ class SovereignLM(nn.Module):
             device=emb.device,
             dtype=emb.dtype,
         )
+
+    @classmethod
+    def from_scratch(
+        cls,
+        cfg: SovereignConfig,
+        *,
+        seed: int | None = None,
+        device: torch.device | str = "cpu",
+        dtype: torch.dtype = torch.float32,
+        init_std: float = 0.02,
+    ) -> "SovereignLM":
+        """Build a native IKE SovereignLM initialized from scratch with scaled residual projections."""
+        model = cls(cfg)
+        gen = torch.Generator(device="cpu")
+        if seed is not None:
+            gen.manual_seed(int(seed))
+        else:
+            gen.seed()
+        resid_std = float(init_std) / math.sqrt(max(1, 2 * cfg.num_hidden_layers))
+        with torch.no_grad():
+            nn.init.normal_(model.model.embed_tokens.weight, mean=0.0, std=init_std, generator=gen)
+            model.model.norm.weight.fill_(1.0)
+            if model.lm_head is not None:
+                nn.init.normal_(model.lm_head.weight, mean=0.0, std=init_std, generator=gen)
+            for layer in model.model.layers:
+                layer.input_layernorm.weight.fill_(1.0)
+                layer.post_attention_layernorm.weight.fill_(1.0)
+                attn = layer.self_attn
+                if attn.q_norm is not None:
+                    attn.q_norm.weight.fill_(1.0)
+                if attn.k_norm is not None:
+                    attn.k_norm.weight.fill_(1.0)
+                in_projs = (attn.qkv_proj,) if attn.fused else (attn.q_proj, attn.k_proj, attn.v_proj)
+                for proj in in_projs:
+                    nn.init.normal_(proj.weight, mean=0.0, std=init_std, generator=gen)
+                    if proj.bias is not None:
+                        proj.bias.zero_()
+                out_proj = attn.out_proj if attn.fused else attn.o_proj
+                nn.init.normal_(out_proj.weight, mean=0.0, std=resid_std, generator=gen)
+                if out_proj.bias is not None:
+                    out_proj.bias.zero_()
+                mlp = layer.mlp
+                mlp_in = (mlp.gate_up_proj,) if mlp.fused else (mlp.gate_proj, mlp.up_proj)
+                for proj in mlp_in:
+                    nn.init.normal_(proj.weight, mean=0.0, std=init_std, generator=gen)
+                nn.init.normal_(mlp.down_proj.weight, mean=0.0, std=resid_std, generator=gen)
+        dev = torch.device(device)
+        model.to(device=dev, dtype=dtype)
+        for mod in model.modules():
+            if isinstance(mod, RMSNorm):
+                mod.weight.data = mod.weight.data.to(device=dev, dtype=torch.float32)
+        return model
 
 
 # ---------------------------------------------------------------------------
@@ -818,11 +882,16 @@ def _download_https_file(url: str, dest: Path, *, retries: int = 3) -> Path:
     if token:
         headers["Authorization"] = f"Bearer {token.strip()}"
     last_err: Exception | None = None
+    try:
+        import certifi
+        ssl_ctx = ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        ssl_ctx = ssl.create_default_context()
     for attempt in range(retries):
         tmp = dest.with_suffix(dest.suffix + f".tmp.{os.getpid()}")
         try:
             req = urllib.request.Request(url, headers=headers)
-            with urllib.request.urlopen(req, timeout=120) as resp, tmp.open("wb") as out:
+            with urllib.request.urlopen(req, timeout=120, context=ssl_ctx) as resp, tmp.open("wb") as out:
                 while True:
                     chunk = resp.read(1024 * 1024)
                     if not chunk:
@@ -1128,6 +1197,15 @@ def load_ike_model(
         if isinstance(mod, RMSNorm):
             mod.weight.data = mod.weight.data.to(device=dev, dtype=torch.float32)
     tokenizer.ike_payload = header["payload_sha256"]
+    model.ike_meta = {
+        "format": header.get("format", "ike-sovereign-v2" if is_v2 else "ike-sovereign-v1"),
+        "owner": header.get("owner", ""),
+        "created_utc": header.get("created_utc", ""),
+        "payload_sha256": header.get("payload_sha256", ""),
+        "lineage": header.get("lineage", {}),
+        "tokenizer_kind": kind,
+        "tokenizer_digest": tok_meta.get("digest"),
+    }
     return model, tokenizer, header
 
 
@@ -1223,24 +1301,124 @@ class Int8WeightLinear(nn.Module):
         return F.linear(x.float(), w, self.bias).to(x.dtype)
 
 
-def _apply_int8_weight_only_fallback(module: nn.Module) -> nn.Module:
+def _equalize_for_int8(target: SovereignLM) -> None:
+    """Exact function-preserving channel equalization prior to CPU INT8 quantization.
+
+    Absorbs layernorm scale stretches into following projections and balances V<->O and
+    up<->down channel scales so rotated/fused IKE v2 weights quantize without outlier collapse.
+    """
+    with torch.no_grad():
+        for layer in target.model.layers:
+            attn = layer.self_attn
+            mlp = layer.mlp
+
+            # 1. Absorb input_layernorm weights into attention input projections (exact identity).
+            in_w = layer.input_layernorm.weight.detach().float().clone()
+            layer.input_layernorm.weight.data.fill_(1.0)
+            if attn.fused:
+                attn.qkv_proj.weight.data.mul_(in_w.unsqueeze(0).to(attn.qkv_proj.weight.dtype))
+            else:
+                for proj in (attn.q_proj, attn.k_proj, attn.v_proj):
+                    proj.weight.data.mul_(in_w.unsqueeze(0).to(proj.weight.dtype))
+
+            # 2. Balance V rows <-> O columns per KV group.
+            n_kv = attn.num_kv_heads
+            n_heads = attn.num_heads
+            n_groups = attn.num_kv_groups
+            hd = attn.head_dim
+            hidden = target.config.hidden_size
+            v_w = attn.qkv_proj.weight[-attn._kv_dim:] if attn.fused else attn.v_proj.weight
+            v_b = (
+                attn.qkv_proj.bias[-attn._kv_dim:]
+                if (attn.fused and attn.qkv_proj.bias is not None)
+                else (attn.v_proj.bias if (not attn.fused and attn.v_proj.bias is not None) else None)
+            )
+            o_w = attn.out_proj.weight if attn.fused else attn.o_proj.weight
+            vw = v_w.view(n_kv, hd, hidden)
+            ow = o_w.view(hidden, n_heads, hd)
+            for g in range(n_kv):
+                v_rms = vw[g].float().norm(dim=1).clamp(min=1e-6)
+                o_rms = ow[:, g * n_groups:(g + 1) * n_groups, :].float().norm(dim=(0, 1)).clamp(min=1e-6)
+                s = (o_rms / v_rms).sqrt().clamp(0.05, 20.0)
+                vw[g].mul_(s.unsqueeze(1).to(vw.dtype))
+                if v_b is not None:
+                    v_b.view(n_kv, hd)[g].mul_(s.to(v_b.dtype))
+                ow[:, g * n_groups:(g + 1) * n_groups, :].div_(s.view(1, 1, hd).to(ow.dtype))
+
+            # 3. Absorb post_attention_layernorm weights into MLP input projections (exact identity).
+            post_w = layer.post_attention_layernorm.weight.detach().float().clone()
+            layer.post_attention_layernorm.weight.data.fill_(1.0)
+            if mlp.fused:
+                mlp.gate_up_proj.weight.data.mul_(post_w.unsqueeze(0).to(mlp.gate_up_proj.weight.dtype))
+                inter = mlp.down_proj.in_features
+                up_w = mlp.gate_up_proj.weight[inter:]
+            else:
+                mlp.gate_proj.weight.data.mul_(post_w.unsqueeze(0).to(mlp.gate_proj.weight.dtype))
+                mlp.up_proj.weight.data.mul_(post_w.unsqueeze(0).to(mlp.up_proj.weight.dtype))
+                up_w = mlp.up_proj.weight
+
+            # 4. Balance up_proj rows <-> down_proj columns (exact SwiGLU identity).
+            dn_w = mlp.down_proj.weight
+            up_max = up_w.float().abs().amax(dim=1).clamp(min=1e-6)
+            dn_max = dn_w.float().abs().amax(dim=0).clamp(min=1e-6)
+            s_mlp = (dn_max / up_max).sqrt().clamp(0.02, 50.0)
+            up_w.mul_(s_mlp.unsqueeze(1).to(up_w.dtype))
+            dn_w.div_(s_mlp.unsqueeze(0).to(dn_w.dtype))
+
+
+def _apply_int8_weight_only_fallback(module: nn.Module, *, skip_names: tuple[str, ...] = ("lm_head",)) -> nn.Module:
     for name, child in list(module.named_children()):
+        if name in skip_names:
+            continue
         if isinstance(child, nn.Linear):
             setattr(module, name, Int8WeightLinear(child))
         else:
-            _apply_int8_weight_only_fallback(child)
+            _apply_int8_weight_only_fallback(child, skip_names=skip_names)
     return module
 
 
 def _quantize_cpu_linears(target: SovereignLM) -> SovereignLM:
+    _equalize_for_int8(target)
     quant_ns = getattr(getattr(torch, "ao", None), "quantization", None) or getattr(torch, "quantization", None)
     qdyn = getattr(quant_ns, "quantize_dynamic", None) if quant_ns is not None else None
-    if qdyn is not None:
+    qcfg_cls = getattr(quant_ns, "QConfig", None) if quant_ns is not None else None
+    act_obs = getattr(quant_ns, "default_dynamic_quant_observer", None) if quant_ns is not None else None
+    pc_obs = getattr(quant_ns, "PerChannelMinMaxObserver", None) if quant_ns is not None else None
+    if qdyn is not None and qcfg_cls is not None and act_obs is not None and pc_obs is not None:
         try:
+            pc_qcfg = qcfg_cls(
+                activation=act_obs,
+                weight=pc_obs.with_args(
+                    dtype=torch.qint8,
+                    qscheme=torch.per_channel_symmetric,
+                    ch_axis=0,
+                ),
+            )
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore", DeprecationWarning)
                 warnings.simplefilter("ignore", UserWarning)
-                return qdyn(target, {nn.Linear}, dtype=torch.qint8, inplace=True)
+                for layer in target.model.layers:
+                    # Per-channel symmetric INT8 on attention + SwiGLU gate/up projections;
+                    # keep down_proj and lm_head in FP32 to prevent SwiGLU & logit outlier collapse.
+                    layer.self_attn = qdyn(layer.self_attn, qconfig_spec={nn.Linear: pc_qcfg}, inplace=True)
+                    if layer.mlp.fused:
+                        layer.mlp.gate_up_proj = qdyn(
+                            nn.Sequential(layer.mlp.gate_up_proj),
+                            qconfig_spec={nn.Linear: pc_qcfg},
+                            inplace=True,
+                        )[0]
+                    else:
+                        layer.mlp.gate_proj = qdyn(
+                            nn.Sequential(layer.mlp.gate_proj),
+                            qconfig_spec={nn.Linear: pc_qcfg},
+                            inplace=True,
+                        )[0]
+                        layer.mlp.up_proj = qdyn(
+                            nn.Sequential(layer.mlp.up_proj),
+                            qconfig_spec={nn.Linear: pc_qcfg},
+                            inplace=True,
+                        )[0]
+                return target
         except (AttributeError, RuntimeError, NotImplementedError):
             pass
     return _apply_int8_weight_only_fallback(target)
@@ -1325,15 +1503,20 @@ def stream_generate(
         generated: list[int] = []
         from .response_style import stable_part
         decoded_so_far = full_text = ""
+        is_byte_bpe = isinstance(tokenizer, ByteBPE)
+        utf8_decoder = codecs.getincrementaldecoder("utf-8")("replace") if is_byte_bpe else None
+        byte_expansions = tokenizer._expansions() if is_byte_bpe else None
+        base_vocab_size = tokenizer.base_vocab_size if is_byte_bpe else 0
+        eos_id = tokenizer.eos_token_id
+        step_inp = torch.empty((1, 1), dtype=torch.long, device=device)
         with torch.inference_mode():
             inp = torch.tensor([prompt_ids], dtype=torch.long, device=device)
             logits, _ = model(inp, kv_cache=kv_cache, last_only=True)
             for step_i in range(max_new_tokens):
-                if isinstance(tokenizer, ByteBPE):
+                if is_byte_bpe:
                     # Keep protocol-only rows out of ordinary prose and code.
-                    eos = tokenizer.eos_token_id
-                    logits[..., tokenizer.base_vocab_size:eos] = -torch.inf
-                    logits[..., eos+1:] = -torch.inf
+                    logits[..., base_vocab_size:eos_id] = -torch.inf
+                    logits[..., eos_id + 1:] = -torch.inf
                 next_id = _sample_next_token(
                     logits,
                     generated,
@@ -1347,10 +1530,12 @@ def stream_generate(
                     break
                 generated.append(next_id)
                 stats["tokens_generated"] = len(generated)
-                if isinstance(tokenizer, ByteBPE):
-                    # Wait for a complete UTF-8 code point before emitting a delta.
-                    import codecs
-                    full_text = codecs.utf_8_decode(tokenizer.token_bytes(generated), "replace", False)[0]
+                if is_byte_bpe and utf8_decoder is not None and byte_expansions is not None:
+                    # O(1) incremental UTF-8 decode: waits for complete code points before emitting.
+                    if 0 <= next_id < len(byte_expansions):
+                        full_text += utf8_decoder.decode(byte_expansions[next_id], final=False)
+                    else:
+                        raise ValueError(f"Invalid or privileged token in ordinary decode: {next_id}")
                 else:
                     full_text = tokenizer.decode(generated, skip_special_tokens=True)
                 hit_stop = False
@@ -1372,7 +1557,7 @@ def stream_generate(
                 if delta:
                     yield delta
                 if step_i + 1 < max_new_tokens:
-                    step_inp = torch.tensor([[next_id]], dtype=torch.long, device=device)
+                    step_inp[0, 0] = next_id
                     logits, _ = model(step_inp, kv_cache=kv_cache, last_only=True)
         if not stats["stopped_by"].startswith("stop:") and len(full_text) > len(decoded_so_far):
             yield full_text[len(decoded_so_far):]

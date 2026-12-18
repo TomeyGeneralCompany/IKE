@@ -28,8 +28,10 @@ def _extract_named_matrices(model: SovereignLM) -> dict[str, torch.Tensor]:
         out[f"{p}.post_attention_layernorm"] = layer.post_attention_layernorm.weight.detach().float().cpu()
 
         attn = layer.self_attn
-        out[f"{p}.attn.q_norm"] = attn.q_norm.weight.detach().float().cpu()
-        out[f"{p}.attn.k_norm"] = attn.k_norm.weight.detach().float().cpu()
+        if attn.q_norm is not None:
+            out[f"{p}.attn.q_norm"] = attn.q_norm.weight.detach().float().cpu()
+        if attn.k_norm is not None:
+            out[f"{p}.attn.k_norm"] = attn.k_norm.weight.detach().float().cpu()
         if attn.fused:
             q_w, k_w, v_w = attn.qkv_proj.weight.detach().float().cpu().split(
                 (attn._q_dim, attn._kv_dim, attn._kv_dim), dim=0

@@ -25,10 +25,10 @@ from .native_engine import (
 )
 
 IKE_SPECIAL_TOKENS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("<|ike_eos|>", ("<|endoftext|>",)),
-    ("<|ike_end|>", ("<|im_end|>", "<|endoftext|>")),
-    ("<|ike_bos|>", ("<|bos|>", "<|endoftext|>")),
-    ("<|ike_turn|>", ("<|im_start|>", "<|endoftext|>")),
+    ("<|ike_eos|>", ("<|endoftext|>", "<|END|>", "<|eos|>")),
+    ("<|ike_end|>", ("<|END|>", "_end|>", "_eos|>", "<|endoftext|>")),
+    ("<|ike_bos|>", ("<|bos|>", "_bos|>", "<|endoftext|>")),
+    ("<|ike_turn|>", ("_start|>", "_turn|>", "<|endoftext|>")),
 )
 
 _ALLOWED_EXTRA_CHARS = frozenset(
@@ -226,6 +226,18 @@ def prune_sovereign_vocab(
             if alias in orig_vocab and orig_vocab[alias] < orig_vocab_size:
                 mapped_old = orig_vocab[alias]
                 break
+            if not alias.startswith("<"):
+                matched = next(
+                    (
+                        tid
+                        for tok_str, tid in orig_added.items()
+                        if tok_str.endswith(alias) and tid < orig_vocab_size
+                    ),
+                    None,
+                )
+                if matched is not None:
+                    mapped_old = matched
+                    break
         special_id_map[ike_tok] = new_id
         old_id_for_new_id.append(mapped_old)
         new_added_tokens.append({

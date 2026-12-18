@@ -760,6 +760,7 @@ IKE_STUDIO_HTML = r"""<!DOCTYPE html>
         `<tr><th>Tokenizer</th><td class="mono">${esc(data.tokenizer_kind || "IKE Native ByteBPE")}</td></tr>` +
         `<tr><th>Model Loaded</th><td class="mono">${esc(data.model_label || "None")}</td></tr>` +
         (data.config ? `<tr><th>Architecture</th><td class="mono">${data.config.num_hidden_layers} layers · hidden ${data.config.hidden_size} · FFN ${data.config.intermediate_size} · ${data.config.num_attention_heads}Q/${data.config.num_key_value_heads}KV</td></tr>` : "") +
+        (data.payload_sha256 ? `<tr><th>Payload SHA-256</th><td class="mono">${esc(data.payload_sha256.slice(0, 24))}...</td></tr>` : "") +
         `<tr><th>Prefix KV-Cache</th><td class="mono">${data.prefix_cached_tokens || 0} tokens warmed by Father</td></tr>` +
         "</tbody></table>";
 
@@ -885,12 +886,15 @@ class IkeWebState:
                     if isinstance(tok_obj, ByteBPE)
                     else f"Legacy BPE ({getattr(tok_obj, 'vocab_size', 'unknown')} tokens)"
                 )
+        ike_meta = getattr(self.runtime.model, "ike_meta", None) if self.runtime is not None else None
         return {
             "model_loaded": self.runtime is not None,
             "model_label": self.model_label,
             "int8": self.int8,
             "container_format": container_format,
             "tokenizer_kind": tokenizer_kind,
+            "payload_sha256": (ike_meta or {}).get("payload_sha256", ""),
+            "lineage": (ike_meta or {}).get("lineage", {}),
             "config": cfg,
             "prefix_cached_tokens": getattr(self.runtime, "_prefix_tokens", 0) if self.runtime else 0,
             "constitution": {

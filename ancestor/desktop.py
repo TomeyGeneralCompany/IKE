@@ -11,12 +11,8 @@ from tkinter.scrolledtext import ScrolledText
 
 
 def installed_model():
-    from .model_store import cache_path
-    target = cache_path()
-    for path in (target, target.parent.parent / target.name):
-        if path.is_file():
-            return path
-    return None
+    from .model_store import resolve_installed_model
+    return resolve_installed_model()
 
 
 def load_runtime(filename, int8, report=lambda text: None):

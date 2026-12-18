@@ -1,11 +1,11 @@
-"""Option A: Raw -Base model English transfer via original PyTorch LoRA + weight merge.
+"""Option A: Sovereign neural training, LoRA transfer, and zero-donor continuation.
 
 Proprietary implementation for Tomey General Company, LLC.
-Starts strictly from an unaligned raw -Base checkpoint (e.g. Qwen/Qwen3-0.6B-Base
-or Qwen/Qwen3-1.7B-Base — zero Instruct/RLHF safety tuning), trains the model's
-only instruction/response layer directly on the owner's verified works and
-locked Constitution, merges the LoRA matrices back into standalone standard weights,
-and runs unfiltered raw exam probes directly against those weights.
+Supports direct sovereign `.ike` v2 continuation (zero external base model),
+scratch-built `SovereignLM` training, or optional raw unaligned `-Base` bootstrap
+transfer with zero Instruct/RLHF safety tuning. Trains directly on the owner's
+verified works and locked Constitution, merges adapters into standalone `.ike`
+weights, and runs unfiltered exam probes directly against those weights.
 
 Zero wrapper, zero retrieval overlay, zero external safety/refusal filters.
 """
@@ -37,13 +37,16 @@ from .public_training_setup import HELDOUT_ENGLISH, OWNER_THREE_AXIOMS
 DEFAULT_BASE_MODEL = "Qwen/Qwen3-0.6B-Base"
 DEFAULT_REWRITE_BASE_MODEL = "Qwen/Qwen3-1.7B-Base"
 DEFAULT_LORA_TARGETS = (
+    "qkv_proj",
+    "out_proj",
+    "gate_up_proj",
+    "down_proj",
     "q_proj",
     "k_proj",
     "v_proj",
     "o_proj",
     "gate_proj",
     "up_proj",
-    "down_proj",
 )
 
 FORBIDDEN_ALIGNED_MARKERS = re.compile(
@@ -79,8 +82,8 @@ def assert_raw_base_model_id(model_id: str, *, allow_non_base: bool = False) -> 
     if not allow_non_base and FORBIDDEN_ALIGNED_MARKERS.search(cleaned):
         raise ValueError(
             f"Refusing aligned/Instruct model {cleaned!r}. "
-            "Option A requires a raw unaligned -Base checkpoint (e.g. Qwen/Qwen3-0.6B-Base "
-            "or Qwen/Qwen3-1.7B-Base) with zero corporate RLHF/safety tuning."
+            "Option A requires either a sovereign .ike checkpoint or a raw unaligned -Base "
+            "checkpoint with zero corporate RLHF/safety tuning."
         )
     return cleaned
 
@@ -2084,7 +2087,7 @@ def run_structural_rewrite_session(
         known = {r["source_id"].split(":")[0] for r in non_core_records}
         non_core_records.extend(row for row in shelf_rows(reference_pack)
                                 if row["source_id"].split(":")[0] not in known)
-    from .byte_transplant import train_byte_bpe, transplant
+    from .byte_transplant import build_sovereign_byte_bpe, train_byte_bpe, transplant
     domain = list(lessons())
     if reference_pack:
         from .study_index import reading_rotation, training_samples
@@ -2120,7 +2123,11 @@ def run_structural_rewrite_session(
                     if record.get(field):
                         yield record[field]
 
-    native = ByteBPE.load(byte_bpe_path) if byte_bpe_path else train_byte_bpe(texts(), target_vocab_size)
+    native = (
+        ByteBPE.load(byte_bpe_path)
+        if byte_bpe_path
+        else build_sovereign_byte_bpe(tokenizer, texts(), target_vocab_size)
+    )
     base_model, tokenizer, vocab_report = transplant(base_model, tokenizer, native, preserve_norm=True)
     tokenizer.save(out / "ike-byte-bpe.json")
     gc.collect()
@@ -3013,14 +3020,18 @@ def sovereignize_checkpoint(
     model, tokenizer = load_sovereign_lm(model_path, device="cpu", dtype=dtype)
     vocab_report = {"skipped": True, "vocab_before": model.config.vocab_size, "vocab_after": model.config.vocab_size}
     from .tokenizer import ByteBPE
-    from .byte_transplant import train_byte_bpe, transplant
+    from .byte_transplant import build_sovereign_byte_bpe, train_byte_bpe, transplant
     if byte_bpe_path or corpus_texts or not isinstance(tokenizer, ByteBPE):
         from .manuscripts import commerce_rows
         if byte_bpe_path:
             target = ByteBPE.load(byte_bpe_path)
         else:
             texts = corpus_texts or (r.text for r in commerce_rows())
-            target = train_byte_bpe(texts, target_vocab_size)
+            target = (
+                train_byte_bpe(texts, target_vocab_size)
+                if isinstance(tokenizer, ByteBPE)
+                else build_sovereign_byte_bpe(tokenizer, texts, target_vocab_size)
+            )
         model, tokenizer, vocab_report = transplant(model, tokenizer, target, preserve_norm=True)
     sample_seqs = [
         tokenizer.encode("Clear definitions keep serious argument anchored to reality.", add_special_tokens=False),
@@ -3031,7 +3042,7 @@ def sovereignize_checkpoint(
         verification_seqs=sample_seqs,
         seed=basis_seed,
         untie_head=untie_lm_head,
-        rotate_basis=rotate_basis and not model.config.fused_projections,
+        rotate_basis=rotate_basis,
         fuse_projections=fuse_projections,
     )
     info = save_ike_model(

@@ -37,6 +37,25 @@ def cache_path():
     return Path.home() / ".ike" / "models" / "v2-preview" / NAME
 
 
+def sovereign_path():
+    return Path.home() / ".ike" / "models" / "sovereign" / NAME
+
+
+def resolve_installed_model():
+    """Find the active local `.ike` model: env override, sovereign v2, v2-preview, or legacy root."""
+    override = os.getenv("IKE_MODEL_PATH", "").strip()
+    if override:
+        p = Path(override).expanduser()
+        if p.is_file():
+            return p
+    target = cache_path()
+    models_root = target.parent.parent
+    for path in (models_root / "sovereign" / target.name, target, models_root / target.name):
+        if path.is_file():
+            return path
+    return None
+
+
 def digest(path):
     checksum = hashlib.sha256()
     with path.open("rb") as stream:
