@@ -449,8 +449,11 @@ def apply_sovereign_basis_transform(
     rotate_vo_heads: bool = True,
     permute_heads: bool = True,
     permute_and_scale_mlp: bool = True,
+    reweight_norms: bool = True,
+    scale_vo_heads: bool = True,
+    reweight_qk_norms: bool = True,
 ) -> dict:
-    """Apply exact function-preserving symmetry transforms across 100% of layers."""
+    """Apply exact function-preserving basis, permutation, and full-matrix spectral transforms."""
     cfg = model.config
     if cfg.fused_projections:
         raise ValueError("apply_sovereign_basis_transform must run before fuse_sovereign_projections")
@@ -458,7 +461,7 @@ def apply_sovereign_basis_transform(
     gen = torch.Generator(device="cpu")
     gen.manual_seed(int(seed))
 
-    if rotate_residual:
+    if rotate_residual or reweight_norms:
         untie_lm_head(model)
 
     hidden = cfg.hidden_size
@@ -471,11 +474,14 @@ def apply_sovereign_basis_transform(
     q_orth = _random_orthogonal_f64(hidden, gen) if rotate_residual else None
     q_orth_t = q_orth.T.contiguous() if q_orth is not None else None
 
+    def _draw_pos_diag(dim: int, bound: float = 0.35) -> tuple[torch.Tensor, torch.Tensor]:
+        log_d = torch.empty(dim, dtype=torch.float64).uniform_(-bound, bound, generator=gen)
+        return torch.exp(log_d), torch.exp(-log_d)
+
     with torch.no_grad():
         if rotate_residual and q_orth is not None:
             fin_w = model.model.norm.weight.detach().to(device="cpu", dtype=torch.float64)
             _apply_col_scale(model.lm_head, fin_w)
-            model.model.norm.weight.data.fill_(1.0)
 
             emb = model.model.embed_tokens.weight.detach().to(device="cpu", dtype=torch.float64)
             model.model.embed_tokens.weight.data.copy_(
@@ -486,6 +492,22 @@ def apply_sovereign_basis_transform(
             )
             _apply_right_matmul(model.lm_head, q_orth)
 
+            if reweight_norms:
+                d_fin, inv_d_fin = _draw_pos_diag(hidden)
+                model.model.norm.weight.data.copy_(
+                    d_fin.to(device=model.model.norm.weight.device, dtype=model.model.norm.weight.dtype)
+                )
+                _apply_col_scale(model.lm_head, inv_d_fin)
+            else:
+                model.model.norm.weight.data.fill_(1.0)
+        elif reweight_norms:
+            d_fin, inv_d_fin = _draw_pos_diag(hidden)
+            fin_w = model.model.norm.weight.detach().to(device="cpu", dtype=torch.float64) * d_fin
+            model.model.norm.weight.data.copy_(
+                fin_w.to(device=model.model.norm.weight.device, dtype=model.model.norm.weight.dtype)
+            )
+            _apply_col_scale(model.lm_head, inv_d_fin)
+
         for layer in model.model.layers:
             attn = layer.self_attn
             mlp = layer.mlp
@@ -495,7 +517,15 @@ def apply_sovereign_basis_transform(
                 for proj in (attn.q_proj, attn.k_proj, attn.v_proj):
                     _apply_col_scale(proj, in_w)
                     _apply_right_matmul(proj, q_orth)
-                layer.input_layernorm.weight.data.fill_(1.0)
+                if reweight_norms:
+                    d_in, inv_d_in = _draw_pos_diag(hidden)
+                    layer.input_layernorm.weight.data.copy_(
+                        d_in.to(device=layer.input_layernorm.weight.device, dtype=layer.input_layernorm.weight.dtype)
+                    )
+                    for proj in (attn.q_proj, attn.k_proj, attn.v_proj):
+                        _apply_col_scale(proj, inv_d_in)
+                else:
+                    layer.input_layernorm.weight.data.fill_(1.0)
 
                 _apply_left_matmul(attn.o_proj, q_orth_t)
                 if attn.o_proj.bias is not None:
@@ -508,11 +538,51 @@ def apply_sovereign_basis_transform(
                 for proj in (mlp.gate_proj, mlp.up_proj):
                     _apply_col_scale(proj, post_w)
                     _apply_right_matmul(proj, q_orth)
-                layer.post_attention_layernorm.weight.data.fill_(1.0)
+                if reweight_norms:
+                    d_post, inv_d_post = _draw_pos_diag(hidden)
+                    layer.post_attention_layernorm.weight.data.copy_(
+                        d_post.to(
+                            device=layer.post_attention_layernorm.weight.device,
+                            dtype=layer.post_attention_layernorm.weight.dtype,
+                        )
+                    )
+                    for proj in (mlp.gate_proj, mlp.up_proj):
+                        _apply_col_scale(proj, inv_d_post)
+                else:
+                    layer.post_attention_layernorm.weight.data.fill_(1.0)
 
                 _apply_left_matmul(mlp.down_proj, q_orth_t)
+            elif reweight_norms:
+                d_in, inv_d_in = _draw_pos_diag(hidden)
+                in_w = layer.input_layernorm.weight.detach().to(device="cpu", dtype=torch.float64) * d_in
+                layer.input_layernorm.weight.data.copy_(
+                    in_w.to(device=layer.input_layernorm.weight.device, dtype=layer.input_layernorm.weight.dtype)
+                )
+                for proj in (attn.q_proj, attn.k_proj, attn.v_proj):
+                    _apply_col_scale(proj, inv_d_in)
 
-            if rotate_vo_heads:
+                d_post, inv_d_post = _draw_pos_diag(hidden)
+                post_w = layer.post_attention_layernorm.weight.detach().to(device="cpu", dtype=torch.float64) * d_post
+                layer.post_attention_layernorm.weight.data.copy_(
+                    post_w.to(
+                        device=layer.post_attention_layernorm.weight.device,
+                        dtype=layer.post_attention_layernorm.weight.dtype,
+                    )
+                )
+                for proj in (mlp.gate_proj, mlp.up_proj):
+                    _apply_col_scale(proj, inv_d_post)
+
+            if reweight_qk_norms and head_dim >= 2 and head_dim % 2 == 0:
+                half = head_dim // 2
+                c_half, inv_c_half = _draw_pos_diag(half)
+                c_full = torch.cat((c_half, c_half), dim=0)
+                inv_c_full = torch.cat((inv_c_half, inv_c_half), dim=0)
+                qn = attn.q_norm.weight.detach().to(device="cpu", dtype=torch.float64) * c_full
+                kn = attn.k_norm.weight.detach().to(device="cpu", dtype=torch.float64) * inv_c_full
+                attn.q_norm.weight.data.copy_(qn.to(device=attn.q_norm.weight.device, dtype=attn.q_norm.weight.dtype))
+                attn.k_norm.weight.data.copy_(kn.to(device=attn.k_norm.weight.device, dtype=attn.k_norm.weight.dtype))
+
+            if rotate_vo_heads or scale_vo_heads:
                 vw = attn.v_proj.weight.detach().to(device="cpu", dtype=torch.float64).view(n_kv, head_dim, hidden)
                 ow = attn.o_proj.weight.detach().to(device="cpu", dtype=torch.float64).view(hidden, n_heads, head_dim)
                 vb = (
@@ -521,12 +591,20 @@ def apply_sovereign_basis_transform(
                     else None
                 )
                 for g in range(n_kv):
-                    r_mat = _random_orthogonal_f64(head_dim, gen)
-                    vw[g] = r_mat.T @ vw[g]
-                    if vb is not None:
-                        vb[g] = vb[g] @ r_mat
-                    for h in range(g * n_groups, (g + 1) * n_groups):
-                        ow[:, h, :] = ow[:, h, :] @ r_mat
+                    if rotate_vo_heads:
+                        r_mat = _random_orthogonal_f64(head_dim, gen)
+                        vw[g] = r_mat.T @ vw[g]
+                        if vb is not None:
+                            vb[g] = vb[g] @ r_mat
+                        for h in range(g * n_groups, (g + 1) * n_groups):
+                            ow[:, h, :] = ow[:, h, :] @ r_mat
+                    if scale_vo_heads:
+                        sv, inv_sv = _draw_pos_diag(head_dim)
+                        vw[g] = sv.unsqueeze(1) * vw[g]
+                        if vb is not None:
+                            vb[g] = vb[g] * sv
+                        for h in range(g * n_groups, (g + 1) * n_groups):
+                            ow[:, h, :] = ow[:, h, :] * inv_sv.unsqueeze(0)
                 attn.v_proj.weight.data.copy_(
                     vw.reshape(n_kv * head_dim, hidden).to(
                         device=attn.v_proj.weight.device, dtype=attn.v_proj.weight.dtype
@@ -583,8 +661,11 @@ def apply_sovereign_basis_transform(
         "seed": int(seed),
         "rotate_residual": bool(rotate_residual),
         "rotate_vo_heads": bool(rotate_vo_heads),
+        "scale_vo_heads": bool(scale_vo_heads),
         "permute_heads": bool(permute_heads),
         "permute_and_scale_mlp": bool(permute_and_scale_mlp),
+        "reweight_norms": bool(reweight_norms),
+        "reweight_qk_norms": bool(reweight_qk_norms),
         "untied_lm_head": not model.config.tie_word_embeddings,
         "norms_absorbed": bool(rotate_residual),
         "layers_transformed": len(model.model.layers),
@@ -726,8 +807,11 @@ def sovereignize_model(
             seed=seed,
             rotate_residual=True,
             rotate_vo_heads=True,
+            scale_vo_heads=True,
             permute_heads=True,
             permute_and_scale_mlp=True,
+            reweight_norms=True,
+            reweight_qk_norms=True,
         )
 
     if fuse_projections:

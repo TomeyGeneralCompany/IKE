@@ -1,0 +1,185 @@
+name: IKE sovereign continuous training
+
+on:
+  schedule:
+    - cron: '41 4 * * *'
+  workflow_dispatch:
+    inputs:
+      steps:
+        description: Full-parameter BAdam steps for this continuation cycle
+        required: false
+        default: '96'
+      lr:
+        description: Learning rate for full-parameter BAdam continuation
+        required: false
+        default: '0.000008'
+      max_minutes:
+        description: Training time budget in minutes
+        required: false
+        default: '180'
+      per_book:
+        description: Passages sampled per edition on this cycle
+        required: false
+        default: '4'
+      reading_budget:
+        description: Total rotating Reformed and economics passages included per cycle
+        required: false
+        default: '96'
+      publish_release:
+        description: Publish the verified split .ike v2 binary to GitHub Releases
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: ike-sovereign-continue
+  cancel-in-progress: false
+
+jobs:
+  continue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      GH_TOKEN: ${{ github.token }}
+      STEPS: ${{ inputs.steps || '96' }}
+      LR: ${{ inputs.lr || '0.000008' }}
+      MAX_MINUTES: ${{ inputs.max_minutes || '180' }}
+      PER_BOOK: ${{ inputs.per_book || '4' }}
+      READING_BUDGET: ${{ inputs.reading_budget || '96' }}
+      PUBLISH_RELEASE: ${{ inputs.publish_release || 'false' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install CPU runtime and IKE package
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.2"
+          python -m pip install -e .
+
+      - name: Prepare owner library and governance
+        run: |
+          python -m ancestor.public_library --source published_library --data "$RUNNER_TEMP/ike-corpus"
+          python -m ancestor.public_training_setup --data "$RUNNER_TEMP/ike-corpus" --out "$RUNNER_TEMP/ike-inputs"
+
+      - name: Fetch latest verified 344-edition reading library
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20"             --jq '[.[] | select(.tag_name | startswith("ike-library-"))][0].tag_name // ""')
+          if [ -n "$tag" ]; then
+            echo "Downloading editions.db.gz from release $tag"
+            gh release download "$tag" -p "editions.db.gz" -D "$RUNNER_TEMP"
+            gzip -df "$RUNNER_TEMP/editions.db.gz"
+            echo "IKE_REFERENCE_PACK=$RUNNER_TEMP/editions.db" >> "$GITHUB_ENV"
+          else
+            echo "No ike-library release found; continuing with owner corpus and built-in lessons."
+          fi
+
+      - name: Restore latest verified sovereign .ike v2 checkpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ike-prev"
+          artifact_id=""
+          for name in ike-sovereign-checkpoint ike-chat-model; do
+            artifact_id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100&name=$name"               --jq '[.artifacts[] | select(.expired == false)][0].id // ""')
+            if [ -n "$artifact_id" ]; then
+              echo "Selected artifact $artifact_id from stream $name"
+              break
+            fi
+          done
+          if [ -z "$artifact_id" ]; then
+            echo "No prior ike-sovereign.ike artifact found. Run Ancestor off-laptop training with chat_only=true first."
+            exit 1
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact_id/zip" > "$RUNNER_TEMP/prev.zip"
+          unzip -oq "$RUNNER_TEMP/prev.zip" -d "$RUNNER_TEMP/ike-prev"
+          test -s "$RUNNER_TEMP/ike-prev/ike-sovereign.ike"
+          if [ -s "$RUNNER_TEMP/ike-prev/ike-sovereign.ike.sha256" ]; then
+            (cd "$RUNNER_TEMP/ike-prev" && sha256sum -c ike-sovereign.ike.sha256)
+          fi
+
+      - name: Continue full-parameter sovereign training (zero Qwen dependency)
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(
+            continue
+            --resume-ike "$RUNNER_TEMP/ike-prev/ike-sovereign.ike"
+            --data "$RUNNER_TEMP/ike-corpus"
+            --governance "$RUNNER_TEMP/ike-inputs/governance.json"
+            --out "$RUNNER_TEMP/ike-next"
+            --profile editor
+            --steps "$STEPS"
+            --lr "$LR"
+            --max-minutes "$MAX_MINUTES"
+            --per-book "$PER_BOOK"
+            --reading-budget "$READING_BUDGET"
+          )
+          if [ -n "${IKE_REFERENCE_PACK:-}" ] && [ -s "$IKE_REFERENCE_PACK" ]; then
+            args+=(--reference-pack "$IKE_REFERENCE_PACK")
+          fi
+          python -m ancestor.base_transfer "${args[@]}"
+          python -m ancestor.father_son --model "$RUNNER_TEMP/ike-next/ike-sovereign.ike"             --prompt "Give only the number: what is 17 times 19?" > "$RUNNER_TEMP/ike-answer.txt"
+          grep -qx '323' "$RUNNER_TEMP/ike-answer.txt"
+          cat "$RUNNER_TEMP/ike-answer.txt"
+
+      - name: Verify next-cycle sovereign binary and compute SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/ike-next"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          summary = json.loads(Path("option-a-summary.json").read_text())
+          info = summary["ike_binary"]
+          model = Path("ike-sovereign.ike")
+          assert info["roundtrip_verified"] is True
+          assert model.stat().st_size == info["bytes"]
+          assert summary["zero_qwen_dependency"] is True
+          assert summary["vocab_surgery"]["method"] == "ike-byte-bpe-v1"
+          print(f"Verified cycle={summary['continuation_cycle']} cumulative_steps={summary['cumulative_full_param_steps']}")
+          PY
+          sha256sum ike-sovereign.ike > ike-sovereign.ike.sha256
+
+      - name: Retain next-generation sovereign checkpoint
+        uses: actions/upload-artifact@v4
+        with:
+          name: ike-sovereign-checkpoint
+          path: |
+            ${{ runner.temp }}/ike-next/ike-sovereign.ike
+            ${{ runner.temp }}/ike-next/ike-sovereign.ike.sha256
+            ${{ runner.temp }}/ike-next/ike-byte-bpe.json
+            ${{ runner.temp }}/ike-next/ike-sovereign-manifest.json
+            ${{ runner.temp }}/ike-next/option-a-summary.json
+            ${{ runner.temp }}/ike-next/ike-capability*.json
+          compression-level: 0
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Optionally publish split sovereign .ike v2 release
+        if: env.PUBLISH_RELEASE == 'true' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/ike-next"
+          cycle=$(python -c 'import json; print(json.load(open("option-a-summary.json"))["continuation_cycle"])')
+          cum_steps=$(python -c 'import json; print(json.load(open("option-a-summary.json"))["cumulative_full_param_steps"])')
+          tag="ike-sovereign-v2-cycle-${cycle}"
+          model="ike-sovereign.ike"
+          printf '%s %s\n' "$(sha256sum "$model")" "$(stat -c %s "$model")" > "$model.manifest"
+          split -n 2 -d "$model" "$model.part"
+          cat "$model.part00" "$model.part01" | cmp - "$model"
+          sha256sum "$model".part* "$model.manifest" ike-byte-bpe.json ike-sovereign-manifest.json > SHA256SUMS.txt
+          gh release create "$tag" --prerelease --target main             --title "IKE Sovereign v2 • Cycle ${cycle} (${cum_steps} cumulative steps)"             --notes "Native ByteBPE sovereign .ike v2 checkpoint after cycle ${cycle} (${cum_steps} cumulative full-parameter BAdam steps)."             "$model.part00" "$model.part01" "$model.manifest"             ike-byte-bpe.json ike-sovereign-manifest.json option-a-summary.json SHA256SUMS.txt

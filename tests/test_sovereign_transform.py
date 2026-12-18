@@ -380,5 +380,173 @@ class TestNativeByteBPE(unittest.TestCase):
             torch.testing.assert_close(model(inp)[0],before)
 
 
+    def test_full_matrix_spectral_and_norm_divergence_with_zero_logit_drift(self):
+        import copy
+        from ancestor.divergence_audit import audit_model_divergence
+
+        torch.manual_seed(77)
+        model = SovereignLM(_tiny_cfg(vocab_size=320, layers=2, hidden=64, intermediate=128, heads=8, kv_heads=2, attention_bias=True))
+        with torch.no_grad():
+            model.model.norm.weight.uniform_(0.7, 1.5)
+            for layer in model.model.layers:
+                layer.input_layernorm.weight.uniform_(0.7, 1.5)
+                layer.post_attention_layernorm.weight.uniform_(0.7, 1.5)
+                layer.self_attn.q_norm.weight.uniform_(0.7, 1.5)
+                layer.self_attn.k_norm.weight.uniform_(0.7, 1.5)
+                layer.self_attn.q_proj.bias.normal_(0, 0.1)
+                layer.self_attn.k_proj.bias.normal_(0, 0.1)
+                layer.self_attn.v_proj.bias.normal_(0, 0.1)
+                layer.self_attn.o_proj.bias.normal_(0, 0.1)
+
+        reference = copy.deepcopy(model).eval()
+        seqs = [[4, 15, 29, 8, 63, 12], [9, 31, 7, 14, 55, 2]]
+        transformed, rep = sovereignize_model(model, verification_seqs=seqs, seed=20260401)
+        self.assertEqual(rep["verification"]["top1_agreement_pct"], 100.0)
+        self.assertLess(rep["verification"]["max_logit_abs_diff"], 1e-4)
+        self.assertTrue(rep["basis_transform"]["reweight_norms"])
+        self.assertTrue(rep["basis_transform"]["scale_vo_heads"])
+        self.assertTrue(rep["basis_transform"]["reweight_qk_norms"])
+
+        # Confirm RMSNorms are randomized positive diagonals rather than flat 1.0
+        self.assertGreater(float(transformed.model.norm.weight.std().item()), 0.05)
+        self.assertGreater(float(transformed.model.layers[0].input_layernorm.weight.std().item()), 0.05)
+        self.assertGreater(float(transformed.model.layers[0].post_attention_layernorm.weight.std().item()), 0.05)
+
+        audit = audit_model_divergence(transformed, reference)
+        self.assertEqual(audit["summary"]["exact_identical_tensors"], 0)
+        self.assertGreater(audit["summary"]["mean_spectrum_relative_l2_diff"], 0.05)
+        self.assertGreater(audit["summary"]["min_norm_relative_l2_diff"], 0.05)
+        for suffix in (
+            "layer.0.attn.q_proj",
+            "layer.0.attn.k_proj",
+            "layer.0.attn.v_proj",
+            "layer.0.attn.o_proj",
+            "layer.0.mlp.gate_proj",
+            "layer.0.mlp.up_proj",
+            "layer.0.mlp.down_proj",
+            "lm_head",
+        ):
+            self.assertGreater(audit["tensors"][suffix]["spectrum_relative_l2_diff"], 0.02, suffix)
+
+    def test_preserve_norm_transplant_and_embedding_warmup(self):
+        from ancestor.byte_transplant import transplant
+        from ancestor.base_transfer import _run_embedding_warmup
+        from dataclasses import replace
+
+        torch.manual_seed(101)
+        raw, eos = _make_multilingual_bpe_dict()
+        donor = SovereignTokenizer(raw, eos_token_id=eos)
+        model = SovereignLM(replace(_tiny_cfg(vocab_size=eos + 3, layers=2), tie_word_embeddings=False))
+        table = ByteBPE([(120, 121), (256, 122)])  # "xy", "xyz"
+        old_ids = donor.encode("xyz")
+        self.assertGreater(len(old_ids), 1)
+        expected_norm = float(model.model.embed_tokens.weight[old_ids].detach().float().norm(dim=-1).mean().item())
+
+        model, tok, rep = transplant(model, donor, table, preserve_norm=True)
+        self.assertTrue(rep["norm_preserved"])
+        actual_norm = float(model.model.embed_tokens.weight[257].detach().float().norm().item())
+        self.assertAlmostEqual(actual_norm, expected_norm, places=4)
+
+        before_block = model.model.layers[0].mlp.down_proj.weight.detach().clone()
+        before_emb = model.model.embed_tokens.weight.detach().clone()
+        records = [{"kind": "continuation", "text": "Honor God and seek truth in xyz."}]
+        warm = _run_embedding_warmup(
+            model,
+            tok,
+            records,
+            steps=4,
+            grad_accum=1,
+            max_length=64,
+            lr=1e-2,
+            device=torch.device("cpu"),
+        )
+        self.assertFalse(warm["skipped"])
+        self.assertEqual(warm["steps"], 4)
+        self.assertLess(warm["last_loss"], warm["first_loss"])
+        self.assertTrue(torch.equal(model.model.layers[0].mlp.down_proj.weight.detach(), before_block))
+        self.assertGreater((model.model.embed_tokens.weight.detach() - before_emb).abs().max().item(), 1e-5)
+
+    def test_continuous_sovereign_training_cycles_and_divergence_audit(self):
+        from ancestor.byte_transplant import transplant
+        from ancestor.base_transfer import continue_sovereign_training
+        from ancestor.divergence_audit import audit_checkpoint_files
+        import json
+
+        torch.manual_seed(202)
+        raw, eos = _make_multilingual_bpe_dict()
+        donor = SovereignTokenizer(raw, eos_token_id=eos)
+        base_model = SovereignLM(_tiny_cfg(vocab_size=eos + 3, layers=2, hidden=64, intermediate=96, heads=4, kv_heads=2))
+        table = ByteBPE.train(["Honor God and seek truth. Calvin, Hooker, Knox, Mises, Hayek, Friedman."], target_base_vocab_size=300)
+        model, tok, vocab_rep = transplant(base_model, donor, table, preserve_norm=True)
+        model, sov_rep = sovereignize_model(model, seed=20260401)
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            cycle0_path = td_path / "cycle0.ike"
+            save_ike_model(
+                model,
+                tok,
+                cycle0_path,
+                dtype=torch.float32,
+                lineage={"vocab_surgery": vocab_rep, "basis_sovereignization": sov_rep, "continuation_cycle": 0, "cumulative_full_param_steps": 4},
+            )
+            corpus_dir = td_path / "corpus"
+            corpus = Corpus(corpus_dir)
+            work_txt = td_path / "work.txt"
+            work_txt.write_text(
+                "1. Honor God.\n2. Love your kin.\n3. Seek truth.\n\n"
+                "Clear definitions keep argument anchored to Scripture and sound economics.\n\n"
+                "Prices carry local knowledge across voluntary exchange while law rests on God's order.\n",
+                encoding="utf-8",
+            )
+            corpus.ingest_text(work_txt, "WORK-001", "Owner Principles")
+            gov_path = td_path / "governance.json"
+            Constitution(OWNER_THREE_AXIOMS).save_initial(gov_path)
+
+            out1 = td_path / "cycle1"
+            rep1 = continue_sovereign_training(
+                resume_ike=cycle0_path,
+                data_root=corpus_dir,
+                governance_path=gov_path,
+                output_dir=out1,
+                steps=4,
+                num_blocks=2,
+                grad_accum=1,
+                max_length=64,
+                lr=5e-4,
+                max_minutes=5,
+                skip_public_replay=True,
+                skip_exams=True,
+            )
+            self.assertTrue(rep1["zero_qwen_dependency"])
+            self.assertEqual(rep1["continuation_cycle"], 1)
+            self.assertEqual(rep1["cumulative_full_param_steps"], 8)
+            self.assertEqual(rep1["weight_rewrite_audit"]["mutated_pct"], 100.0)
+            self.assertTrue(rep1["ike_binary"]["roundtrip_verified"])
+
+            out2 = td_path / "cycle2"
+            rep2 = continue_sovereign_training(
+                resume_ike=out1 / "ike-sovereign.ike",
+                data_root=corpus_dir,
+                governance_path=gov_path,
+                output_dir=out2,
+                steps=4,
+                num_blocks=2,
+                grad_accum=1,
+                max_length=64,
+                lr=5e-4,
+                max_minutes=5,
+                skip_public_replay=True,
+                skip_exams=True,
+            )
+            self.assertEqual(rep2["continuation_cycle"], 2)
+            self.assertEqual(rep2["cumulative_full_param_steps"], 12)
+            self.assertEqual(rep2["parent_ike_sha256"], rep1["ike_binary"]["payload_sha256"])
+
+            audit_rep = audit_checkpoint_files(out2 / "ike-sovereign.ike", cycle0_path)
+            self.assertTrue(audit_rep["tokenizer"]["candidate_is_native_byte_bpe"])
+            self.assertEqual(audit_rep["summary"]["exact_identical_tensors"], 0)
+            self.assertGreater(audit_rep["summary"]["mean_spectrum_relative_l2_diff"], 0.0)
+
 if __name__ == "__main__":
     unittest.main()

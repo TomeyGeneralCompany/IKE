@@ -1974,6 +1974,7 @@ def run_structural_rewrite_session(
     fuse_projections: bool = True,
     basis_seed: int = 20260401,
     steps: int = 24,
+    warmup_steps: int = 0,
     num_blocks: int = 6,
     grad_accum: int = 2,
     max_length: int = 160,
@@ -2120,7 +2121,7 @@ def run_structural_rewrite_session(
                         yield record[field]
 
     native = ByteBPE.load(byte_bpe_path) if byte_bpe_path else train_byte_bpe(texts(), target_vocab_size)
-    base_model, tokenizer, vocab_report = transplant(base_model, tokenizer, native)
+    base_model, tokenizer, vocab_report = transplant(base_model, tokenizer, native, preserve_norm=True)
     tokenizer.save(out / "ike-byte-bpe.json")
     gc.collect()
     print(json.dumps({"event": "byte_bpe_transplanted", **vocab_report}), flush=True)
@@ -2177,6 +2178,22 @@ def run_structural_rewrite_session(
         "post_surgery_owner_val": round(post_surgery_owner_val, 4),
         "post_surgery_english_val": round(post_surgery_english_val, 4),
     }), flush=True)
+
+    # 2c. Optional Phase-1 Embedding + lm_head Alignment Warmup for newly transplanted ByteBPE tokens
+    warmup_report = {"steps": 0, "skipped": True}
+    if warmup_steps > 0:
+        warmup_report = _run_embedding_warmup(
+            model,
+            tokenizer,
+            replay,
+            steps=warmup_steps,
+            grad_accum=grad_accum,
+            max_length=max_length,
+            lr=lr * 3.0,
+            device=device,
+            controller=controller,
+        )
+        print(json.dumps({"event": "embedding_warmup_complete", **warmup_report}), flush=True)
 
     # 3. BAdam Block-Wise Coordinate Full-Parameter Training (100% of tensors trained inside <10 GB RAM)
     before_fingerprints = snapshot_weight_fingerprints(model)
@@ -2297,6 +2314,9 @@ def run_structural_rewrite_session(
         "owner": "Tomey General Company, LLC",
         "constitution_sha256": constitution.digest(),
         "training_method": "badam_block_wise_full_parameter",
+        "continuation_cycle": 0,
+        "cumulative_full_param_steps": completed_steps,
+        "embedding_warmup": warmup_report,
         "blocks": num_blocks,
         "training_sources": sources,
         "surgery": {
@@ -2310,7 +2330,10 @@ def run_structural_rewrite_session(
         },
         "vocab_surgery": vocab_report,
         "basis_sovereignization": sovereignize_report,
+        "embedding_warmup": warmup_report,
         "full_param_steps": completed_steps,
+        "continuation_cycle": 0,
+        "cumulative_full_param_steps": completed_steps,
         "mutated_tensors": rewrite_audit["mutated_tensors"],
         "total_tensors": rewrite_audit["total_tensors"],
     }
@@ -2468,6 +2491,505 @@ def run_structural_rewrite_session(
     print(json.dumps(capability_report, indent=2, ensure_ascii=False), flush=True)
     return summary
 
+def _run_embedding_warmup(
+    model,
+    tokenizer,
+    records: list[dict],
+    *,
+    steps: int,
+    grad_accum: int,
+    max_length: int,
+    lr: float,
+    device,
+    controller=None,
+) -> dict:
+    """Align newly composed ByteBPE embed_tokens and lm_head rows while keeping transformer blocks frozen."""
+    import gc
+    torch, _ = _import_torch()
+    from .architecture_surgery import SovereignBF16AdamW
+    from .controller import State
+
+    if steps <= 0 or not records:
+        return {"steps": 0, "skipped": True}
+
+    target_params = [model.model.embed_tokens.weight]
+    if model.lm_head is not None and model.lm_head.weight is not model.model.embed_tokens.weight:
+        target_params.append(model.lm_head.weight)
+
+    for p in model.parameters():
+        p.requires_grad = False
+    for p in target_params:
+        p.requires_grad = True
+
+    master_pairs = []
+    opt_params = []
+    for p in target_params:
+        if p.dtype != torch.float32:
+            mp = torch.nn.Parameter(p.detach().float().clone())
+            master_pairs.append((p, mp))
+            opt_params.append(mp)
+        else:
+            opt_params.append(p)
+
+    optimizer = SovereignBF16AdamW(opt_params, lr=lr, weight_decay=0.01)
+    model.train()
+    first_loss = None
+    last_loss = None
+    cursor = 0
+    accum = max(1, int(grad_accum))
+
+    for step_idx in range(1, int(steps) + 1):
+        progress = step_idx / max(1, int(steps))
+        cur_lr = lr * (0.2 + 0.8 * 0.5 * (1.0 + math.cos(math.pi * progress)))
+        for group in optimizer.param_groups:
+            group["lr"] = cur_lr
+        if controller is not None:
+            controller.state = State.TRAINING
+        try:
+            optimizer.zero_grad(set_to_none=True)
+            model.zero_grad(set_to_none=True)
+            step_loss = 0.0
+            for _ in range(accum):
+                rec = records[cursor % len(records)]
+                cursor += 1
+                ids, labels = encode_sft_example(rec, tokenizer, max_length=max_length)
+                inp = torch.tensor([ids], dtype=torch.long, device=device)
+                lbl = torch.tensor([labels], dtype=torch.long, device=device)
+                _logits, raw_loss = model(inp, labels=lbl)
+                loss = raw_loss / accum
+                loss.backward()
+                step_loss += float(loss.detach().cpu())
+            for orig_p, mp in master_pairs:
+                if orig_p.grad is not None:
+                    mp.grad = orig_p.grad.detach().float()
+                    orig_p.grad = None
+            torch.nn.utils.clip_grad_norm_(opt_params, 1.0)
+            optimizer.step()
+            with torch.no_grad():
+                for orig_p, mp in master_pairs:
+                    orig_p.data.copy_(mp.data.to(orig_p.dtype))
+        finally:
+            if controller is not None:
+                controller.state = State.READY
+        if first_loss is None:
+            first_loss = step_loss
+        last_loss = step_loss
+
+    for p in model.parameters():
+        p.requires_grad = True
+    del optimizer, master_pairs, opt_params
+    model.zero_grad(set_to_none=True)
+    gc.collect()
+    return {
+        "steps": int(steps),
+        "skipped": False,
+        "lr": lr,
+        "first_loss": round(float(first_loss or 0.0), 4),
+        "last_loss": round(float(last_loss or 0.0), 4),
+    }
+
+
+def continue_sovereign_training(
+    *,
+    resume_ike: str | Path,
+    data_root: str | Path,
+    governance_path: str | Path,
+    output_dir: str | Path,
+    reference_pack: str | Path | None = None,
+    reading_cycle: int | None = None,
+    per_book: int = 4,
+    reading_budget: int = 64,
+    profile: str = "editor",
+    steps: int = 96,
+    num_blocks: int = 6,
+    grad_accum: int = 2,
+    max_length: int = 160,
+    lr: float = 8e-6,
+    max_minutes: int = 180,
+    max_new_tokens: int = 96,
+    seed: int | None = None,
+    skip_public_replay: bool = False,
+    skip_exams: bool = False,
+) -> dict:
+    """Continue full-parameter BAdam training directly from a sovereign .ike v2 binary with zero Qwen dependency."""
+    import gc
+    torch, _ = _import_torch()
+    from .architecture_surgery import (
+        SovereignBF16AdamW,
+        measure_weight_rewrite,
+        partition_parameter_blocks,
+        snapshot_weight_fingerprints,
+    )
+    from .context import ContextBuilder
+    from .controller import Controller, State
+    from .father_son import FatherSonRuntime
+    from .ledger import LearningLedger
+    from .native_engine import load_ike_model, quantize_int8_cpu, save_ike_model
+    from .tokenizer import ByteBPE
+    from .training import configure_cpu_threads
+    from .reformed_economics import lessons, shelf_rows
+
+    cpu_threads = configure_cpu_threads(0)
+    constitution = Constitution.load(governance_path)
+    corpus = Corpus(data_root)
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model_dtype = _select_model_dtype(torch, device)
+    started = time.monotonic()
+
+    # 1. Load existing sovereign .ike binary strictly from disk (zero HuggingFace/Qwen calls)
+    model, tokenizer, prior_header = load_ike_model(
+        resume_ike, device=device, dtype=model_dtype, verify_sha256=True
+    )
+    if not isinstance(tokenizer, ByteBPE):
+        raise ValueError("continue_sovereign_training requires a native ByteBPE .ike v2 model")
+
+    prior_lineage = dict(prior_header.get("lineage") or {})
+    prior_cycle = int(prior_lineage.get("continuation_cycle", 0))
+    cycle_num = int(reading_cycle) if reading_cycle is not None else (prior_cycle + 1)
+    if cycle_num < 1:
+        raise ValueError("Reading cycles start at 1")
+    prior_cum_steps = int(
+        prior_lineage.get("cumulative_full_param_steps", prior_lineage.get("full_param_steps", 0))
+    )
+    effective_seed = int(seed) if seed is not None else (1729 + cycle_num * 997)
+    random.seed(effective_seed)
+    torch.manual_seed(effective_seed)
+
+    ledger = LearningLedger(out / "cloud-ledger.jsonl")
+    controller = Controller(corpus, ContextBuilder(tokenizer, constitution, 1024), ledger, constitution)
+    controller.authorize_transfer_session(f"ike-sovereign-cycle-{cycle_num}", constitution.digest())
+
+    _train_records, val_records, core_records, non_core_records = build_owner_sft_records(
+        corpus, constitution, seed=effective_seed
+    )
+    if not non_core_records or not val_records:
+        raise ValueError("Owner corpus yielded empty training or validation records")
+
+    if reference_pack is None:
+        reference_pack = os.environ.get("IKE_REFERENCE_PACK")
+
+    domain = list(lessons())
+    reading_passages_used = 0
+    if reference_pack:
+        known = {r["source_id"].split(":")[0] for r in non_core_records}
+        non_core_records.extend(
+            row for row in shelf_rows(reference_pack) if row["source_id"].split(":")[0] not in known
+        )
+        from .study_index import training_samples
+        editions_path = Path(reference_pack)
+        if editions_path.name != "editions.db":
+            candidate_ed = editions_path.with_name("editions.db")
+            if candidate_ed.is_file():
+                editions_path = candidate_ed
+        if editions_path.is_file():
+            raw_samples = list(training_samples(editions_path, cycle_num - 1, per_book=max(1, int(per_book))))
+            # Balanced rotating selection across Reformed (Calvin/Knox/Hooker/other), Austrian, Chicago, Scripture
+            from collections import defaultdict
+            groups: dict[str, list[dict]] = defaultdict(list)
+            scripture_rows: list[dict] = []
+            for row in raw_samples:
+                if row.get("field") == "scripture":
+                    scripture_rows.append(row)
+                    continue
+                grp = row.get("field", "other")
+                if grp == "reformed":
+                    author = row.get("author", "")
+                    if author == "John Knox":
+                        grp = "knox"
+                    elif author == "John Calvin":
+                        grp = "calvin"
+                    elif author == "Richard Hooker":
+                        grp = "hooker"
+                if grp not in {"austrian", "chicago", "calvin", "knox", "hooker", "reformed"}:
+                    grp = "other"
+                groups[grp].append(row)
+
+            budget = max(12, int(reading_budget))
+            selected: list[dict] = list(scripture_rows[: max(3, budget // 10)])
+            weights = (
+                ("calvin", 0.24),
+                ("austrian", 0.16),
+                ("chicago", 0.14),
+                ("knox", 0.10),
+                ("hooker", 0.08),
+                ("reformed", 0.12),
+                ("other", 0.16),
+            )
+            rem = max(0, budget - len(selected))
+            for grp, frac in weights:
+                pool = groups.get(grp, [])
+                if not pool or rem <= 0:
+                    continue
+                take = min(len(pool), max(1, int(round(rem * frac))))
+                start = ((cycle_num - 1) * take) % len(pool)
+                for i in range(take):
+                    selected.append(pool[(start + i) % len(pool)])
+            domain.extend(selected)
+            reading_passages_used = len(selected)
+
+    heldout_chunks = [p.strip() for p in HELDOUT_ENGLISH.strip().split("\n\n") if len(p.strip()) > 40]
+    heldout_eng_records = [{"kind": "continuation", "text": p} for p in heldout_chunks]
+
+    def _eval_records(mdl, recs: list[dict], limit: int = 10) -> float:
+        mdl.eval()
+        losses: list[float] = []
+        with torch.inference_mode():
+            for rec in recs[:limit]:
+                ids, labels = encode_sft_example(rec, tokenizer, max_length=max_length)
+                inp = torch.tensor([ids], dtype=torch.long, device=device)
+                lbl = torch.tensor([labels], dtype=torch.long, device=device)
+                _logits, loss_val = mdl(inp, labels=lbl)
+                losses.append(float(loss_val.detach().cpu()))
+        return sum(losses) / max(1, len(losses))
+
+    pre_owner_val = _eval_records(model, val_records, limit=10)
+    pre_english_val = _eval_records(model, heldout_eng_records, limit=6)
+
+    num_blocks = min(max(1, int(num_blocks)), model.config.num_hidden_layers)
+    planned_steps = max(num_blocks, ((max(1, int(steps)) + num_blocks - 1) // num_blocks) * num_blocks)
+
+    if skip_public_replay:
+        pool = list(domain) + list(non_core_records) + list(core_records)
+        rng = random.Random(effective_seed)
+        rng.shuffle(pool)
+        replay = [pool[i % len(pool)] for i in range(planned_steps * max(1, int(grad_accum)))]
+    else:
+        from .replay import public_records, schedule, interleave
+        public = public_records(out / "replay")
+        replay = schedule(non_core_records, core_records, public, effective_seed, planned_steps * 2)
+        replay.extend(domain)
+        rng = random.Random(effective_seed)
+        rng.shuffle(replay)
+        needed = planned_steps * max(1, int(grad_accum))
+        while len(replay) < needed:
+            replay.append(replay[len(replay) % max(1, len(replay))])
+        replay = replay[:needed]
+        if grad_accum > 2:
+            replay = interleave(replay, 0)
+
+    exams = {
+        p["prompt"].strip().casefold()
+        for p in (*CAPABILITY_CODE_PROBES, *CAPABILITY_MATH_PROBES, *CAPABILITY_ENGLISH_PROBES)
+    }
+    if any(r.get("instruction", "").strip().casefold() in exams for r in replay):
+        raise ValueError("Training record matches a held-out prompt")
+
+    # 2. Full-Parameter BAdam Continuation Sweep (100% of parameters)
+    before_fingerprints = snapshot_weight_fingerprints(model)
+    blocks = partition_parameter_blocks(model, num_blocks=num_blocks)
+    steps_per_block = max(1, planned_steps // len(blocks))
+    total_planned_steps = steps_per_block * len(blocks)
+
+    train_started = time.monotonic()
+    deadline = train_started + max(1, int(max_minutes)) * 60.0
+    cursor = 0
+    completed_steps = 0
+    last_train_loss = pre_owner_val
+    model.train()
+
+    for b_idx, block_items in enumerate(blocks):
+        block_steps = 1 if (b_idx > 0 and time.monotonic() >= deadline) else steps_per_block
+        for p in model.parameters():
+            p.requires_grad = False
+        active_params = [p for _name, p in block_items]
+        for p in active_params:
+            p.requires_grad = True
+
+        master_pairs = []
+        opt_params = []
+        for p in active_params:
+            if p.dtype != torch.float32:
+                mp = torch.nn.Parameter(p.detach().float().clone())
+                master_pairs.append((p, mp))
+                opt_params.append(mp)
+            else:
+                opt_params.append(p)
+
+        optimizer = SovereignBF16AdamW(opt_params, lr=lr, weight_decay=0.01)
+        for local_s in range(1, block_steps + 1):
+            completed_steps += 1
+            progress = completed_steps / max(1, total_planned_steps)
+            warmup = min(1.0, local_s / max(1, min(2, block_steps)))
+            cosine = 0.5 * (1.0 + math.cos(math.pi * progress))
+            cur_lr = lr * warmup * (0.25 + 0.75 * cosine)
+            for group in optimizer.param_groups:
+                group["lr"] = cur_lr
+
+            controller.state = State.TRAINING
+            try:
+                optimizer.zero_grad(set_to_none=True)
+                model.zero_grad(set_to_none=True)
+                step_loss = 0.0
+                accum = max(1, int(grad_accum))
+                for _ in range(accum):
+                    rec = replay[cursor % len(replay)]
+                    cursor += 1
+                    ids, labels = encode_sft_example(rec, tokenizer, max_length=max_length)
+                    inp = torch.tensor([ids], dtype=torch.long, device=device)
+                    lbl = torch.tensor([labels], dtype=torch.long, device=device)
+                    _logits, raw_loss = model(inp, labels=lbl)
+                    loss = raw_loss / accum
+                    loss.backward()
+                    step_loss += float(loss.detach().cpu())
+
+                for orig_p, mp in master_pairs:
+                    if orig_p.grad is not None:
+                        mp.grad = orig_p.grad.detach().float()
+                        orig_p.grad = None
+
+                torch.nn.utils.clip_grad_norm_(opt_params, 1.0)
+                optimizer.step()
+
+                with torch.no_grad():
+                    for orig_p, mp in master_pairs:
+                        orig_p.data.copy_(mp.data.to(orig_p.dtype))
+            finally:
+                controller.state = State.READY
+
+            last_train_loss = step_loss
+            if completed_steps == 1 or completed_steps % 8 == 0 or local_s == block_steps:
+                el = max(1e-6, time.monotonic() - train_started)
+                print(json.dumps({
+                    "event": "badam_continue_step",
+                    "cycle": cycle_num,
+                    "block": f"{b_idx + 1}/{len(blocks)}",
+                    "step": completed_steps,
+                    "cumulative_steps": prior_cum_steps + completed_steps,
+                    "train_loss": round(step_loss, 4),
+                    "lr": round(cur_lr, 7),
+                    "elapsed_s": round(el, 1),
+                }), flush=True)
+
+            if time.monotonic() >= deadline and local_s >= 1:
+                break
+
+        del optimizer, master_pairs, opt_params
+        model.zero_grad(set_to_none=True)
+        gc.collect()
+
+    for p in model.parameters():
+        p.requires_grad = True
+    train_elapsed = round(time.monotonic() - train_started, 1)
+    post_owner_val = _eval_records(model, val_records, limit=10)
+    post_english_val = _eval_records(model, heldout_eng_records, limit=6)
+    rewrite_audit = measure_weight_rewrite(model, before_fingerprints)
+
+    ike_path = out / "ike-sovereign.ike"
+    cumulative_steps = prior_cum_steps + completed_steps
+    lineage = {
+        **prior_lineage,
+        "constitution_sha256": constitution.digest(),
+        "training_method": "badam_block_wise_continuous_sovereign",
+        "continuation_cycle": cycle_num,
+        "parent_ike_sha256": prior_header.get("payload_sha256"),
+        "cycle_full_param_steps": completed_steps,
+        "cumulative_full_param_steps": cumulative_steps,
+        "reading_passages_used": reading_passages_used,
+        "weight_rewrite_audit": rewrite_audit,
+        "cpu_threads": cpu_threads,
+    }
+    save_dtype = torch.bfloat16 if (model_dtype == torch.bfloat16 and hasattr(torch, "bfloat16")) else torch.float32
+    ike_info = save_ike_model(model, tokenizer, ike_path, dtype=save_dtype, lineage=lineage)
+    tokenizer.save(out / "ike-byte-bpe.json")
+
+    del model, tokenizer
+    gc.collect()
+    reloaded_model, reloaded_tok, ike_header = load_ike_model(
+        ike_path, device=device, dtype=model_dtype, verify_sha256=True
+    )
+    ike_roundtrip_ok = (
+        ike_header.get("payload_sha256") == ike_info["payload_sha256"]
+        and isinstance(reloaded_tok, ByteBPE)
+        and reloaded_tok.digest() == prior_header.get("tokenizer", {}).get("digest", reloaded_tok.digest())
+    )
+    if not ike_roundtrip_ok:
+        raise RuntimeError(".ike continuation round-trip verification failed")
+
+    capability_report = None
+    exam_report = None
+    if not skip_exams:
+        reloaded_model.response_profile = profile
+        model_tag = f"ike-sovereign-cycle{cycle_num}-steps{cumulative_steps}.ike profile={profile}"
+        exam_report = examine_loaded_model(
+            reloaded_model,
+            reloaded_tok,
+            model_label=model_tag,
+            controller=controller,
+            output_json=out / "option-a-exam.json",
+            max_new_tokens=max_new_tokens,
+            temperature=0.0,
+        )
+        capability_report = run_capability_benchmark(
+            reloaded_model,
+            reloaded_tok,
+            model_label=model_tag,
+            controller=controller,
+            output_json=out / "ike-capability-exam.json",
+        )
+        if device.type == "cpu":
+            q_model = quantize_int8_cpu(reloaded_model, inplace=True)
+            run_capability_benchmark(
+                q_model,
+                reloaded_tok,
+                model_label=model_tag + " CPU INT8",
+                controller=controller,
+                output_json=out / "ike-capability-int8.json",
+            )
+            del q_model
+            gc.collect()
+
+    del reloaded_model, reloaded_tok
+    gc.collect()
+
+    summary = {
+        "mode": "ike_sovereign_continuous_badam",
+        "zero_qwen_dependency": True,
+        "continuation_cycle": cycle_num,
+        "parent_ike_sha256": prior_header.get("payload_sha256"),
+        "cycle_full_param_steps": completed_steps,
+        "cumulative_full_param_steps": cumulative_steps,
+        "reading_passages_used": reading_passages_used,
+        "vocab_surgery": prior_lineage.get("vocab_surgery", {"method": "ike-byte-bpe-v1"}),
+        "weight_rewrite_audit": rewrite_audit,
+        "pre_owner_val_loss": round(pre_owner_val, 4),
+        "post_owner_val_loss": round(post_owner_val, 4),
+        "pre_english_val_loss": round(pre_english_val, 4),
+        "post_english_val_loss": round(post_english_val, 4),
+        "last_train_loss": round(last_train_loss, 4),
+        "ike_binary": {
+            "path": ike_info["path"],
+            "bytes": ike_info["bytes"],
+            "payload_sha256": ike_info["payload_sha256"],
+            "tensor_count": ike_info["tensor_count"],
+            "roundtrip_verified": ike_roundtrip_ok,
+        },
+        "capability_scorecard": capability_report["scorecard"] if capability_report else None,
+        "train_elapsed_seconds": train_elapsed,
+        "total_elapsed_seconds": round(time.monotonic() - started, 1),
+    }
+    (out / "option-a-summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    (out / "ike-sovereign-manifest.json").write_text(
+        json.dumps(
+            {
+                "ike_binary": summary["ike_binary"],
+                "continuation_cycle": cycle_num,
+                "cumulative_full_param_steps": cumulative_steps,
+                "parent_ike_sha256": summary["parent_ike_sha256"],
+                "reading_passages_used": reading_passages_used,
+                "vocab_surgery": summary["vocab_surgery"],
+                "weight_rewrite_audit": rewrite_audit,
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    print(json.dumps({"event": "sovereign_continue_complete", **summary}), flush=True)
+    return summary
+
+
 def sovereignize_checkpoint(
     model_path: str | Path,
     out_path: str | Path,
@@ -2497,7 +3019,7 @@ def sovereignize_checkpoint(
         else:
             texts = corpus_texts or (r.text for r in commerce_rows())
             target = train_byte_bpe(texts, target_vocab_size)
-        model, tokenizer, vocab_report = transplant(model, tokenizer, target)
+        model, tokenizer, vocab_report = transplant(model, tokenizer, target, preserve_norm=True)
     sample_seqs = [
         tokenizer.encode("Clear definitions keep serious argument anchored to reality.", add_special_tokens=False),
         tokenizer.encode("def fib(n): return n if n < 2 else fib(n - 1) + fib(n - 2)", add_special_tokens=False),
@@ -2584,6 +3106,7 @@ def main(argv=None) -> int:
     rw.add_argument("--no-fuse-projections", action="store_true")
     rw.add_argument("--basis-seed", type=int, default=20260401)
     rw.add_argument("--steps", type=int, default=24)
+    rw.add_argument("--warmup-steps", type=int, default=8)
     rw.add_argument("--lr", type=float, default=4e-6)
     rw.add_argument("--max-minutes", type=int, default=18)
 
@@ -2596,6 +3119,31 @@ def main(argv=None) -> int:
     sv.add_argument("--no-untie-lm-head", action="store_true")
     sv.add_argument("--no-rotate-basis", action="store_true")
     sv.add_argument("--no-fuse-projections", action="store_true")
+
+    ct = sub.add_parser("continue", help="Continue full-parameter BAdam training directly from a sovereign .ike v2 binary")
+    ct.add_argument("--resume-ike", required=True)
+    ct.add_argument("--data", required=True)
+    ct.add_argument("--governance", required=True)
+    ct.add_argument("--out", required=True)
+    ct.add_argument("--reference-pack", default=None)
+    ct.add_argument("--reading-cycle", type=int, default=None)
+    ct.add_argument("--per-book", type=int, default=4)
+    ct.add_argument("--reading-budget", type=int, default=64)
+    ct.add_argument("--profile", choices=("editor", "plain", "brief", "raw"), default="editor")
+    ct.add_argument("--steps", type=int, default=96)
+    ct.add_argument("--num-blocks", type=int, default=6)
+    ct.add_argument("--grad-accum", type=int, choices=(1, 2, 3, 4), default=2)
+    ct.add_argument("--max-length", type=int, default=160)
+    ct.add_argument("--lr", type=float, default=8e-6)
+    ct.add_argument("--max-minutes", type=int, default=180)
+    ct.add_argument("--skip-public-replay", action="store_true")
+    ct.add_argument("--skip-exams", action="store_true")
+
+    au = sub.add_parser("audit", help="Audit raw weight, norm, and singular-value spectrum divergence of an .ike binary")
+    au.add_argument("--ike", required=True)
+    au.add_argument("--reference", required=True)
+    au.add_argument("--top-k", type=int, default=32)
+    au.add_argument("--out", default=None)
 
     args = p.parse_args(argv)
     if args.command == "build-dataset":
@@ -2651,6 +3199,7 @@ def main(argv=None) -> int:
             fuse_projections=not args.no_fuse_projections,
             basis_seed=args.basis_seed,
             steps=args.steps,
+            warmup_steps=args.warmup_steps,
             lr=args.lr,
             max_minutes=args.max_minutes,
         ), indent=2, ensure_ascii=False))
@@ -2665,6 +3214,33 @@ def main(argv=None) -> int:
             fuse_projections=not args.no_fuse_projections,
             basis_seed=args.basis_seed,
         ), indent=2, ensure_ascii=False))
+    elif args.command == "continue":
+        print(json.dumps(continue_sovereign_training(
+            resume_ike=args.resume_ike,
+            data_root=args.data,
+            governance_path=args.governance,
+            output_dir=args.out,
+            reference_pack=args.reference_pack,
+            reading_cycle=args.reading_cycle,
+            per_book=args.per_book,
+            reading_budget=args.reading_budget,
+            profile=args.profile,
+            steps=args.steps,
+            num_blocks=args.num_blocks,
+            grad_accum=args.grad_accum,
+            max_length=args.max_length,
+            lr=args.lr,
+            max_minutes=args.max_minutes,
+            skip_public_replay=args.skip_public_replay,
+            skip_exams=args.skip_exams,
+        ), indent=2, ensure_ascii=False))
+    elif args.command == "audit":
+        from .divergence_audit import audit_checkpoint_files
+        rep = audit_checkpoint_files(args.ike, args.reference, top_k_sv=args.top_k)
+        rendered = json.dumps(rep, indent=2)
+        if args.out:
+            Path(args.out).write_text(rendered, encoding="utf-8")
+        print(rendered)
     return 0
 
 

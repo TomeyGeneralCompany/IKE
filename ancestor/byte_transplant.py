@@ -22,7 +22,7 @@ def train_byte_bpe(texts, limit):
 
 
 @torch.no_grad()
-def transplant(model, donor, target):
+def transplant(model, donor, target, *, preserve_norm: bool = False):
     cfg = model.config
     if isinstance(donor, ByteBPE):
         vocab = {b:i for i,b in enumerate(donor._expansions())}
@@ -54,8 +54,21 @@ def transplant(model, donor, target):
             chunk = mapping[start:start+512]
             ids = torch.tensor([i for row in chunk for i in row], device=src.device)
             offsets = torch.tensor([0]+[len(r) for r in chunk[:-1]], device=src.device).cumsum(0)
-            dest[start:start+len(chunk)].copy_(nn.functional.embedding_bag(
-                ids, src, offsets, mode="mean"))
+            avg = nn.functional.embedding_bag(ids, src, offsets, mode="mean")
+            if preserve_norm:
+                avg_f = avg.float()
+                src_norms = src.detach().float().norm(dim=-1)
+                mean_norms = nn.functional.embedding_bag(
+                    ids, src_norms.unsqueeze(1), offsets, mode="mean"
+                ).squeeze(1)
+                cur_norms = avg_f.norm(dim=-1)
+                multi = torch.tensor([len(r) > 1 for r in chunk], device=src.device)
+                valid = multi & (cur_norms > 1e-8) & (mean_norms > 1e-8)
+                if valid.any():
+                    scale = torch.ones_like(cur_norms)
+                    scale[valid] = mean_norms[valid] / cur_norms[valid]
+                    avg = (avg_f * scale.unsqueeze(1)).to(dtype=src.dtype)
+            dest[start:start+len(chunk)].copy_(avg)
 
     src = model.model.embed_tokens.weight
     opts = dict(device=src.device, dtype=src.dtype)
@@ -71,4 +84,5 @@ def transplant(model, donor, target):
     return model, target, dict(method="ike-byte-bpe-v1", digest=target.digest(),
                                vocab_before=cfg.vocab_size, vocab_after=target.vocab_size,
                                exact_rows=exact, composed_rows=target.base_vocab_size-exact,
-                               special_rows=len(target.special_tokens))
+                               special_rows=len(target.special_tokens),
+                               norm_preserved=bool(preserve_norm))
