@@ -1883,7 +1883,14 @@ def run_capability_benchmark(
     for probe in CAPABILITY_CODE_PROBES:
         resp = runtime.ask(probe["prompt"], rail="code")
         ev = _evaluate_python_code_probe(resp.text, probe["func_name"], probe["assertions"])
+        from .python_contract import repair
+        revised, changes = repair(probe["prompt"], resp.text)
+        reviewed = _evaluate_python_code_probe(revised, probe["func_name"], probe["assertions"]) if changes else ev
         code_results.append({
+            "controller_changes": changes,
+            "controller_answer": revised,
+            "controller_passed": reviewed["passed"],
+            "controller_error": reviewed["error"],
             "id": probe["id"],
             "prompt": probe["prompt"],
             "raw_answer": resp.text,
@@ -1944,6 +1951,7 @@ def run_capability_benchmark(
         "model": model_label,
         "scorecard": {
             "code_passed": code_pass,
+            "controller_code_passed": sum(r["controller_passed"] for r in code_results),
             "code_syntax_ok": code_syntax,
             "code_total": len(code_results),
             "math_exact_passed": math_exact,
@@ -2088,7 +2096,8 @@ def run_structural_rewrite_session(
         non_core_records.extend(row for row in shelf_rows(reference_pack)
                                 if row["source_id"].split(":")[0] not in known)
     from .byte_transplant import build_sovereign_byte_bpe, train_byte_bpe, transplant
-    domain = list(lessons())
+    from .replay import programming_examples
+    domain = list(lessons()) + programming_examples()
     if reference_pack:
         from .study_index import reading_rotation, training_samples
         editions = Path(reference_pack).with_name("editions.db")
@@ -2678,7 +2687,8 @@ def continue_sovereign_training(
     if reference_pack is None:
         reference_pack = os.environ.get("IKE_REFERENCE_PACK")
 
-    domain = list(lessons())
+    from .replay import programming_examples
+    domain = list(lessons()) + programming_examples()
     reading_passages_used = 0
     if reference_pack:
         known = {r["source_id"].split(":")[0] for r in non_core_records}

@@ -161,3 +161,36 @@ def interleave(rows, extra):
         for j in range(extra):
             combined.append(examples[(i//2 * extra + j) % len(examples)])
     return combined
+
+
+def programming_examples():
+    """Small executable contracts independent of capability exam questions."""
+    examples = [
+        ("batch_count(items, size)", "count batches including a partial last batch for positive size",
+         "return (items + size - 1) // size"),
+        ("aligned(offset, stride)", "test if offset is divisible by positive stride",
+         "return offset % stride == 0"),
+        ("same_label(a, b)", "compare strings ignoring case and spaces",
+         "return a.replace(' ', '').casefold() == b.replace(' ', '').casefold()"),
+        ("remaining(limit, used)", "return the unused allowance, never below zero",
+         "return max(0, limit - used)"),
+        ("growth(days)", "compute the amount after doubling daily, starting with 3 on day zero",
+         "return 3 * 2 ** days"),
+        ("count_over(values, limit)", "count values strictly above limit",
+         "return sum(1 for x in values if x > limit)"),
+        ("unique_order(items)", "remove duplicate hashable items in first occurrence order",
+         "return list(dict.fromkeys(items))"),
+        ("first_index(items, target)", "find the first matching index or return -1 if missing",
+         "for i, item in enumerate(items):\n        if item == target:\n            return i\n    return -1"),
+        ("span(values)", "return largest minus smallest or zero for an empty list",
+         "return max(values) - min(values) if values else 0"),
+        ("within(x, lo, hi)", "check the inclusive lower and exclusive upper bounds",
+         "return lo <= x < hi"),
+        ("totals(rows)", "return a dictionary adding amounts from repeated (key, amount) pairs",
+         "result = {}\n    for key, amount in rows:\n        result[key] = result.get(key, 0) + amount\n    return result"),
+        ("tail(items, count)", "take the last count elements of a list or an empty list for nonpositive count",
+         "return items[-count:] if count > 0 else []"),
+    ]
+    return [qa("PROGRAM:" + signature.split("(")[0],
+               f"Write a Python function {signature} to {goal}. Return only the Python code.",
+               f"def {signature}:\n    {body}") for signature, goal, body in examples]

@@ -488,7 +488,11 @@ class LiveController(Controller):
                          for a, op, b, c in EQUATION.findall(answer)):
                     prompt = question + "\nYour arithmetic failed verification. Recompute each equation."
                 elif answer:
-                    result = answer
+                    from .python_contract import repair
+                    result, changes = repair(question, answer)
+                    if changes:
+                        stats["python_corrections"] = changes
+                        mode = "Revised Python draft"
                 else:
                     prompt = question + "\nGive a complete response."
             if not result:

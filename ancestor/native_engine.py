@@ -1366,7 +1366,7 @@ def _equalize_for_int8(target: SovereignLM) -> None:
             dn_w.div_(s_mlp.unsqueeze(0).to(dn_w.dtype))
 
 
-def _apply_int8_weight_only_fallback(module: nn.Module, *, skip_names: tuple[str, ...] = ("lm_head",)) -> nn.Module:
+def _apply_int8_weight_only_fallback(module: nn.Module, *, skip_names: tuple[str, ...] = ("lm_head", "down_proj")) -> nn.Module:
     for name, child in list(module.named_children()):
         if name in skip_names:
             continue

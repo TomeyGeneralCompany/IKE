@@ -209,8 +209,13 @@ class TestAuditHardening(unittest.TestCase):
             inp = torch.tensor([[1, 2, 3, 4]], dtype=torch.long)
             with torch.inference_mode():
                 ref_logits, _ = loaded(inp)
+                down = loaded.model.layers[0].mlp.down_proj
+                head = loaded.lm_head
                 _apply_int8_weight_only_fallback(loaded)
-                self.assertIsInstance(loaded.model.layers[0].mlp.down_proj, Int8WeightLinear)
+                self.assertIs(loaded.model.layers[0].mlp.down_proj, down)
+                self.assertIs(loaded.lm_head, head)
+                self.assertEqual(down.weight.dtype, torch.float32)
+                self.assertTrue(any(isinstance(m, Int8WeightLinear) for m in loaded.model.layers[0].mlp.modules()))
                 q_logits, _ = loaded(inp)
             self.assertTrue(torch.isfinite(q_logits).all())
             self.assertLess((ref_logits - q_logits).abs().mean().item(), 0.25)
