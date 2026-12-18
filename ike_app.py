@@ -28,6 +28,9 @@ if __name__ == "__main__":
         import tkinter
 
         controller = LiveController.startup()
+        text, info = controller.review("/offline Quote John 3:16", None)
+        if "[ED-ARCHIVE:John 3:16]" not in "".join(text) or info["web_lookup"]:
+            raise RuntimeError("Bundled 1611 text unavailable")
         replies, metrics = controller.review("/prove C -> M; M -> P; not P; therefore not C", None)
         if "conclusion follows" not in "".join(replies) or metrics["review"] != "Supported by premises":
             raise RuntimeError("Bundled Z3 verification failed")

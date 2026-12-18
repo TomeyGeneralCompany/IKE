@@ -68,6 +68,9 @@ class TestProgress(TestCase):
                 stream,stats=c.review(q,None)
                 self.assertIn(key,"".join(stream))
                 self.assertFalse(stats["web_lookup"])
+        from ancestor.study_index import search
+        row=search("John Calvin","Calvin on Romans",["romans"])
+        self.assertIn("Commentary on Romans",row.title)
         rows=list(training_samples(PACK,0,1))
         self.assertEqual(len(rows),151)
         self.assertEqual(sum(r["field"]=="scripture" for r in rows),3)

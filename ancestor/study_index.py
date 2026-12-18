@@ -68,6 +68,11 @@ def search(name,query,tokens,seen="",paths=None):
                 books=[row for row in books if any(re.fullmatch("ED-SCHAFF-"+s,row[0]) for s in scopes)]
             if not books: continue
             quoted=[r for r in books if r[2].casefold() in query.casefold()]
+            if name=="John Calvin" and not quoted:
+                for row in books:
+                    book=row[2].removeprefix("Commentary on ").split(" - Volume")[0]
+                    if row[2].startswith("Commentary on ") and re.search(r"\b"+re.escape(book)+r"\b",query,re.I):
+                        quoted.append(row)
             ids={k:t for k,a,t,f in quoted or books}
             terms=[t for t in tokens if t not in name.lower().split()]
             if name=="King James Bible":
