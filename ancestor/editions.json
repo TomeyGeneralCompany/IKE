@@ -1,0 +1,1541 @@
+[
+ {
+  "file": "calvin-calcom01.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom01.xml",
+  "sha256": "4b700a5aa4f799f9363cc232cde85409a4f2ff58ebba6c82d9c4830ba83c7b33",
+  "author": "John Calvin",
+  "title": "Commentary on Genesis - Volume 1",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom02.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom02.xml",
+  "sha256": "fa675fccdbe4d1ad0e555069e0c00c46d732974cc1989b1ca3df87bb073f0663",
+  "author": "John Calvin",
+  "title": "Commentary on Genesis - Volume 2",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom03.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom03.xml",
+  "sha256": "5f153f44091059eff0d75451785cee7e3d0d9e63edecee645fe7b1b7c1dcaf53",
+  "author": "John Calvin",
+  "title": "Harmony of the Law - Volume 1",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom04.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom04.xml",
+  "sha256": "d0af9b325ea95e6fec6cd69e7cb67e660379868cfed63006424e147e086db721",
+  "author": "John Calvin",
+  "title": "Harmony of the Law - Volume 2",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom05.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom05.xml",
+  "sha256": "228608eda64658283ba7672b84267f0a62615eec37abe72c2128ede9fce9ee7c",
+  "author": "John Calvin",
+  "title": "Harmony of the Law - Volume 3",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom06.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom06.xml",
+  "sha256": "de96d1361801c31a76db343b05fe227664184aeefeb365b895d1ecf3e7592ad6",
+  "author": "John Calvin",
+  "title": "Harmony of the Law - Volume 4",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom07.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom07.xml",
+  "sha256": "98657e5ee3b1564e7d16729a8fd4fc73b1f46439f02e750fdbe700488fc33879",
+  "author": "John Calvin",
+  "title": "Commentary on Joshua",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom08.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom08.xml",
+  "sha256": "d536c3aef54fbece4f8411ee9e76279333c97cd321ce1fc99241da17ea917586",
+  "author": "John Calvin",
+  "title": "Commentary on Psalms - Volume 1",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom09.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom09.xml",
+  "sha256": "ed4df1781f8f4fcc5c192adae0702a198f19176e2ae5e4790b34b5780971a591",
+  "author": "John Calvin",
+  "title": "Commentary on Psalms - Volume 2",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom10.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom10.xml",
+  "sha256": "7663f8e936be7b2f896a01e146ac30e03884f6edc04f3fc65d2b97bb51f99070",
+  "author": "John Calvin",
+  "title": "Commentary on Psalms - Volume 3",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom11.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom11.xml",
+  "sha256": "ba8b446e8df7599db0e8088704f5c108fab17a873f34df75f7449eb79b13d6ea",
+  "author": "John Calvin",
+  "title": "Commentary on Psalms - Volume 4",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom12.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom12.xml",
+  "sha256": "53e9f7cb53092c67c71ed3f6b0bf6f625f0fcdc4b4f4272327c8939fb9e4b3de",
+  "author": "John Calvin",
+  "title": "Commentary on Psalms - Volume 5",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom13.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom13.xml",
+  "sha256": "f87ca5809cf9d52d8a4dd90bca1453254f8d6518a1668f7af1418865cfd80043",
+  "author": "John Calvin",
+  "title": "Commentary on Isaiah - Volume 1",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom14.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom14.xml",
+  "sha256": "d4875806cb10179dd4ec51d38260c8d85150ac3272c38916858b06c25905c00d",
+  "author": "John Calvin",
+  "title": "Commentary on Isaiah - Volume 2",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom15.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom15.xml",
+  "sha256": "5470801c8e4f73adb79bc425d586298c79ec45ddb1f4ee69bebff0b2163a76dc",
+  "author": "John Calvin",
+  "title": "Commentary on Isaiah - Volume 3",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom16.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom16.xml",
+  "sha256": "14f5e0b5fb890e04a18d0907e3d9303d3bc7a5f91bc6958d13ee7fbe5dcb683c",
+  "author": "John Calvin",
+  "title": "Commentary on Isaiah - Volume 4",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom17.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom17.xml",
+  "sha256": "798e2868501737dbad1257ada4cc88415384bd0513dc89f5c3bd662108435b78",
+  "author": "John Calvin",
+  "title": "Commentary on Jeremiah and Lamentations - Volume 1",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom18.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom18.xml",
+  "sha256": "2c7989b0bef3b1d9b5a8d5c977eb409d1ba7f515643f4f01a52a7bc0bb3dd5f9",
+  "author": "John Calvin",
+  "title": "Commentary on Jeremiah and Lamentations - Volume 2",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom19.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom19.xml",
+  "sha256": "bdde519e98338ce70f1ebf26efc3040e57b716ef15ecb88af529095df0ae6249",
+  "author": "John Calvin",
+  "title": "Commentary on Jeremiah and Lamentations - Volume 3",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom20.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom20.xml",
+  "sha256": "1fb1279732e1ec3820a9458094b74074c4146c8bb0f72ad4b775fd9cad1a3b00",
+  "author": "John Calvin",
+  "title": "Commentary on Jeremiah and Lamentations - Volume 4",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom21.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom21.xml",
+  "sha256": "2cf559a316f8dd267805ea332e66c62300a45baf5c579bb105cd1ecc6fa8727b",
+  "author": "John Calvin",
+  "title": "Commentary on Jeremiah and Lamentations - Volume 5",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom22.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom22.xml",
+  "sha256": "e1f87bee30d0c44206811f55508b83e30df6b4738c665c3e3e473646bcd4a8a0",
+  "author": "John Calvin",
+  "title": "Commentary on Ezekiel - Volume 1",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom23.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom23.xml",
+  "sha256": "545b547bdaea2b48492da3530a4e369806c20dc734d13691014cac24e44970e9",
+  "author": "John Calvin",
+  "title": "Commentary on Ezekiel - Volume 2",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom24.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom24.xml",
+  "sha256": "852e065780ef1969630ce55d7310c8df1029ab4e303d3b7efbf05626b84a2496",
+  "author": "John Calvin",
+  "title": "Commentary on Daniel - Volume 1",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom25.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom25.xml",
+  "sha256": "a0d0e8a8afc1027bbd960a5ee6a6dfbefee08a5cb60fbcc74b1a1780bb0041e0",
+  "author": "John Calvin",
+  "title": "Commentary on Daniel - Volume 2",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom26.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom26.xml",
+  "sha256": "fa11e0f55eb5228fb048abc3a79c93c03d877604274bf7a137ed68149dcb4ee5",
+  "author": "John Calvin",
+  "title": "Commentary on Hosea",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom27.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom27.xml",
+  "sha256": "706711217a3b7e0bf3698bf855f5675371e41faf82bd6369874ff5051c94c171",
+  "author": "John Calvin",
+  "title": "Commentary on Joel, Amos, Obadiah",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom28.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom28.xml",
+  "sha256": "b88752f77e187112a3f920aa82e9aaa125f32765a9843daf3c94290f3dd44a67",
+  "author": "John Calvin",
+  "title": "Commentary on Jonah, Micah, Nahum",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom29.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom29.xml",
+  "sha256": "11295fba3e70f79968a46a1a499e7daef96d51e20552a517f1ae919d630d2054",
+  "author": "John Calvin",
+  "title": "Commentary on Habakkuk, Zephaniah, Haggai",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom30.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom30.xml",
+  "sha256": "90e826641081bd15d455a799da7f60574d4394d884de75d6f351ade0d1763ab8",
+  "author": "John Calvin",
+  "title": "Commentary on Zechariah, Malachi",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom31.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom31.xml",
+  "sha256": "4989da59aa4b29fd076d95bae451def22de137db54bd7c52eb070f544913b428",
+  "author": "John Calvin",
+  "title": "Commentary on Matthew, Mark, Luke - Volume 1",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom32.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom32.xml",
+  "sha256": "a6a0045ee9a75603a35142bdcfa2fdeac79a9d867ea32b1e16cbc47a8c0d6681",
+  "author": "John Calvin",
+  "title": "Commentary on Matthew, Mark, Luke - Volume 2",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom33.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom33.xml",
+  "sha256": "28cecf1fe7cdf9837f6760f8febb9bea5cee08ead5950596fa4dac1dfb4a98af",
+  "author": "John Calvin",
+  "title": "Commentary on Matthew, Mark, Luke - Volume 3",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom34.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom34.xml",
+  "sha256": "69f6362ccb18d6e09c8c4aae165179b8dc4838ae19b268b3a3787fb6ed37c39a",
+  "author": "John Calvin",
+  "title": "Commentary on John - Volume 1",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom35.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom35.xml",
+  "sha256": "d4681c28a63055fa04fcd4883f8f9acf0e2614086bdfe40c0fd303bf26ddd035",
+  "author": "John Calvin",
+  "title": "Commentary on John - Volume 2",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom36.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom36.xml",
+  "sha256": "b48725d5eb77240b1bc4e5918d7141387811e9e2916e19f210a3cc75e6886af1",
+  "author": "John Calvin",
+  "title": "Commentary on Acts - Volume 1",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom37.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom37.xml",
+  "sha256": "a1ca28543d1700c301dfb9e72e9fa8646febd1575e76ae0bc91ddb95a871bf34",
+  "author": "John Calvin",
+  "title": "Commentary on Acts - Volume 2",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom38.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom38.xml",
+  "sha256": "83f148d977bb0e02928d209dd4cb2b19ebea440dd9c5e85fe3e73131fb53289c",
+  "author": "John Calvin",
+  "title": "Commentary on Romans",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom39.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom39.xml",
+  "sha256": "176ef9aa57b3973664dcf65d4ca12c1b7b319e51e8df7c270d237d6ad1aed012",
+  "author": "John Calvin",
+  "title": "Commentary on Corinthians - Volume 1",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom40.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom40.xml",
+  "sha256": "62b7b8c27c058d259cc4dc63564970ead43d516beeb9225b83a01c6d02fa1db2",
+  "author": "John Calvin",
+  "title": "Commentary on Corinthians - Volume 2",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom41.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom41.xml",
+  "sha256": "fac8c754eb4291391a28e94f9e285c40f9a5dfc43326f63a3438f65f9aa9aefd",
+  "author": "John Calvin",
+  "title": "Commentary on Galatians and Ephesians",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom42.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom42.xml",
+  "sha256": "51096062bcf518040d5384f2597331b6e96dece4d0aaf2e5dda64c262dd921d2",
+  "author": "John Calvin",
+  "title": "Commentary on Philippians, Colossians, and Thessalonians",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom43.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom43.xml",
+  "sha256": "b5cdb241085c0eea44aa29388d88a53d2940ee0910cd43c39182f4a0c581528b",
+  "author": "John Calvin",
+  "title": "Commentary on Timothy, Titus, Philemon",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom44.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom44.xml",
+  "sha256": "b3bc9df38e418bc26ec525e01e9a4f59a41ca0b8f9c52ede49d880f0eac59827",
+  "author": "John Calvin",
+  "title": "Commentary on Hebrews",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-calcom45.xml",
+  "url": "https://www.ccel.org/ccel/calvin/calcom45.xml",
+  "sha256": "61ee8f73bf8a3f274bdf599c20631874a1070d489edf9fd659d572bfb20b1d1f",
+  "author": "John Calvin",
+  "title": "Commentaries on the Catholic Epistles",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-chr_life.xml",
+  "url": "https://www.ccel.org/ccel/calvin/chr_life.xml",
+  "sha256": "255e94c7e39e1df4924d894203a67eb2b5493d08956462599c450a5e3b9d4547",
+  "author": "John Calvin",
+  "title": "On the Christian Life",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-prayer.xml",
+  "url": "https://www.ccel.org/ccel/calvin/prayer.xml",
+  "sha256": "cb64e4ff71aa0b7d81ec7e9a6b7fe5e8e48d319f0869f7a44f8fa2c517bef941",
+  "author": "John Calvin",
+  "title": "Of Prayer—A Perpetual Exercise of Faith. The Daily Benefits Derived from It.",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "calvin-treatise_relics.xml",
+  "url": "https://www.ccel.org/ccel/calvin/treatise_relics.xml",
+  "sha256": "90c734adb13cecc3dbbf4ee5b97e6b929c126483ef2f394e0d564c27ef7ed0dd",
+  "author": "John Calvin",
+  "title": "A Treatise on Relics",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "hooker-just.xml",
+  "url": "https://www.ccel.org/ccel/hooker/just.xml",
+  "sha256": "083442c802d6b259359342599433ec3438e570e1de9124ce4bde53ab8e6e0ebb",
+  "author": "Richard Hooker",
+  "title": "A Learned Discourse on Justification",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "knox-prayer.xml",
+  "url": "https://www.ccel.org/ccel/knox/prayer.xml",
+  "sha256": "f61b68d10ab38abd11fce2ca67291897a67f4ac9457326e4c9b6246b5194c62b",
+  "author": "John Knox",
+  "title": "Treatise on Prayer",
+  "field": "reformed",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-anf01.xml",
+  "url": "https://www.ccel.org/ccel/schaff/anf01.xml",
+  "sha256": "8012ea0e35b497d2fbd783f9d4fd7b3a27d98c6dc66fd427b50d7312e6dd45af",
+  "author": "Church Fathers",
+  "title": "ANF01. The Apostolic Fathers with Justin Martyr and Irenaeus",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-anf02.xml",
+  "url": "https://www.ccel.org/ccel/schaff/anf02.xml",
+  "sha256": "99cb6b19b1cf7df49546ea73e3b313807ac6d7d84702c1209675a7c34456318a",
+  "author": "Church Fathers",
+  "title": "ANF02. Fathers of the Second Century: Hermas, Tatian, Athenagoras, Theophilus, and Clement of Alexandria (Entire)",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-anf03.xml",
+  "url": "https://www.ccel.org/ccel/schaff/anf03.xml",
+  "sha256": "a6eee75d691b7a3dfe045bb2998ad01c7f1b5c17d46ec58606678e7aeea82a35",
+  "author": "Church Fathers",
+  "title": "ANF03. Latin Christianity: Its Founder, Tertullian",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-anf04.xml",
+  "url": "https://www.ccel.org/ccel/schaff/anf04.xml",
+  "sha256": "240b26390c16fb0a7683b6ce6076e86f0d387c4e43fa88f079d9600f385acaf0",
+  "author": "Church Fathers",
+  "title": "ANF04. Fathers of the Third Century: Tertullian, Part Fourth; Minucius Felix; Commodian; Origen, Parts First and Second",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-anf05.xml",
+  "url": "https://www.ccel.org/ccel/schaff/anf05.xml",
+  "sha256": "a0623805b4c825198bf4542a4976c58f755808a531fb72b7cb481633ebb59744",
+  "author": "Church Fathers",
+  "title": "ANF05. Fathers of the Third Century: Hippolytus, Cyprian, Caius, Novatian, Appendix",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-anf06.xml",
+  "url": "https://www.ccel.org/ccel/schaff/anf06.xml",
+  "sha256": "620c7626c3ba4120d55bfaf569da947b3d10b440dc72b2239be3cf1985a13a07",
+  "author": "Church Fathers",
+  "title": "ANF06. Fathers of the Third Century: Gregory Thaumaturgus, Dionysius the Great, Julius Africanus, Anatolius, and Minor Writers, Methodius, Arnobius",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-anf07.xml",
+  "url": "https://www.ccel.org/ccel/schaff/anf07.xml",
+  "sha256": "2a06bbed738de15a688512d4f51c9f28b6543e33284cfa2c28d55632952e8d83",
+  "author": "Church Fathers",
+  "title": "ANF07. Fathers of the Third and Fourth Centuries: Lactantius, Venantius, Asterius, Victorinus, Dionysius, Apostolic Teaching and Constitutions, Homily, and Liturgies",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-anf08.xml",
+  "url": "https://www.ccel.org/ccel/schaff/anf08.xml",
+  "sha256": "2e18deb94f36104f63186b4247f01bc2610f76452b02d885341360664aba57fe",
+  "author": "Church Fathers",
+  "title": "ANF08. The Twelve Patriarchs, Excerpts and Epistles, The Clementia, Apocrypha, Decretals, Memoirs of Edessa and Syriac Documents, Remains of the First Age",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-anf09.xml",
+  "url": "https://www.ccel.org/ccel/schaff/anf09.xml",
+  "sha256": "6a3932956be998903672d451fc3a0901b5da8ebecce85273bb6513ae9d7df09f",
+  "author": "Church Fathers",
+  "title": "ANF09. The Gospel of Peter, The Diatessaron of Tatian, The Apocalypse of Peter, the Vision of Paul, The Apocalypse of the Virgin and Sedrach, The Testament of Abraham, The Acts of Xanthippe and Polyxena, The Narrative of Zosimus, The Apology of Aristides, The Epistles of Clement (complete text), Origen’s Commentary on John, Books 1–10, and Commentary on Matthew, Books 1, 2, and 10–14.",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-npnf101.xml",
+  "url": "https://www.ccel.org/ccel/schaff/npnf101.xml",
+  "sha256": "5a251ba0e3ef934821f3998ba1e3ab52ea40dae02ced15fbd36bb111fd81afc0",
+  "author": "Church Fathers",
+  "title": "NPNF1-01. The Confessions and Letters of St. Augustine, with a Sketch of his Life and Work",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-npnf102.xml",
+  "url": "https://www.ccel.org/ccel/schaff/npnf102.xml",
+  "sha256": "b8ca21dfa7d553681651f85197064b0fe52ae6c17e5e17252df9301536a4ae2a",
+  "author": "Church Fathers",
+  "title": "NPNF1-02. St. Augustine's City of God and Christian Doctrine",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-npnf103.xml",
+  "url": "https://www.ccel.org/ccel/schaff/npnf103.xml",
+  "sha256": "410f240f8105bb6097316a54a867fa5a4ae02c0d3d03606aefc2df71f5bfc455",
+  "author": "Church Fathers",
+  "title": "NPNF1-03. On the Holy Trinity; Doctrinal Treatises; Moral Treatises",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-npnf104.xml",
+  "url": "https://www.ccel.org/ccel/schaff/npnf104.xml",
+  "sha256": "978cdefc45de5bd5bce3aecb0f8e5bbd27129400f531c0c7b6dee88b17c677b9",
+  "author": "Church Fathers",
+  "title": "NPNF1-04. Augustine: The Writings Against the Manichaeans and Against the Donatists",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-npnf105.xml",
+  "url": "https://www.ccel.org/ccel/schaff/npnf105.xml",
+  "sha256": "224f0e6a188ddfe691c1433c8db9a883755a9f030b71fede644d4af6c18ee63f",
+  "author": "Church Fathers",
+  "title": "NPNF1-05. St. Augustine: Anti-Pelagian Writings",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-npnf106.xml",
+  "url": "https://www.ccel.org/ccel/schaff/npnf106.xml",
+  "sha256": "3710c6985a8dfc4e4ffafc461a7a8550db609b0506535453dac252f2aa55b604",
+  "author": "Church Fathers",
+  "title": "NPNF1-06. St. Augustine: Sermon on the Mount; Harmony of the Gospels; Homilies on the Gospels",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-npnf107.xml",
+  "url": "https://www.ccel.org/ccel/schaff/npnf107.xml",
+  "sha256": "75d52f4c31dde0959974256b3f5d84394b7b96fcd2883e78a3d32e0b66c5869a",
+  "author": "Church Fathers",
+  "title": "NPNF1-07. St. Augustine: Homilies on the Gospel of John; Homilies on the First Epistle of John; Soliloquies",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-npnf108.xml",
+  "url": "https://www.ccel.org/ccel/schaff/npnf108.xml",
+  "sha256": "87b60e90917e69f03c75955517fc996a0e6d22dc9862365b45c308e70e5bf784",
+  "author": "Church Fathers",
+  "title": "NPNF1-08. St. Augustine: Exposition on the Book of Psalms",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-npnf109.xml",
+  "url": "https://www.ccel.org/ccel/schaff/npnf109.xml",
+  "sha256": "6d0887393b4d197d7784cbea989aeb422d7e38f55711b4c4d4af85e3de680175",
+  "author": "Church Fathers",
+  "title": "NPNF1-09. St. Chrysostom: On the Priesthood; Ascetic Treatises; Select Homilies and Letters; Homilies on the Statutes",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-npnf110.xml",
+  "url": "https://www.ccel.org/ccel/schaff/npnf110.xml",
+  "sha256": "e110c98b1f444147bf7baf79e46e56ae6c6a1f0b2983e6fc52f2356fac7f858f",
+  "author": "Church Fathers",
+  "title": "NPNF1-10. St. Chrysostom: Homilies on the Gospel of Saint Matthew",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-npnf111.xml",
+  "url": "https://www.ccel.org/ccel/schaff/npnf111.xml",
+  "sha256": "46072a7fefb80b4b7ea68544b46c13fc1785bd29d99834fd2f867f8aa5e14f08",
+  "author": "Church Fathers",
+  "title": "NPNF1-11. Saint Chrysostom: Homilies on the Acts of the Apostles and the Epistle to the Romans",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-npnf112.xml",
+  "url": "https://www.ccel.org/ccel/schaff/npnf112.xml",
+  "sha256": "b8b345e060625cdf495e888322d88e922f66e686863e818a978204c5f564a4dd",
+  "author": "Church Fathers",
+  "title": "NPNF1-12. Saint Chrysostom: Homilies on the Epistles of Paul to the Corinthians",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-npnf113.xml",
+  "url": "https://www.ccel.org/ccel/schaff/npnf113.xml",
+  "sha256": "d62c7c82b262c738739090ffaf5473aa5a76dbadf62ebee0dccac8c4a7db4762",
+  "author": "Church Fathers",
+  "title": "NPNF1-13. Saint Chrysostom: Homilies on Galatians, Ephesians, Philippians, Colossians, Thessalonians, Timothy, Titus, and Philemon",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-npnf114.xml",
+  "url": "https://www.ccel.org/ccel/schaff/npnf114.xml",
+  "sha256": "b130406978fbceb7bcd0774b0e8b09905f35a020a2300c1baf02f314a2d5a70a",
+  "author": "Church Fathers",
+  "title": "NPNF1-14. Saint Chrysostom: Homilies on the Gospel of St. John and the Epistle to the Hebrews",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-npnf201.xml",
+  "url": "https://www.ccel.org/ccel/schaff/npnf201.xml",
+  "sha256": "da92679dcdd452c10dab212ee4168be1d37f89f758dae8301821a96d49a261c9",
+  "author": "Church Fathers",
+  "title": "NPNF2-01. Eusebius Pamphilius: Church History, Life of Constantine, Oration in Praise of Constantine",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-npnf202.xml",
+  "url": "https://www.ccel.org/ccel/schaff/npnf202.xml",
+  "sha256": "0139e8dcea6d40c3b1a5e046f3d45bdf6d1b30c503461d7f29f60309b4f2015c",
+  "author": "Church Fathers",
+  "title": "NPNF2-02. Socrates and Sozomenus Ecclesiastical Histories",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-npnf203.xml",
+  "url": "https://www.ccel.org/ccel/schaff/npnf203.xml",
+  "sha256": "f2683481bded09cf90369589dd40330e231c83e6dbd4cb1aec730c9b90f9ec3a",
+  "author": "Church Fathers",
+  "title": "NPNF2-03. Theodoret, Jerome, Gennadius, & Rufinus: Historical Writings",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-npnf204.xml",
+  "url": "https://www.ccel.org/ccel/schaff/npnf204.xml",
+  "sha256": "bd625a0fa4f5ddd4b2fa13fcee753de8832ea4b316625e0e06454beb81cfa652",
+  "author": "Church Fathers",
+  "title": "NPNF2-04. Athanasius: Select Works and Letters",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-npnf205.xml",
+  "url": "https://www.ccel.org/ccel/schaff/npnf205.xml",
+  "sha256": "43e87ed232457fd2d5862f72dd2d5d84fe1e8b69f4c3eec839bad04579327bf3",
+  "author": "Church Fathers",
+  "title": "NPNF2-05. Gregory of Nyssa: Dogmatic Treatises, Etc.",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-npnf206.xml",
+  "url": "https://www.ccel.org/ccel/schaff/npnf206.xml",
+  "sha256": "6bf37affb240f5a775995ab2353c00569b34990130c98649a358f30f37f41f8d",
+  "author": "Church Fathers",
+  "title": "NPNF2-06. Jerome: The Principal Works of St. Jerome",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-npnf207.xml",
+  "url": "https://www.ccel.org/ccel/schaff/npnf207.xml",
+  "sha256": "3ac73f4179c0b7d6e66e6fea04ae572e64c0e4a80e8fa38980b40366c8a13928",
+  "author": "Church Fathers",
+  "title": "NPNF2-07. Cyril of Jerusalem, Gregory Nazianzen",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-npnf208.xml",
+  "url": "https://www.ccel.org/ccel/schaff/npnf208.xml",
+  "sha256": "95cf3dafefccec80e0949a03c7f1f605da293302d0dc7a8bd62a4e711a0c5532",
+  "author": "Church Fathers",
+  "title": "NPNF2-08. Basil: Letters and Select Works",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-npnf209.xml",
+  "url": "https://www.ccel.org/ccel/schaff/npnf209.xml",
+  "sha256": "b07e2fac0851444a42d2bbd11d39eb7384c518f6fd79e64b7f7bdc404e8a3cc7",
+  "author": "Church Fathers",
+  "title": "NPNF2-09. Hilary of Poitiers, John of Damascus",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-npnf210.xml",
+  "url": "https://www.ccel.org/ccel/schaff/npnf210.xml",
+  "sha256": "c6f1a9d66653852d8b743c84a613c72c521dfb1b05602f0a2eff400c17665ee8",
+  "author": "Church Fathers",
+  "title": "NPNF2-10. Ambrose: Selected Works and Letters",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-npnf211.xml",
+  "url": "https://www.ccel.org/ccel/schaff/npnf211.xml",
+  "sha256": "4ca2fa69fc584c8a697884454a3d95453b044e7548b48ff44a1d95605741a5b2",
+  "author": "Church Fathers",
+  "title": "NPNF-211. Sulpitius Severus, Vincent of Lerins, John Cassian",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-npnf212.xml",
+  "url": "https://www.ccel.org/ccel/schaff/npnf212.xml",
+  "sha256": "f701b4ce5196bc5890e50adabce4900cd07b803f3221115a7cce526ae0a95570",
+  "author": "Church Fathers",
+  "title": "NPNF-212. Leo the Great, Gregory the Great",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-npnf213.xml",
+  "url": "https://www.ccel.org/ccel/schaff/npnf213.xml",
+  "sha256": "323ecfb6470854de378fdf47375b2e15b108e72559bbe3167da9c37500bbf2ae",
+  "author": "Church Fathers",
+  "title": "NPNF-213. Gregory the Great (II), Ephraim Syrus, Aphrahat",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "schaff-npnf214.xml",
+  "url": "https://www.ccel.org/ccel/schaff/npnf214.xml",
+  "sha256": "4ae3cb29edcb7b8e58bb9246049243c464b6839f88f6730f98b80122770b9bb4",
+  "author": "Church Fathers",
+  "title": "NPNF2-14. The Seven Ecumenical Councils",
+  "field": "patristics",
+  "kind": "thml"
+ },
+ {
+  "file": "Aristotle-athenian_const.txt",
+  "url": "https://classics.mit.edu/Aristotle/athenian_const.mb.txt",
+  "sha256": "89b78986fe8c0fce8903f681c41fded7e8c41d1e8aad17c3e12696e76ea2617a",
+  "author": "Aristotle",
+  "title": "The Athenian Constitution",
+  "field": "philosophy",
+  "kind": "classics"
+ },
+ {
+  "file": "Aristotle-categories.txt",
+  "url": "https://classics.mit.edu/Aristotle/categories.mb.txt",
+  "sha256": "5e5e219d3b9244006f05c22c54a903541bd7ac6afe30c23ca26d963ec2e9177e",
+  "author": "Aristotle",
+  "title": "Categories",
+  "field": "philosophy",
+  "kind": "classics"
+ },
+ {
+  "file": "Aristotle-dreams.txt",
+  "url": "https://classics.mit.edu/Aristotle/dreams.1b.txt",
+  "sha256": "b52954c0fd4d72a56a04126e8faf34c6b2efd0c3fb517c0ed5e6fbd54dd586c8",
+  "author": "Aristotle",
+  "title": "On Dreams",
+  "field": "philosophy",
+  "kind": "classics"
+ },
+ {
+  "file": "Aristotle-gait_anim.txt",
+  "url": "https://classics.mit.edu/Aristotle/gait_anim.1b.txt",
+  "sha256": "2d0f0dc244cbc05e537dae1cfaf35d09eab156356ff9a33b7f48d0db87b47307",
+  "author": "Aristotle",
+  "title": "On the Gait of Animals",
+  "field": "philosophy",
+  "kind": "classics"
+ },
+ {
+  "file": "Aristotle-gener_corr.txt",
+  "url": "https://classics.mit.edu/Aristotle/gener_corr.mb.txt",
+  "sha256": "0e3bcde152c00a979ee2dcf90c7373ed98489647fe0ec7cef8d304a2d9a9426d",
+  "author": "Aristotle",
+  "title": "On Generation and Corruption",
+  "field": "philosophy",
+  "kind": "classics"
+ },
+ {
+  "file": "Aristotle-heavens.txt",
+  "url": "https://classics.mit.edu/Aristotle/heavens.mb.txt",
+  "sha256": "accf0a813b2682051ddd6d7ef8bda8126d36e74baa36e9d140e7a6279dbfb67e",
+  "author": "Aristotle",
+  "title": "On the Heavens",
+  "field": "philosophy",
+  "kind": "classics"
+ },
+ {
+  "file": "Aristotle-history_anim.txt",
+  "url": "https://classics.mit.edu/Aristotle/history_anim.mb.txt",
+  "sha256": "7f46db9c09c3ced21760f297a86aa8b94bf8f0a370a3b3ae518da138a799913f",
+  "author": "Aristotle",
+  "title": "The History of Animals",
+  "field": "philosophy",
+  "kind": "classics"
+ },
+ {
+  "file": "Aristotle-interpretation.txt",
+  "url": "https://classics.mit.edu/Aristotle/interpretation.mb.txt",
+  "sha256": "f849b33d3b60319254737d7745dcce12e82e9c7a1a7eb14efa2b2efa6e9ca6f1",
+  "author": "Aristotle",
+  "title": "On Interpretation",
+  "field": "philosophy",
+  "kind": "classics"
+ },
+ {
+  "file": "Aristotle-longev_short.txt",
+  "url": "https://classics.mit.edu/Aristotle/longev_short.1b.txt",
+  "sha256": "3bba800ebc286ace5093131fe580ca1384a1d0fa342195ddc24c79d1e4de5015",
+  "author": "Aristotle",
+  "title": "On Longevity and Shortness of Life",
+  "field": "philosophy",
+  "kind": "classics"
+ },
+ {
+  "file": "Aristotle-memory.txt",
+  "url": "https://classics.mit.edu/Aristotle/memory.1b.txt",
+  "sha256": "810634c742a3ce75ede071eef9394a15bd0b5ba9dcc666be29480bd992690b59",
+  "author": "Aristotle",
+  "title": "On Memory and Reminiscence",
+  "field": "philosophy",
+  "kind": "classics"
+ },
+ {
+  "file": "Aristotle-metaphysics.txt",
+  "url": "https://classics.mit.edu/Aristotle/metaphysics.mb.txt",
+  "sha256": "35f509905b809b7671f6704706188252a509b3b93928a695aab18e287cf78f22",
+  "author": "Aristotle",
+  "title": "Metaphysics",
+  "field": "philosophy",
+  "kind": "classics"
+ },
+ {
+  "file": "Aristotle-meteorology.txt",
+  "url": "https://classics.mit.edu/Aristotle/meteorology.mb.txt",
+  "sha256": "253398f52988ff5f9c5885d6267d0a6d345df8cf072e1c1733da32b765a1ec69",
+  "author": "Aristotle",
+  "title": "Meteorology",
+  "field": "philosophy",
+  "kind": "classics"
+ },
+ {
+  "file": "Aristotle-motion_animals.txt",
+  "url": "https://classics.mit.edu/Aristotle/motion_animals.1b.txt",
+  "sha256": "f5872413c62cc9ac0756e390a90ac51beb34354e2e887c22bd811c159522bcda",
+  "author": "Aristotle",
+  "title": "On the Motion of Animals",
+  "field": "philosophy",
+  "kind": "classics"
+ },
+ {
+  "file": "Aristotle-nicomachaen.txt",
+  "url": "https://classics.mit.edu/Aristotle/nicomachaen.mb.txt",
+  "sha256": "1a678e07dcba229719ac4052d4da650a9e5c83c61f589478b9f88a5e49690b7e",
+  "author": "Aristotle",
+  "title": "Nicomachean Ethics",
+  "field": "philosophy",
+  "kind": "classics"
+ },
+ {
+  "file": "Aristotle-parts_animals.txt",
+  "url": "https://classics.mit.edu/Aristotle/parts_animals.mb.txt",
+  "sha256": "ab1126f1edc5cb07da59a402c9f7b4771c186fe7bac5be28ce18637dcf7897bb",
+  "author": "Aristotle",
+  "title": "On the Parts of Animals",
+  "field": "philosophy",
+  "kind": "classics"
+ },
+ {
+  "file": "Aristotle-physics.txt",
+  "url": "https://classics.mit.edu/Aristotle/physics.mb.txt",
+  "sha256": "0760bc2fec07afefd233a01b4d3590cd9b99d760f5a7efcbd50e230af5bf8fc4",
+  "author": "Aristotle",
+  "title": "Physics",
+  "field": "philosophy",
+  "kind": "classics"
+ },
+ {
+  "file": "Aristotle-poetics.txt",
+  "url": "https://classics.mit.edu/Aristotle/poetics.mb.txt",
+  "sha256": "6555b9c3b19f23b3c9404d9a458fc039d8e4e5e6ef627618baab56f083963ad6",
+  "author": "Aristotle",
+  "title": "Poetics",
+  "field": "philosophy",
+  "kind": "classics"
+ },
+ {
+  "file": "Aristotle-posterior.txt",
+  "url": "https://classics.mit.edu/Aristotle/posterior.mb.txt",
+  "sha256": "e9911818d894dc066ac496453315b99c6bebe02aa69610dc752db3f2492e2a49",
+  "author": "Aristotle",
+  "title": "Posterior Analytics",
+  "field": "philosophy",
+  "kind": "classics"
+ },
+ {
+  "file": "Aristotle-prior.txt",
+  "url": "https://classics.mit.edu/Aristotle/prior.mb.txt",
+  "sha256": "28cfd2ee623c4c4bca3a486ec5bc2346db42954c6cadcc6e2ccad1dbda1d1701",
+  "author": "Aristotle",
+  "title": "Prior Analytics",
+  "field": "philosophy",
+  "kind": "classics"
+ },
+ {
+  "file": "Aristotle-prophesying.txt",
+  "url": "https://classics.mit.edu/Aristotle/prophesying.1b.txt",
+  "sha256": "c29bc5472069f79ba9b192dfed12257cfffad1ff241fdc30de0ae9b1e5fb95ea",
+  "author": "Aristotle",
+  "title": "On Prophesying by Dreams",
+  "field": "philosophy",
+  "kind": "classics"
+ },
+ {
+  "file": "Aristotle-rhetoric.txt",
+  "url": "https://classics.mit.edu/Aristotle/rhetoric.mb.txt",
+  "sha256": "e6a0cdc29892fb6df880cfaa6d27bd3bf7e286592d64dc50ce3b16c6b4832fe5",
+  "author": "Aristotle",
+  "title": "Rhetoric",
+  "field": "philosophy",
+  "kind": "classics"
+ },
+ {
+  "file": "Aristotle-sense.txt",
+  "url": "https://classics.mit.edu/Aristotle/sense.mb.txt",
+  "sha256": "7bde56b23c8bf781b6b14486bc22268238903a7317a598ffa69049b74f77129a",
+  "author": "Aristotle",
+  "title": "On Sense and the Sensible",
+  "field": "philosophy",
+  "kind": "classics"
+ },
+ {
+  "file": "Aristotle-sleep.txt",
+  "url": "https://classics.mit.edu/Aristotle/sleep.1b.txt",
+  "sha256": "6c646ce9bc49e62229e8dba9eb7cccf3a68d3608de4190c9038327864431b95b",
+  "author": "Aristotle",
+  "title": "On Sleep and Sleeplessness",
+  "field": "philosophy",
+  "kind": "classics"
+ },
+ {
+  "file": "Aristotle-sophist_refut.txt",
+  "url": "https://classics.mit.edu/Aristotle/sophist_refut.mb.txt",
+  "sha256": "d4708842c9d61156d4fe6ca39d1d7bdaa2f77e3f003c521f2ffabbbb2b23f6e3",
+  "author": "Aristotle",
+  "title": "On Sophistical Refutations",
+  "field": "philosophy",
+  "kind": "classics"
+ },
+ {
+  "file": "Aristotle-soul.txt",
+  "url": "https://classics.mit.edu/Aristotle/soul.mb.txt",
+  "sha256": "77350984c82f56a7dfe0b872b99208b9817e9cc4ca13510b81fc1b882d8862df",
+  "author": "Aristotle",
+  "title": "On the Soul",
+  "field": "philosophy",
+  "kind": "classics"
+ },
+ {
+  "file": "Aristotle-topics.txt",
+  "url": "https://classics.mit.edu/Aristotle/topics.mb.txt",
+  "sha256": "1189687fa961f6926bd7fa4190ff11ffae4cca1fe7a35351377b01d502c0b854",
+  "author": "Aristotle",
+  "title": "Topics",
+  "field": "philosophy",
+  "kind": "classics"
+ },
+ {
+  "file": "Aristotle-youth_old.txt",
+  "url": "https://classics.mit.edu/Aristotle/youth_old.mb.txt",
+  "sha256": "356c8e934d7c97945b800224f025d7fc620c277a715a96b75c54569781685b8c",
+  "author": "Aristotle",
+  "title": "On Youth and Old Age, On Life and Death, On Breathing",
+  "field": "philosophy",
+  "kind": "classics"
+ },
+ {
+  "file": "Plato-seventh_letter.txt",
+  "url": "https://classics.mit.edu/Plato/seventh_letter.1b.txt",
+  "sha256": "12e664964937af5bf6758de157543669674ab72a0798a5d9d119f85aa74cb678",
+  "author": "Plato",
+  "title": "The Seventh Letter",
+  "field": "philosophy",
+  "kind": "classics"
+ },
+ {
+  "file": "pg6762.txt",
+  "url": "https://www.gutenberg.org/cache/epub/6762/pg6762.txt",
+  "sha256": "4b5f5d1bc2859780ba5954f5e98b5a8ebf0a0945ace77c861d5b164454155e9f",
+  "author": "Aristotle",
+  "title": "Politics",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "pg1497.txt",
+  "url": "https://www.gutenberg.org/cache/epub/1497/pg1497.txt",
+  "sha256": "3d2e397122881d7737a48fb80e71cddf4c78cda54ceac7e0905fe945dfab48fd",
+  "author": "Plato",
+  "title": "The Republic",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "pg1571.txt",
+  "url": "https://www.gutenberg.org/cache/epub/1571/pg1571.txt",
+  "sha256": "4aad577c3e6f97fd30458026417a3ff0cd7569889e2d4fc1aa93bb331ee25e76",
+  "author": "Plato",
+  "title": "Critias",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "pg1572.txt",
+  "url": "https://www.gutenberg.org/cache/epub/1572/pg1572.txt",
+  "sha256": "4f839b423198a80be946aeb7d4b0baef30862d12702a6026b2479be9718342d9",
+  "author": "Plato",
+  "title": "Timaeus",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "pg1579.txt",
+  "url": "https://www.gutenberg.org/cache/epub/1579/pg1579.txt",
+  "sha256": "6ad2d81332ba07cf1e55418baf0fb963548a65e9f7c30c21848dc8fe22d70646",
+  "author": "Plato",
+  "title": "Lysis",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "pg1580.txt",
+  "url": "https://www.gutenberg.org/cache/epub/1580/pg1580.txt",
+  "sha256": "215ae680ac0086f18009b563663812046b03f5c04d87f9a76cf896df5127faa9",
+  "author": "Plato",
+  "title": "Charmides",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "pg1584.txt",
+  "url": "https://www.gutenberg.org/cache/epub/1584/pg1584.txt",
+  "sha256": "d3205813ac313991c998bbe84a39f4d115641c5ac880a8562b933f1a87c19417",
+  "author": "Plato",
+  "title": "Laches",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "pg1591.txt",
+  "url": "https://www.gutenberg.org/cache/epub/1591/pg1591.txt",
+  "sha256": "7eb0299f5b11d13cb96ed1a1822c12c83f627c2488648d2013ac2e81eb5ab3ea",
+  "author": "Plato",
+  "title": "Protagoras",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "pg1598.txt",
+  "url": "https://www.gutenberg.org/cache/epub/1598/pg1598.txt",
+  "sha256": "38ea17250f158dfe4ec0398ebde239d4e2b5a47f98ed8616acf60441b0b68556",
+  "author": "Plato",
+  "title": "Euthydemus",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "pg1600.txt",
+  "url": "https://www.gutenberg.org/cache/epub/1600/pg1600.txt",
+  "sha256": "8b5c599ea734ff0f5e8d83f399dead8c796800897b107c8d53fa909f74a05d6f",
+  "author": "Plato",
+  "title": "Symposium",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "pg1616.txt",
+  "url": "https://www.gutenberg.org/cache/epub/1616/pg1616.txt",
+  "sha256": "e5fe819c38e449ac686945b92aca54f3d4917e04ab1d47c576c54c9072e40acc",
+  "author": "Plato",
+  "title": "Cratylus",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "pg1635.txt",
+  "url": "https://www.gutenberg.org/cache/epub/1635/pg1635.txt",
+  "sha256": "a432c98e3a8b3e2e461522dd01b41b904de1e03d55caad50f2f80b8880a13895",
+  "author": "Plato",
+  "title": "Ion",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "pg1636.txt",
+  "url": "https://www.gutenberg.org/cache/epub/1636/pg1636.txt",
+  "sha256": "ce41cbe9eb5750163ef9084d253d7786d13c24968ae7f5079be3abda53114734",
+  "author": "Plato",
+  "title": "Phaedrus",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "pg1642.txt",
+  "url": "https://www.gutenberg.org/cache/epub/1642/pg1642.txt",
+  "sha256": "8b00a7a1caa91a58c7b64e50b9322fa0089f34ca9e5938fd9b8216df868f5849",
+  "author": "Plato",
+  "title": "Euthyphro",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "pg1643.txt",
+  "url": "https://www.gutenberg.org/cache/epub/1643/pg1643.txt",
+  "sha256": "b8cd2549571ca710684b781462ab0a0d141da485b982c55d63a399a35b12cbfb",
+  "author": "Plato",
+  "title": "Meno",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "pg1656.txt",
+  "url": "https://www.gutenberg.org/cache/epub/1656/pg1656.txt",
+  "sha256": "f4cc548bd8c8b59e14effdbaab9df97f29bd48f317a466fe8c3c63ad288b964c",
+  "author": "Plato",
+  "title": "Apology",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "pg1657.txt",
+  "url": "https://www.gutenberg.org/cache/epub/1657/pg1657.txt",
+  "sha256": "8f7e8c4cdb7ad512603f9359d5e7ce5c3aa281f7c83a07ac08c07bad90f9faae",
+  "author": "Plato",
+  "title": "Crito",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "pg1658.txt",
+  "url": "https://www.gutenberg.org/cache/epub/1658/pg1658.txt",
+  "sha256": "164533dde5628e7cd2e51442c29367a132fc470271f0d7e77a2ef06170a008ca",
+  "author": "Plato",
+  "title": "Phaedo",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "pg1672.txt",
+  "url": "https://www.gutenberg.org/cache/epub/1672/pg1672.txt",
+  "sha256": "379f2abb140332a49d5f86fd78f008f47de0e4fecb53a0a42b2b4cf6bfa4c133",
+  "author": "Plato",
+  "title": "Gorgias",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "pg1673.txt",
+  "url": "https://www.gutenberg.org/cache/epub/1673/pg1673.txt",
+  "sha256": "52df684dd14fa9f30fd616423defbfb9695b4c865253d78caab21007d5bd2525",
+  "author": "Plato",
+  "title": "Lesser Hippias (disputed)",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "pg1676.txt",
+  "url": "https://www.gutenberg.org/cache/epub/1676/pg1676.txt",
+  "sha256": "ec76b1c61c6d915ff125478627380c8a4124a8553bcc54048b20b862ca9b6457",
+  "author": "Plato",
+  "title": "Alcibiades I (disputed)",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "pg1677.txt",
+  "url": "https://www.gutenberg.org/cache/epub/1677/pg1677.txt",
+  "sha256": "c72e47d6df19a85d97f0f32323195ee8d12a7a74496dbaa1bfc80a3f63005f93",
+  "author": "Plato",
+  "title": "Alcibiades II (disputed)",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "pg1681.txt",
+  "url": "https://www.gutenberg.org/cache/epub/1681/pg1681.txt",
+  "sha256": "59b9570ce14b98008b724beb7ba2f2366eb3ceb369666f2f20a36882f75820bf",
+  "author": "Plato",
+  "title": "Eryxias (disputed)",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "pg1682.txt",
+  "url": "https://www.gutenberg.org/cache/epub/1682/pg1682.txt",
+  "sha256": "1a34580bfcb9aec8c9badf3f3812fffef65310a7950b3781a436733246339690",
+  "author": "Plato",
+  "title": "Menexenus",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "pg1687.txt",
+  "url": "https://www.gutenberg.org/cache/epub/1687/pg1687.txt",
+  "sha256": "6a87d9c6c9e6526cee0bd0f70eacf1a5a9b3255936137b2029789977869bfd32",
+  "author": "Plato",
+  "title": "Parmenides",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "pg1726.txt",
+  "url": "https://www.gutenberg.org/cache/epub/1726/pg1726.txt",
+  "sha256": "3d819c9137f018f31993ea6c340847e73a2e70db665fad5af12d841bcd50dfa8",
+  "author": "Plato",
+  "title": "Theaetetus",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "pg1735.txt",
+  "url": "https://www.gutenberg.org/cache/epub/1735/pg1735.txt",
+  "sha256": "bd88e451d82d3e519c04ced512d006e51a2076ac0f1a99b1b11cb9b7b28dd1e3",
+  "author": "Plato",
+  "title": "Sophist",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "pg1738.txt",
+  "url": "https://www.gutenberg.org/cache/epub/1738/pg1738.txt",
+  "sha256": "171c09697bde2a26ad7cd4775929e780b0bc218ea47c4b4755cabe437610d3f4",
+  "author": "Plato",
+  "title": "Statesman",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "pg1744.txt",
+  "url": "https://www.gutenberg.org/cache/epub/1744/pg1744.txt",
+  "sha256": "f224a1bdbb919332313d0ffd81341cc580537fa1f05ed70b6dcac7217790149a",
+  "author": "Plato",
+  "title": "Philebus",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "pg1750.txt",
+  "url": "https://www.gutenberg.org/cache/epub/1750/pg1750.txt",
+  "sha256": "9a6ea73161956a622d0aba13d70b82c076feed7d37d257d26e458671b26dc8c9",
+  "author": "Plato",
+  "title": "Laws",
+  "field": "philosophy",
+  "kind": "gutenberg"
+ },
+ {
+  "file": "archive.zip",
+  "url": "https://codeload.github.com/lb42/KJV_1611/zip/c62d87f7945403bcd2df4712ecaa83246ed9930d",
+  "sha256": "692fe44b1768851ae9ec41d0b87d1270df4a83878d8a4cb75064e75c20b81362",
+  "author": "King James Bible",
+  "title": "1611",
+  "field": "scripture",
+  "kind": "tei"
+ },
+ {
+  "file": "creation_and_govt.pdf",
+  "url": "https://www.mcgill.ca/religiousstudies/files/religiousstudies/creation_and_govt.pdf",
+  "sha256": "be4866a79d30586b8e8e824c61bf909ac036b795ad9974a45c6687c5c03f4741",
+  "author": "W. J. Torrance Kirby",
+  "title": "Creation and Government",
+  "field": "reformed",
+  "kind": "personal"
+ },
+ {
+  "file": "hooker_neoplatonic_logic_1998.pdf",
+  "url": "https://www.mcgill.ca/religiousstudies/files/religiousstudies/hooker_neoplatonic_logic_1998.pdf",
+  "sha256": "1f5768f17a242c6ec91b9fffa08fe0d34f7dffe2bac0fd8d0dbf4f8eaf35da91",
+  "author": "W. J. Torrance Kirby",
+  "title": "The Neoplatonic Logic of Richard Hooker’s Generic Division of Law",
+  "field": "reformed",
+  "kind": "personal"
+ },
+ {
+  "file": "hooker_on_natural_law_scj_1999.pdf",
+  "url": "https://www.mcgill.ca/religiousstudies/files/religiousstudies/hooker_on_natural_law_scj_1999.pdf",
+  "sha256": "f3df3d32ba87665baa7e90564ce78510e5889a77dd77795f10160ecc8db2b04a",
+  "author": "W. J. Torrance Kirby",
+  "title": "Richard Hooker’s Theory of Natural Law in the Context of Reformation Theology",
+  "field": "reformed",
+  "kind": "personal"
+ },
+ {
+  "file": "ot1.pdf",
+  "url": "https://reformedseminary.org/manuscripts/KingdomCovenantsAndCanonOfTheOldTestament.Lesson1.Manuscript.English.pdf",
+  "sha256": "2c2785dbbe38e0791c9fa1a7b01f72308914a0b8fdfc336c3798f67fec214c28",
+  "author": "Third Millennium Ministries",
+  "title": "Kingdom, Covenants and Canon of the Old Testament lesson 1",
+  "field": "reformed",
+  "kind": "personal"
+ },
+ {
+  "file": "ot2.pdf",
+  "url": "https://reformedseminary.org/manuscripts/KingdomCovenantsAndCanonOfTheOldTestament.Lesson2.Manuscript.English.pdf",
+  "sha256": "3b283eb3fed5c50f5ba3801601226e163dbb97f7c32632b1ca59b8d8a4437c9e",
+  "author": "Third Millennium Ministries",
+  "title": "Kingdom, Covenants and Canon of the Old Testament lesson 2",
+  "field": "reformed",
+  "kind": "personal"
+ },
+ {
+  "file": "ot3.pdf",
+  "url": "https://reformedseminary.org/manuscripts/KingdomCovenantsAndCanonOfTheOldTestament.Lesson3.Manuscript.English.pdf",
+  "sha256": "c0f80be602bade50c63da7a6c579b3a88e45ad9ef1e812782fac7e6f66a869bd",
+  "author": "Third Millennium Ministries",
+  "title": "Kingdom, Covenants and Canon of the Old Testament lesson 3",
+  "field": "reformed",
+  "kind": "personal"
+ },
+ {
+  "file": "ot4.pdf",
+  "url": "https://reformedseminary.org/manuscripts/KingdomCovenantsAndCanonOfTheOldTestament.Lesson4.Manuscript.English.pdf",
+  "sha256": "53a03d55c4b319785a37778f974f2cacbae1aec1d269302cd8d91e54fd587cba",
+  "author": "Third Millennium Ministries",
+  "title": "Kingdom, Covenants and Canon of the Old Testament lesson 4",
+  "field": "reformed",
+  "kind": "personal"
+ },
+ {
+  "file": "scripture1.pdf",
+  "url": "https://reformedseminary.org/manuscripts/HeGaveUsScriptureFoundationsOfInterpretation.Lesson1.Manuscript.English.pdf",
+  "sha256": "0aed13b6579fb1b3da137692c233d293ef8cbef63f26ce1851218a173c9dee2a",
+  "author": "Third Millennium Ministries",
+  "title": "He Gave Us Scripture lesson 1",
+  "field": "reformed",
+  "kind": "personal"
+ },
+ {
+  "file": "scripture2.pdf",
+  "url": "https://reformedseminary.org/manuscripts/HeGaveUsScriptureFoundationsOfInterpretation.Lesson2.Manuscript.English.pdf",
+  "sha256": "0a7acbb9089bab6702bb36755d762f22a6d36b8be1248ac1b0e13d8d3409f642",
+  "author": "Third Millennium Ministries",
+  "title": "He Gave Us Scripture lesson 2",
+  "field": "reformed",
+  "kind": "personal"
+ },
+ {
+  "file": "scripture3.pdf",
+  "url": "https://reformedseminary.org/manuscripts/HeGaveUsScriptureFoundationsOfInterpretation.Lesson3.Manuscript.English.pdf",
+  "sha256": "fa19d17e3ab643b9e8260deab9d2e0660b8b578f20066fed37a7e1337d4cd4f5",
+  "author": "Third Millennium Ministries",
+  "title": "He Gave Us Scripture lesson 3",
+  "field": "reformed",
+  "kind": "personal"
+ },
+ {
+  "file": "scripture4.pdf",
+  "url": "https://reformedseminary.org/manuscripts/HeGaveUsScriptureFoundationsOfInterpretation.Lesson4.Manuscript.English.pdf",
+  "sha256": "664efb6c289129d653e95ee12a5e50957fbbc6bcc8f0ab1ab4e58a2f5954af11",
+  "author": "Third Millennium Ministries",
+  "title": "He Gave Us Scripture lesson 4",
+  "field": "reformed",
+  "kind": "personal"
+ },
+ {
+  "file": "scripture5.pdf",
+  "url": "https://reformedseminary.org/manuscripts/HeGaveUsScriptureFoundationsOfInterpretation.Lesson5.Manuscript.English.pdf",
+  "sha256": "4d56d3c43d30beec7614961c7078707c5f87fc7219003ef2bfd896aeb8a320cc",
+  "author": "Third Millennium Ministries",
+  "title": "He Gave Us Scripture lesson 5",
+  "field": "reformed",
+  "kind": "personal"
+ },
+ {
+  "file": "scripture6.pdf",
+  "url": "https://reformedseminary.org/manuscripts/HeGaveUsScriptureFoundationsOfInterpretation.Lesson6.Manuscript.English.pdf",
+  "sha256": "18c3f201fe221bcaece824724b9889e53dbd77d4f678f22c6b35586e61e4eb4f",
+  "author": "Third Millennium Ministries",
+  "title": "He Gave Us Scripture lesson 6",
+  "field": "reformed",
+  "kind": "personal"
+ },
+ {
+  "file": "scripture7.pdf",
+  "url": "https://reformedseminary.org/manuscripts/HeGaveUsScriptureFoundationsOfInterpretation.Lesson7.Manuscript.English.pdf",
+  "sha256": "900a8a0ea260067c61ad1a9fbc52a5eb16dd419ed372e909d2302ea707b1c0ae",
+  "author": "Third Millennium Ministries",
+  "title": "He Gave Us Scripture lesson 7",
+  "field": "reformed",
+  "kind": "personal"
+ },
+ {
+  "file": "scripture8.pdf",
+  "url": "https://reformedseminary.org/manuscripts/HeGaveUsScriptureFoundationsOfInterpretation.Lesson8.Manuscript.English.pdf",
+  "sha256": "4422167672a1b427fee80c8e8d38c13b4b64fc3b2184bbe1a3edbcf57cd1f587",
+  "author": "Third Millennium Ministries",
+  "title": "He Gave Us Scripture lesson 8",
+  "field": "reformed",
+  "kind": "personal"
+ },
+ {
+  "file": "scripture9.pdf",
+  "url": "https://reformedseminary.org/manuscripts/HeGaveUsScriptureFoundationsOfInterpretation.Lesson9.Manuscript.English.pdf",
+  "sha256": "d1d5a1aa53abdc55bcb97e54981e9ffabe4cf68a57d832a890ca985d2c99e076",
+  "author": "Third Millennium Ministries",
+  "title": "He Gave Us Scripture lesson 9",
+  "field": "reformed",
+  "kind": "personal"
+ },
+ {
+  "file": "scripture10.pdf",
+  "url": "https://reformedseminary.org/manuscripts/HeGaveUsScriptureFoundationsOfInterpretation.Lesson10.Manuscript.English.pdf",
+  "sha256": "1f9af0dcd9f2875ce62c331c20ae9fc424aa541af0d9cf33593ebbd4777e00e8",
+  "author": "Third Millennium Ministries",
+  "title": "He Gave Us Scripture lesson 10",
+  "field": "reformed",
+  "kind": "personal"
+ },
+ {
+  "file": "scripture11.pdf",
+  "url": "https://reformedseminary.org/manuscripts/HeGaveUsScriptureFoundationsOfInterpretation.Lesson11.Manuscript.English.pdf",
+  "sha256": "d14b3944c27b82cfe4d67f3278585cc892a3f00dee220e272712aed3e4c6593a",
+  "author": "Third Millennium Ministries",
+  "title": "He Gave Us Scripture lesson 11",
+  "field": "reformed",
+  "kind": "personal"
+ },
+ {
+  "file": "paul1.pdf",
+  "url": "https://reformedseminary.org/manuscripts/TheHeartOfPaulsTheology.Lesson1.Manuscript.English.pdf",
+  "sha256": "6adf6b50026a23c5b4b3b10e919b9962a9bea144a04033a7494c2919cabeb555",
+  "author": "Third Millennium Ministries",
+  "title": "The Heart of Paul’s Theology lesson 1",
+  "field": "reformed",
+  "kind": "personal"
+ },
+ {
+  "file": "paul2.pdf",
+  "url": "https://reformedseminary.org/manuscripts/TheHeartOfPaulsTheology.Lesson2.Manuscript.English.pdf",
+  "sha256": "a67606a6ffedacdb4fd19f66961c77633f910198d09a53ca5ba9f90f3b015861",
+  "author": "Third Millennium Ministries",
+  "title": "The Heart of Paul’s Theology lesson 2",
+  "field": "reformed",
+  "kind": "personal"
+ },
+ {
+  "file": "paul3.pdf",
+  "url": "https://reformedseminary.org/manuscripts/TheHeartOfPaulsTheology.Lesson3.Manuscript.English.pdf",
+  "sha256": "6c17f43abc5e4e1133264eab36f059d1ce3fa9a1671c8029c6b53a09ab6354bc",
+  "author": "Third Millennium Ministries",
+  "title": "The Heart of Paul’s Theology lesson 3",
+  "field": "reformed",
+  "kind": "personal"
+ },
+ {
+  "file": "paul4.pdf",
+  "url": "https://reformedseminary.org/manuscripts/TheHeartOfPaulsTheology.Lesson4.Manuscript.English.pdf",
+  "sha256": "2d3b857919eaaf080defb62935dbd332d3658b15b6a6db03056a259e749b9c36",
+  "author": "Third Millennium Ministries",
+  "title": "The Heart of Paul’s Theology lesson 4",
+  "field": "reformed",
+  "kind": "personal"
+ },
+ {
+  "file": "vol1.pdf",
+  "url": "https://oll-resources.s3.us-east-2.amazonaws.com/oll3/store/titles/921/Hooker_0172-01_EBk_v6.0.pdf",
+  "sha256": "cc6874fd24c1d86ffb73b2a10a2e8f616827b831ccf5c4532b7fb63aa145856d",
+  "author": "Richard Hooker",
+  "title": "The Works of Richard Hooker, volume 1 (Oxford, 1888)",
+  "field": "reformed",
+  "kind": "hooker"
+ },
+ {
+  "file": "vol2.pdf",
+  "url": "https://oll-resources.s3.us-east-2.amazonaws.com/oll3/store/titles/922/Hooker_0172-02_EBk_v6.0.pdf",
+  "sha256": "07f9c24d6a99498e53eeb9abfe28273ba1e8be9c93b21ef04b3710d76226968c",
+  "author": "Richard Hooker",
+  "title": "The Works of Richard Hooker, volume 2 (Oxford, 1888)",
+  "field": "reformed",
+  "kind": "hooker"
+ },
+ {
+  "file": "vol3.pdf",
+  "url": "https://oll-resources.s3.us-east-2.amazonaws.com/oll3/store/titles/923/Hooker_0172-03_EBk_v6.0.pdf",
+  "sha256": "0fd293de869ca593724c1ba9294ee44a476e591272f7ae64dbc8ce20ec6476ab",
+  "author": "Richard Hooker",
+  "title": "The Works of Richard Hooker, volume 3 (Oxford, 1888)",
+  "field": "reformed",
+  "kind": "hooker"
+ }
+]

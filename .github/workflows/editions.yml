@@ -1,0 +1,28 @@
+name: Build IKE historical editions
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [ancestor/editions.py, ancestor/editions.json, ancestor/esther1611.json, .github/workflows/editions.yml]
+permissions:
+  contents: write
+jobs:
+  index:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils
+      - uses: actions/cache@v4
+        with:
+          path: ~/.ike/editions
+          key: ike-texts-${{ hashFiles('ancestor/editions.json') }}
+          restore-keys: ike-texts-
+      - run: python3 -m ancestor.editions
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gzip -n -6 -c ancestor/books/editions.db > editions.db.gz
+          sha256sum editions.db.gz | tee SHA256SUMS
+          gh release create "ike-library-$GITHUB_RUN_ID" --target "$GITHUB_SHA" --prerelease --title "IKE historical editions" --notes "English reading index. Sources, editions and hashes are in ancestor/editions.json. Excludes personal PDF studies." editions.db.gz SHA256SUMS
