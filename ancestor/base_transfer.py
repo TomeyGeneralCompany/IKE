@@ -2086,7 +2086,7 @@ def run_structural_rewrite_session(
     from .byte_transplant import train_byte_bpe, transplant
     domain = list(lessons())
     if reference_pack:
-        from .study_index import training_samples
+        from .study_index import reading_rotation, training_samples
         editions = Path(reference_pack).with_name("editions.db")
         if editions.is_file():
             cycle = int(os.environ.get("IKE_READING_CYCLE", os.environ.get("GITHUB_RUN_NUMBER","1"))) - 1
@@ -2094,10 +2094,7 @@ def run_structural_rewrite_session(
                 raise ValueError("Reading cycles start at 1")
             # Add a bounded block without displacing existing replay or held-out probes.
             samples = list(training_samples(editions, cycle, per_book=1))
-            books = [row for row in samples if row["field"] != "scripture"]
-            domain.extend(row for row in samples if row["field"] == "scripture")
-            if books:
-                domain.extend(books[(cycle*13+j)%len(books)] for j in range(min(13,len(books))))
+            domain.extend(reading_rotation(samples,cycle))
     num_blocks = min(num_blocks, target_layers, base_model.config.num_hidden_layers)
     steps = plan_steps(non_core_records, steps, num_blocks)
     replay = schedule(non_core_records, core_records, public, seed, steps * 2)

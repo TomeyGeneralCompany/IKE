@@ -72,7 +72,7 @@ class TestProgress(TestCase):
         row=search("John Calvin","Calvin on Romans",["romans"])
         self.assertIn("Commentary on Romans",row.title)
         rows=list(training_samples(PACK,0,1))
-        self.assertEqual(len(rows),173)
+        self.assertEqual(len(rows),341)
         self.assertEqual(sum(r["field"]=="scripture" for r in rows),3)
 
     @skipUnless(PACK.is_file(),"Requires the public library")
@@ -84,7 +84,7 @@ class TestProgress(TestCase):
         expected={r["file"]:r["sha256"] for r in catalog() if r["kind"]=="pdf"}
         self.assertEqual(len(expected),22)
         with closing(connect(PACK)) as db:
-            self.assertEqual(db.execute("SELECT COUNT(*) FROM books").fetchone()[0],171)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM books").fetchone()[0],339)
             documents={name:sha256(data).hexdigest() for name,data in
                        db.execute("SELECT filename,pdf FROM documents")}
             self.assertEqual(documents,expected)
@@ -94,3 +94,34 @@ class TestProgress(TestCase):
             row=search(author,term,[term],paths=[PACK])
             self.assertTrue(row.key.startswith("ED-"))
             self.assertIn(author,row.title)
+
+    @skipUnless(PACK.is_file(),"Requires the expanded public library")
+    def test_rotation(self):
+        from ancestor.study_index import reading_rotation
+        samples=list(training_samples(PACK,0,1))
+        covered=set()
+        for cycle in range(50):
+            batch=list(reading_rotation(samples,cycle))
+            self.assertEqual(len(batch),16)
+            for field in ("austrian","chicago"):
+                self.assertEqual(sum(r["field"]==field for r in batch),2)
+            for author in ("John Knox","John Calvin"):
+                self.assertTrue(any(author+" —" in r["text"] for r in batch))
+            covered.update(r["source_id"] for r in batch)
+        self.assertEqual(covered,{r["source_id"] for r in samples})
+
+    @skipUnless(PACK.is_file(),"Requires the expanded public library")
+    def test_economic_schools(self):
+        from ancestor.reading import lookup
+        from ancestor.study_index import connect
+        from contextlib import closing
+        rows=lookup("Compare the Austrian and Chicago schools on prices")
+        with closing(connect(PACK)) as db:
+            self.assertEqual([db.execute("SELECT field FROM books WHERE id=?",
+                (r.key.split(":")[0],)).fetchone()[0] for r in rows],["austrian","chicago"])
+        for q,fragment in [("Quote Mises on economic calculation","Ludwig von Mises"),
+                           ("Quote Friedman on inflation","Milton Friedman"),
+                           ("Quote Calvin on Sermons on Deuteronomy","Sermons on Deuteronomy")]:
+            result=lookup(q)[0]
+            self.assertTrue(result.key.startswith("ED-"))
+            self.assertIn(fragment,result.title)

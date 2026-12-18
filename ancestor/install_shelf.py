@@ -17,8 +17,8 @@ HASHES={
 def install_editions():
     import gzip
     from tempfile import TemporaryDirectory
-    url="https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-library-50288907736/editions.db.gz"
-    digest="4de1c0653b5482f39eab91469ea109a8ef02496cff3796766718b65b9c8013fc"
+    url="https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-library-50293075819/editions.db.gz"
+    digest="efc398060dc8da3bb0dad93ce42ba7ea3215b6f78cc959231ddfdabad94bb01d"
     dest=ROOT/"editions.db"
     stamp=ROOT/"editions.sha256"
     def checksum(path):

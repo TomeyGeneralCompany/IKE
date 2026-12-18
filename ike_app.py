@@ -29,6 +29,13 @@ if __name__ == "__main__":
             if not search(author,term,[term],paths=[PACK]):
                 raise RuntimeError("Missing public library source "+author)
         controller = LiveController.startup()
+        for prompt,source in [("Quote Mises on economic calculation","Ludwig von Mises"),
+                              ("Quote Friedman on inflation","Milton Friedman"),
+                              ("Quote Calvin on Sermons on Deuteronomy","Sermons on Deuteronomy")]:
+            text,info=controller.review("/offline "+prompt,None)
+            answer="".join(text)
+            if source not in answer or "[ED-" not in answer or info["web_lookup"]:
+                raise RuntimeError("Missing expanded offline source "+source)
         text, info = controller.review("/offline Quote Thirdmill on redemption", None)
         if "Third Millennium Ministries" not in "".join(text) or info["web_lookup"]:
             raise RuntimeError("Bundled Thirdmill search failed")

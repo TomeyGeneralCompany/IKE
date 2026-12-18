@@ -21,11 +21,15 @@ SKIP = set("milton ludwig carl john richard frank friedrich eugen von böhm bohm
 
 
 def authors(q):
-    names=[name for token,name in AUTHORS.items() if re.search(r"\b"+token+r"\b",q,re.I)]
+    names=[name for token,name in AUTHORS.items() if re.search(r"\b"+re.escape(token)+r"\b",q,re.I)]
     if re.search(r"\b(?:my (?:books?|works?|manuscripts?|writings?|view)|tomey)\b",q,re.I):
         names.insert(0,"OWNER")
     names.extend(dict.fromkeys(re.findall(r"\bWORK-\d+",q.upper())))
-    return list(dict.fromkeys(names))
+    if not names and re.search(r"(?i)\b(?:co[ -]?ordination|economic|economics|price|capital|inflation|asset|monetary|financial|rational expectations|human capital|market|leverage|debt|investment|firm|cost|incentives)\b",q):
+        for full in ("Robert Lucas","Lars Peter Hansen","Merton Miller","Gary Becker"):
+            if re.search(r"\b"+full.split()[-1]+r"\b",q,re.I):
+                names.append(full)
+    return list(dict.fromkeys(names)) or study_index.schools(q)
 
 
 @lru_cache(maxsize=1)
@@ -47,6 +51,7 @@ def lookup(query,seen="",pack=PACK,router=predict):
         return original
     tokens=sorted(words(query)-SKIP-set(AUTHORS)-set(
         "explain meaning write quote quotes passage what which according about tell says said give source from please".split()))
+    tokens=[t for t in tokens if t not in {word for name in names for word in name.lower().split()}]
     found=[]
     for name in names:
         prior=next((r for r in original if r.title.startswith(name)
@@ -54,7 +59,9 @@ def lookup(query,seen="",pack=PACK,router=predict):
         if not prior and name in EXCERPTS:
             prior=next((r for r in original if r==reference(name,query)),None)
         fresh=study_index.search(name,query,tokens,seen)
-        if fresh and (not prior or len(words(fresh.text)&set(tokens))>len(words(prior.text)&set(tokens))):
+        targeted=fresh and (name in EXCERPTS or study_index.selected_books(
+            [(fresh.key,name,fresh.title.split(" — ",1)[-1],"")],query))
+        if fresh and (not prior or targeted or len(words(fresh.text)&set(tokens))>len(words(prior.text)&set(tokens))):
             found.append(fresh)
         elif prior:
             found.append(prior)

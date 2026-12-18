@@ -34,6 +34,15 @@ def explain(question, records, generate, cancelled, follow):
     prompt = (f"Reading passage:\n{context}\n\nQuestion: {question}\n"
               f"{task} in your own words. "
               "State your conclusion, then explain how the evidence supports it. Use each source. Apply your governing premises. Distinguish inference from quotation. Write only the explanation.")
+    from .study_index import ECONOMISTS
+    from .reformed_economics import LENSES
+    fields={ECONOMISTS.get(r.title.split(" — ")[0]) for r in records}
+    if fields & {"austrian","chicago"}:
+        prompt+=" Reason from private ownership and voluntary exchange. Name each economist and distinguish his argument from your inference."
+        for field in ("austrian","chicago"):
+            if field in fields:prompt+=" "+LENSES[field]
+    if any("John Calvin —" in r.title or "John Knox —" in r.title for r in records):
+        prompt+=" "+LENSES["reformed"]
     if any(r.key.startswith("ED-SCHAFF-") for r in records):
         prompt+=" Read the Fathers from a confessional Reformed standpoint. State their historical position accurately, then test it against Scripture. Distinguish your inference from their words."
     if any("Apocrypha" in r.title for r in records):
