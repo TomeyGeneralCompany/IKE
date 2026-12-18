@@ -25,14 +25,14 @@ def catalog():
 def fetch(item, folder):
     path = folder/item["file"]
     if not path.exists():
-        for attempt in range(3):
+        for attempt in range(4):
             try:
                 req=urllib.request.Request(item["url"],headers={"User-Agent":"IKE-Reading/1.0"})
-                with urllib.request.urlopen(req,timeout=100) as stream:
+                with urllib.request.urlopen(req,timeout=120) as stream:
                     raw = stream.read(32000000)
                 break
             except OSError:
-                if attempt==2: raise
+                if attempt==3: raise
                 time.sleep(3+attempt*4)
         if hashlib.sha256(raw).hexdigest() != item["sha256"]:
             raise ValueError(f"Changed download {path.name}")
@@ -90,6 +90,30 @@ def plain(path,kind):
         text=text.decode("utf-8-sig")
     except UnicodeDecodeError:
         text=text.decode("cp1252")
+    if kind=="tcp":
+        root=ET.fromstring(text)
+        source=root.find("{*}text")
+        if source is None or root.find("./{*}teiHeader//{*}language[@ident='eng']") is None:
+            raise ValueError("Expected English TCP transcription: "+str(path))
+        # Preserve the body, prefaces, appendices and inline spellings. Exclude
+        # the catalogue header and mark transcription gaps instead of guessing.
+        for node in source.iter():
+            tag=node.tag.split("}")[-1]
+            if tag=="gap":
+                node[:]=[]
+                node.text=" […] "
+            if tag in {"p","head","item","div","lg","table","trailer"}:
+                node.tail="\n\n"+(node.tail or "")
+            if tag in {"lb","pb","cell","l"}:
+                node.tail=" "+(node.tail or "")
+        text="".join(source.itertext())
+    if kind=="ocr":
+        # Remove the digitizer's standard front sheet, not the author's preface.
+        if "Early Journal Content" in text[:600]:
+            text=re.sub(r"^.*?support\s*@\s*jstor\.org\s*\.","",text,count=1,flags=re.S|re.I)
+        text=re.sub(r"(?<=[a-z])- *\r?\n *(?=[a-z])","",text)
+        if len(re.findall(r"(?i)\b(?:the|to|and|of|in)\b",text))<35:
+            raise ValueError("Insufficient English prose: "+str(path))
     if kind=="thml":
         text=re.search(r'<ThML.body[^>]*>(.*)</ThML.body>',text,re.S)[1]
         text=re.sub(r'<!--.*?-->|<ThML.head.*?</ThML.head>|<note\b[^>]*>.*?</note>'," ",text,flags=re.S)
@@ -130,7 +154,7 @@ def pdf(path):
         with tempfile.TemporaryDirectory() as d:
             subprocess.run(["pdftoppm","-scale-to","1900","-png",str(path),d+"/p"],check=True)
             text="\n\n".join(subprocess.check_output(["tesseract",str(p),"stdout"],stderr=subprocess.DEVNULL).decode()
-                               for p in sorted(Path(d).glob("*.png")))
+                               for p in sorted(Path(d).glob("*.png"),key=lambda f:int(f.stem.split("-")[-1])))
     if len(text)<4000:
         raise ValueError(f"Check PDF extraction for {path.name}")
     return text
@@ -164,7 +188,7 @@ def build(folder, dest=PACK):
                 parts=(re.sub(r"(?m)^Online Library of Liberty:.*|^\[Back to Table of Contents\]|^PLL v.*|^http://oll.*","",t) for t in pages)
                 pairs=((str(i),s) for i,s in enumerate(chunks("\n\n".join(parts)),1))
             else:
-                body=pdf(path) if item["kind"]=="pdf" else plain(path,item["kind"])
+                body=pdf(path) if item["kind"] in ("pdf","lecture") else plain(path,item["kind"])
                 pairs=((str(i),s) for i,s in enumerate(chunks(body),1))
             data=[(key,key+":"+ref,s) for ref,s in pairs]
             if not data:raise ValueError(path)

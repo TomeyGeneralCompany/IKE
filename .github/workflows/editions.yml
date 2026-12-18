@@ -19,10 +19,10 @@ jobs:
           path: ~/.ike/editions
           key: ike-texts-${{ hashFiles('ancestor/editions.json') }}
           restore-keys: ike-texts-
-      - run: python3 -m ancestor.editions
+      - run: OMP_THREAD_LIMIT=1 python3 -m ancestor.editions
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gzip -n -6 -c ancestor/books/editions.db > editions.db.gz
           sha256sum editions.db.gz | tee SHA256SUMS
-          gh release create "ike-library-$GITHUB_RUN_ID" --target "$GITHUB_SHA" --prerelease --title "IKE reading library" --notes "English reading index. Sources, editions and hashes are in ancestor/editions.json. Includes the original Kirby and Third Millennium PDFs and their searchable text." editions.db.gz SHA256SUMS
+          gh release create "ike-library-$GITHUB_RUN_ID" --target "$GITHUB_SHA" --prerelease --title "IKE reading library" --notes "English reading index. Sources, editions and hashes are in ancestor/editions.json. Includes early English Calvin and Knox editions, Austrian and Chicago economics, and the original Kirby and Third Millennium PDFs and their searchable text." editions.db.gz SHA256SUMS

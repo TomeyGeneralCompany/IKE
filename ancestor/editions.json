@@ -1537,5 +1537,1580 @@
   "title": "The Works of Richard Hooker, volume 3 (Oxford, 1888)",
   "field": "reformed",
   "kind": "hooker"
+ },
+ {
+  "author": "Milton Friedman",
+  "title": "Roofs or Ceilings? The Current Housing Problem (with George Stigler)",
+  "field": "chicago",
+  "url": "https://archive.org/download/1946-roofs-or-ceilings/1946_Roofs-or-Ceilings_djvu.txt",
+  "kind": "ocr",
+  "file": "1946-roofs-or-ceilings.txt",
+  "sha256": "90f448c8766e0d94fc59d8b666229db9122a47c9ad876c5bc6ceea4fef351dbb"
+ },
+ {
+  "author": "Henry Balnaves with John Knox",
+  "title": "The confession of faith contending how the troubled man should seeke refuge at his God, thereto led by… (1584)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A03284/master/A03284.xml",
+  "kind": "tcp",
+  "edition_title": "The confession of faith contending how the troubled man should seeke refuge at his God, thereto led by faith: with the declaratio[n] of the article of iustification at length. ... Compiled by M. Henry Balnaues of Halhill, & one of the Lords of session, and Counsell of Scotland, being as prisoner within the old pallaice of Roane: in the yeare of our Lord. 1548. Direct to his faithfull brethren, being in like trouble or more ...",
+  "file": "A03284.xml",
+  "sha256": "783ce5549d57386f5c7e666f4ec76c78fd14e5281c507c5e277a96c3c0186637"
+ },
+ {
+  "author": "John Knox",
+  "title": "A godly letter sent too the fayethfull in London, Newcastell, Barwyke, and to all other within the… (1554)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A04917/master/A04917.xml",
+  "kind": "tcp",
+  "edition_title": "A godly letter sent too the fayethfull in London, Newcastell, Barwyke, and to all other within the realme off Englande, that loue the co[m]minge of oure Lorde Iesus by Ihon Knox; Admonition or warning that the faithful Christians in London, Newcastel Barwycke and others, may avoide Gods vengeaunce",
+  "file": "A04917.xml",
+  "sha256": "f4818b887b634737b9e2707acc7eca8803602a2a6f3a97ada1a9211409796c8d"
+ },
+ {
+  "author": "John Knox",
+  "title": "An admonition or vvarning that the faithful Christia[n]s in London, Newcastel Barwycke [and] others,… (1554)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A04918/master/A04918.xml",
+  "kind": "tcp",
+  "edition_title": "An admonition or vvarning that the faithful Christia[n]s in London, Newcastel Barwycke [and] others, may auoide Gods vengeau[n]ce bothe in thys life and in the life to come. Compyled by the seruaunt of God John Knox ...",
+  "file": "A04918.xml",
+  "sha256": "7284bbb129e11b15477b9851ffc5b56418c534612a91f4a2f983cfa718e6b750"
+ },
+ {
+  "author": "John Knox",
+  "title": "An Answer to an Anabaptist on Predestination (1560)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A04920/master/A04920.xml",
+  "kind": "tcp",
+  "edition_title": "An answer to a great nomber of blasphemous cauillations written by an Anabaptist, and aduersarie to Gods eternal predestination. And confuted by Iohn Knox, minister of Gods worde in Scotland. Wherein the author so discouereth the craft and falshode of that sect, that the godly knowing that error, may be confirmed in the trueth by the euident Worde of God",
+  "file": "A04920.xml",
+  "sha256": "4594d2c06e84b2b09ba25acfd333e00133c8613d6fc353a06337d8432b54323b"
+ },
+ {
+  "author": "John Knox",
+  "title": "Answer to the Jesuit Tyrie (1572)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A04922/master/A04922.xml",
+  "kind": "tcp",
+  "edition_title": "An answer to a letter of a Iesuit named Tyrie, be Iohne Knox; Answer to a letter of a Jesuit named Tyrie.",
+  "file": "A04922.xml",
+  "sha256": "5174b0065fe4650dd40e88fdad074bd215afd7d5188fedbb26bfe968f7c05839"
+ },
+ {
+  "author": "John Knox",
+  "title": "The Appellation (1558)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A04923/master/A04923.xml",
+  "kind": "tcp",
+  "edition_title": "The appellation of Iohn Knoxe from the cruell and most iniust sentence pronounced against him by the false bishoppes and clergie of Scotland, with his supplication and exhortation to the nobilitie, estates, and co[m]munaltie of the same realme.",
+  "file": "A04923.xml",
+  "sha256": "d10fdbe6f88bf798def92ff585b615fb706ec98d81dd39f733cccd6b6eec6091"
+ },
+ {
+  "author": "John Knox",
+  "title": "The copie of a letter, sent to the ladye Mary dowagire, Regent of Scotland, by Iohn Knox in the yeare.… (1556)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A04924/master/A04924.xml",
+  "kind": "tcp",
+  "edition_title": "The copie of a letter, sent to the ladye Mary dowagire, Regent of Scotland, by Iohn Knox in the yeare. 1556. Here is also a notable sermon, made by the sayde Iohn Knox, wherin is euydentlye proued that the masse is and alwayes hath ben abhominable before God and idolatrye",
+  "file": "A04924.xml",
+  "sha256": "b9524e3c2d0e063ca1538910a25841f972caaa307a275fd5299668d6e33968c2"
+ },
+ {
+  "author": "John Knox",
+  "title": "A faythfull admonition made by Iohn̄ Knox, vnto the professours of Gods truthe in England whereby thou… (1554)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A04926/master/A04926.xml",
+  "kind": "tcp",
+  "edition_title": "A faythfull admonition made by Iohn̄ Knox, vnto the professours of Gods truthe in England whereby thou mayest learne howe God wyll haue his Churche exercised with troubles, and how he defendeth it in the same.",
+  "file": "A04926.xml",
+  "sha256": "d0a37eb3cf9801fce7317c2140ad8b6c2c9b3852737655f353f51e2f0d267d12"
+ },
+ {
+  "author": "John Knox",
+  "title": "First Blast of the Trumpet (1558)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A04928/master/A04928.xml",
+  "kind": "tcp",
+  "edition_title": "The first blast of the trumpet against the monstruous regiment of women",
+  "file": "A04928.xml",
+  "sha256": "bfd35e9a1246f5273e18210d086b0ddac11fd51746556779a95659058d8290db"
+ },
+ {
+  "author": "John Knox",
+  "title": "A Fort for the Afflicted (1580)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A04930/master/A04930.xml",
+  "kind": "tcp",
+  "edition_title": "A fort for the afflicted VVherin are ministred many notable & excellent remedies against the stormes of tribulation. Written chiefly for the comforte of Christes little flocke, which is the final number of the faithfull, by Iohn Knoxe.; Percel of the. vi. Psalme expounded",
+  "file": "A04930.xml",
+  "sha256": "f726d4eadddef182cda99261864c5dba19d844e3f04c95797ed4695762ef1278"
+ },
+ {
+  "author": "John Knox",
+  "title": "Sermon at Edinburgh (1566)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A04931/master/A04931.xml",
+  "kind": "tcp",
+  "edition_title": "A sermon preached by Iohn Knox minister of Christ Iesus in the publique audience of the Church of Edenbrough, within the realme of Scotland, vpon Sonday, the. 19. of August. 1565 For the which the said Iohn Knoxe was inhibite preaching for a season. To this is adioyned an exhortation vnto all the faythfull within the sayde realme, for the reliefe of suche as faythfully trauayle in the preaching of Gods worde. Written by the same Iohn Knoxe, at the commaundement of the ministerie aforesayd.",
+  "file": "A04931.xml",
+  "sha256": "2fc984ddc82e41a6f5731e7ea38c01cce5162861b497dab4dab8d62edae5ceda"
+ },
+ {
+  "author": "Church of Scotland with John Knox and John Craig",
+  "title": "The ordour and doctrine of the generall faste appointed be the generall assemblie of the kirkes of… (1566)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A11748/master/A11748.xml",
+  "kind": "tcp",
+  "edition_title": "The ordour and doctrine of the generall faste appointed be the generall assemblie of the kirkes of Scotland, halden at Edinburgh the 25. day of December. 1565 ...",
+  "file": "A11748.xml",
+  "sha256": "bd669508a9ac1b7969512dc68078db4f0882cb254ced8cc61cd3c8f3e903b734"
+ },
+ {
+  "author": "Pierre Viret with John Calvin",
+  "title": "The Christian disputations, by Master Peter Viret. Deuided into three partes, dialogue wise: set out… (1579)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A14461/master/A14461.xml",
+  "kind": "tcp",
+  "edition_title": "The Christian disputations, by Master Peter Viret. Deuided into three partes, dialogue wise: set out with such grace, that it cannot be, but that a man shall take greate pleasure in the reading thereoff. Translated out of French into English, by Iohn Brooke of Ashe; Disputations chrestiennes. English",
+  "file": "A14461.xml",
+  "sha256": "88d9f07e6586577e16e126d76dd5fc601015350dcd20d8747b2f616901bc9b04"
+ },
+ {
+  "author": "John Calvin",
+  "title": "A harmonie vpon the the three Euangelists, Matthew, Mark and Luke with the commentarie of M. Iohn… (1584)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A16078/master/A16078.xml",
+  "kind": "tcp",
+  "edition_title": "A harmonie vpon the the three Euangelists, Matthew, Mark and Luke with the commentarie of M. Iohn Caluine: faithfully translated out of Latine into English, by E.P. Whereunto is also added a commentarie vpon the Euangelist S. Iohn, by the same authour.; Harmonia ex tribus Evangelistis composita",
+  "file": "A16078.xml",
+  "sha256": "e8fa1f1a90a4fe64f9c69631c6441ab488b24ebd43ab5cd8af9fef44377c1af3"
+ },
+ {
+  "author": "Heinrich Bullinger and John Calvin",
+  "title": "Two epystles one of Henry Bullynger, wyth the consent of all the lernyd men of the Churche of Tigury:… (1544)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17222/master/A17222.xml",
+  "kind": "tcp",
+  "edition_title": "Two epystles one of Henry Bullynger, wyth the consent of all the lernyd men of the Churche of Tigury: another of Ihon Caluyn, cheffe preacher of the church of Geneue: whether it be lawfull for a Chrysten man to communycate or be pertaker of the masse of the Papysts, wythout offendyng God and hys neyghboure, or not.",
+  "file": "A17222.xml",
+  "sha256": "7e81e2df686a03a9e11bee7ea7518d0c36241acae22fe5fc7b95c64ccc2045ce"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Admonition against Judicial Astrology (1561)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17597/master/A17597.xml",
+  "kind": "tcp",
+  "edition_title": "An admonicion against astrology iudiciall and other curiosities, that raigne novv in the vvorld: written in the french tonge by Ihon Caluine and translated into English, by G.G.; Advertissement contre l'astrologie judiciaire. English",
+  "file": "A17597.xml",
+  "sha256": "f5e871531523e382de71c5525619f6737767a79c5955853782cf200193fb4883"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Aphorismes of Christian religion: or, a verie compendious abridgement of M. I. Calvins Institutions set… (1596)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17599/master/A17599.xml",
+  "kind": "tcp",
+  "edition_title": "Aphorismes of Christian religion: or, a verie compendious abridgement of M. I. Calvins Institutions set forth in short sentences methodically by M. I. Piscator: and now Englished according to the authors third and last edition, by H. Holland.; Institutio Christianae religionis. English. Abridgments",
+  "file": "A17599.xml",
+  "sha256": "1356b03b1b8d358b3741977d48dd6d529bebd3e645445f69d6e694b4b86f4676"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Catechism of the Church of Geneva (1556)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17610/master/A17610.xml",
+  "kind": "tcp",
+  "edition_title": "The catechisme or manner to teache children the Christian religion wherin the minister demandeth the question, and the childe maketh answere. Made by the excellent doctor and pastor in Christes churche, Iohn Caluin.; Instruction et confession de foy. English",
+  "file": "A17610.xml",
+  "sha256": "cb2c6e4f5ee9fc33e500ec37c7cc3720491b16379aa4dd88d173b5ded31a8143"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Certaine homilies of m. Ioan Calvine conteining profitable and necessarie, admonitio[n] for this time,… (1553)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17636/master/A17636.xml",
+  "kind": "tcp",
+  "edition_title": "Certaine homilies of m. Ioan Calvine conteining profitable and necessarie, admonitio[n] for this time, with an apologie of Robert Horn.; Quatre sermons. English. Selections",
+  "file": "A17636.xml",
+  "sha256": "b6d185cd88e193b18f7f3ccec87ca98613fb734694db17c1f4f2302df7808293"
+ },
+ {
+  "author": "John Calvin",
+  "title": "A commentarie of M. Iohn Caluine, vpon the booke of Iosue finished a little before his death:… (1578)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17638/master/A17638.xml",
+  "kind": "tcp",
+  "edition_title": "A commentarie of M. Iohn Caluine, vpon the booke of Iosue finished a little before his death: translated out of Latine into Englishe by W.F. Wherevnto is added a table of the principall matters.; Commentaires sur le livre de Josué. English",
+  "file": "A17638.xml",
+  "sha256": "408838ed0d72fe8b1ceda3e6413da5db22c447fa1881ea5a4679eafae61cdcc6"
+ },
+ {
+  "author": "John Calvin",
+  "title": "A commentary vpon the prophecie of Isaiah. By Mr. Iohn Caluin. Whereunto are added foure tables ...… (1609)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17640/master/A17640.xml",
+  "kind": "tcp",
+  "edition_title": "A commentary vpon the prophecie of Isaiah. By Mr. Iohn Caluin. Whereunto are added foure tables ... Translated out of French into English: by C.C.; Commentarii in Isaiam prophetam. English",
+  "file": "A17640.xml",
+  "sha256": "a2e571a5adde67d184e3a3e0793d5cd7357d36012a73adf2bf5425e7c7e8d5df"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Commentaries of the diuine Iohn Caluine, vpon the prophet Daniell, translated into Englishe, especially… (1570)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17641/master/A17641.xml",
+  "kind": "tcp",
+  "edition_title": "Commentaries of the diuine Iohn Caluine, vpon the prophet Daniell, translated into Englishe, especially for the vse of the family of the ryght honorable Earle of Huntingdon, to set forth as in a glasse, how one may profitably read the Scriptures, by consideryng the text, meditatyng the sense therof, and by prayer; Praelectiones in librum prophetiarum Danielis. English. Abridgments",
+  "file": "A17641.xml",
+  "sha256": "c1eacbec561c1d933e8c51df1e7b0dafa8036270c8a93517157426e9cc461498"
+ },
+ {
+  "author": "John Calvin",
+  "title": "The commentaries of M. Iohn Caluin vpon the Actes of the Apostles, faithfully translated out of Latine… (1585)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17642/master/A17642.xml",
+  "kind": "tcp",
+  "edition_title": "The commentaries of M. Iohn Caluin vpon the Actes of the Apostles, faithfully translated out of Latine into English for the great profite of our countrie-men, by Christopher Fetherstone student in diuinitie; Commentarii in Acta Apostolorum. English",
+  "file": "A17642.xml",
+  "sha256": "769e986de9bf905b1e3bb4b34306f85894b3533e0b8ef726070b95625df29c33"
+ },
+ {
+  "author": "John Calvin",
+  "title": "A commentarie vpon the Epistle of Saint Paul to the Romanes, written in Latine by M. Iohn Caluin, and… (1583)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17643/master/A17643.xml",
+  "kind": "tcp",
+  "edition_title": "A commentarie vpon the Epistle of Saint Paul to the Romanes, written in Latine by M. Iohn Caluin, and newely translated into Englishe by Christopher Rosdell preacher. Whereunto is added a necessarie table for the better and more readie finding out of certayne principall matters conteyned in this worke; Commentarius in Epistolam Pauli ad Romanos. English",
+  "file": "A17643.xml",
+  "sha256": "362673fa9f02c341b5b91324cc669e10f8cf3190dffaf908a84c36d9ec56f5ae"
+ },
+ {
+  "author": "John Calvin",
+  "title": "A commentarie of M. I. Caluine vpon the Epistle to the Galathians: and translated into English by R.V. (1581)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17646/master/A17646.xml",
+  "kind": "tcp",
+  "edition_title": "A commentarie of M. I. Caluine vpon the Epistle to the Galathians: and translated into English by R.V.; Commentarii in quatuor Pauli epistolas. English. Selections",
+  "file": "A17646.xml",
+  "sha256": "ca7c6bc340f134aa963d7e290d625b10cdaec0c0806b466bd5ce486c3da9064b"
+ },
+ {
+  "author": "John Calvin",
+  "title": "A commentarie of M. Iohn Caluine vppon the Epistle to the Philippians wherein is set out the necessitie… (1584)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17647/master/A17647.xml",
+  "kind": "tcp",
+  "edition_title": "A commentarie of M. Iohn Caluine vppon the Epistle to the Philippians wherein is set out the necessitie and profite of affliction vnto the faithfull, the benefite of God his word, the fruits, of vnitie and humilitie, free iustification by faith in Iesus Christ without our owne merites, the assurance, ioy, and contented mindes of the godlie, and their perseueraunce in godlinesse vnto the end. With many other comfortable and profitable pointes of religion. Translated out of Latine by W.B.; Commentarii in quatuor Pauli epistolas. English. Selections",
+  "file": "A17647.xml",
+  "sha256": "faccd5cd1d55bc5d37e23a7cdd17df5599d48a1703ffe6a776ea1909a9027e9c"
+ },
+ {
+  "author": "John Calvin",
+  "title": "A commentarie of M. Iohn Caluine, vpon the Epistle to the Colossians. And translated into English by R.V. (1581)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17648/master/A17648.xml",
+  "kind": "tcp",
+  "edition_title": "A commentarie of M. Iohn Caluine, vpon the Epistle to the Colossians. And translated into English by R.V.; Commentarii in quatuor Pauli epistolas. English. Selections",
+  "file": "A17648.xml",
+  "sha256": "19282335147442fcde57cbaf2eba5944126b7d251bd374a6fa37439da1f83986"
+ },
+ {
+  "author": "John Calvin",
+  "title": "The comentaries of M. Iohn Caluin vpon the first Epistle of Sainct Ihon, and vpon the Epistle of Iude… (1580)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17649/master/A17649.xml",
+  "kind": "tcp",
+  "edition_title": "The comentaries of M. Iohn Caluin vpon the first Epistle of Sainct Ihon, and vpon the Epistle of Iude wherein accordyng to the truthe of the woordes of the holie Ghost, he most excellently openeth and cleareth the poinct of true iustification with God, and sanctification by the Spirit of Christ, by the effects that he bryngeth forthe in the regeneration. Translated into Englishe by W.H.; Commentaire sur l'épistre canonique de S. Jean. English",
+  "file": "A17649.xml",
+  "sha256": "fd94134cc76b89e9c05bf4c6ab59dd638a045b6956f51947143a8b94fd3223ef"
+ },
+ {
+  "author": "John Calvin",
+  "title": "A commentarie on the vvhole Epistle to the Hebrevves. By M. Iohn Caluin. Translated out of French (1605)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17650/master/A17650.xml",
+  "kind": "tcp",
+  "edition_title": "A commentarie on the vvhole Epistle to the Hebrevves. By M. Iohn Caluin. Translated out of French; Commentarii in epistolam ad Hebraeos. English",
+  "file": "A17650.xml",
+  "sha256": "36704f46bf5d4a6ca49fb7e3ca5860e50353eab43306468528e9789b9ddabe50"
+ },
+ {
+  "author": "John Calvin",
+  "title": "An epistle both of Godly consolacion and also of aduertisement written by Iohn Caluine the pastour &… (1550)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17651/master/A17651.xml",
+  "kind": "tcp",
+  "edition_title": "An epistle both of Godly consolacion and also of aduertisement written by Iohn Caluine the pastour & preacher of Geneua, to the right noble prince Edvvarde Duke of Somerset, before the tyme or knoweledge had of his trouble, but delyuered to the sayde Duke, in the time of his trouble, and so translated out of frenshe by the same Duke.",
+  "file": "A17651.xml",
+  "sha256": "9323c4e4786adcf4c57cff6c38414aa62015ee1666fec58488ad62147752fc3f"
+ },
+ {
+  "author": "John Calvin",
+  "title": "On the Immortality of the Soul (1581)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17654/master/A17654.xml",
+  "kind": "tcp",
+  "edition_title": "An excellent treatise of the immortalytie of the soule By which is proued, that the soules, after their departure out of the bodies, are avvake and doe lyue, contrary to that erronious opinion of certen ignorant persons, who thinke them to lye asleape vntill the day of iudgement. Set fourth by M. Iohn Caluin, and englished from the French by T. Stocker.; Psychopannychia. English.",
+  "file": "A17654.xml",
+  "sha256": "9ee66e4121785cf80e7632cd931554ccab161f0d1912fca1790fff5e834bfe91"
+ },
+ {
+  "author": "John Calvin",
+  "title": "A faythfull and moost godlye treatyse concernyng the most sacred Sacrament of the blessed body and… (1548)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17659/master/A17659.xml",
+  "kind": "tcp",
+  "edition_title": "A faythfull and moost godlye treatyse concernyng the most sacred Sacrament of the blessed body and bloude of our sauioure Chryst, co[m]piled by Iohn Caluyne, a man of no lesse lernyng and lytterature then godly studye, and example of liuyng. And translated into Latin by Lacius a man of lyke excellencie. And nowe last of all, translated into Englyshe by a faythfull brother, no lesse desirous to profyt the weake brotheres then to exercise the talent of the Lorde to his honoure and glorye. In declaration whereof, he hath set before this lytle booke an epistle to the reader much more effectuous then in the fyrst edicion. Whereunto the order that the churche and congregation of Christ in Denmarke doth vse at the receyuying of baptisme, the Supper of ye Lorde, and wedlocke: is added. Myles Couerdale; Petit traicté de la Saincte cene. English",
+  "file": "A17659.xml",
+  "sha256": "8b57de61bc21343ca685abc8c4c1a6b128f955d81c1faf87e0836887ffc046dc"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Institutes of the Christian Religion (1561)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17662/master/A17662.xml",
+  "kind": "tcp",
+  "edition_title": "The institution of Christian religion, vvrytten in Latine by maister Ihon Caluin, and translated into Englysh according to the authors last edition. Seen and allowed according to the order appointed in the Quenes maiesties iniunctions; Institutio Christianae religionis. English",
+  "file": "A17662.xml",
+  "sha256": "90124aa3bf17f7dcb5cab40719ed362c91c0018194b7397884b58f6b10daf5a4"
+ },
+ {
+  "author": "John Calvin",
+  "title": "An abridgement of the Institution of Christian religion written by M. Ihon Caluin. VVherein briefe and… (1585)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17676/master/A17676.xml",
+  "kind": "tcp",
+  "edition_title": "An abridgement of the Institution of Christian religion written by M. Ihon Caluin. VVherein briefe and sound ansvveres to the obiections of the aduersaries are set dovvne. By VVilliam Lawne minister of the word of God. Faithfullie translated out of Latine into English by Christopher Fetherstone minister of the word of God; Institutio Christianae religionis. English. Abridgments",
+  "file": "A17676.xml",
+  "sha256": "eafe515b8c6248c21049c25b2009ad508e3c1654ab1e2ae51c44381706df5b37"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Lectures or Daily Sermons on Jonah (1578)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17683/master/A17683.xml",
+  "kind": "tcp",
+  "edition_title": "The lectures or daily sermons, of that reuerend diuine, D. Iohn Caluine, pastor of the Church of God in Geneua, vpon the prophet Ionas, by N.B. student in Diuinitie. Whereunto is annexed an excellent exposition of the two last epistles of S. Iohn, done in Latin by that worthy doctor, August. Marlorate, and englished by the same N.B.",
+  "file": "A17683.xml",
+  "sha256": "07fbaf0754d7c1b181fa7b609a482992fdd4035f24ae56b1bd427f40ad4b8c76"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Concerning Offences (1567)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17684/master/A17684.xml",
+  "kind": "tcp",
+  "edition_title": "A little booke of Iohn Caluines concernynge offences whereby at this daye diuers are feared, and many also quight withdrawen from the pure doctrine of the Gospell, a woorke very needefull and profitable. Translated out of Latine into Englishe by Arthur Goldinge.; De scandalis. English",
+  "file": "A17684.xml",
+  "sha256": "250be0346009bad1404d3475d06b5930f3fe5e6e904143f4a79587c03c8d8e82"
+ },
+ {
+  "author": "John Calvin",
+  "title": "The mynde of the godly and excellent lerned man M. Ihon Caluyne what a faithfull man, whiche is… (1548)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17688/master/A17688.xml",
+  "kind": "tcp",
+  "edition_title": "The mynde of the godly and excellent lerned man M. Ihon Caluyne what a faithfull man, whiche is instructe in the worde of God, ought to do, dwellinge amongest the papistes.",
+  "file": "A17688.xml",
+  "sha256": "8a045e0a374586d131ef600a2ba37f343625b31e0f09ad31e7f10e2824e4a23b"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Of the life or conuersation of a Christen man, a right godly treatise, wyrtten [sic] in the latin… (1549)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17689/master/A17689.xml",
+  "kind": "tcp",
+  "edition_title": "Of the life or conuersation of a Christen man, a right godly treatise, wyrtten [sic] in the latin tonge, by maister Iohn Caluyne, a man of ryghte excellente learnynge and of no lesse godly conuersation. Translated into English by Thomas Broke Esquier Paymaister of Douer. An[no] M. D. XLix. The first day of Ianuary",
+  "file": "A17689.xml",
+  "sha256": "266aa4dc9d25b698648d0e9a797f3a06b8cdd3145d451f3334e12340246f9ee6"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Sermons on the Divinity, Humanity and Nativity of Jesus Christ (1581)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17690/master/A17690.xml",
+  "kind": "tcp",
+  "edition_title": "Diuers sermons of Master Iohn Caluin, concerning the diuinitie, humanitie, and natiuitie of our Lorde Iesus Christe as also touching his passion, death, resurection, ascention: togeather with the comming downe of the holy Ghoste vpon his Apostles: and the first sermon of S. Peter. The order of which you shall finde in the page ensuing.; Plusieurs sermons touchant la divinité, humanité et nativité de nostre Seigneur Jesus Christ. English",
+  "file": "A17690.xml",
+  "sha256": "f63799d5a06b5c9f0cf6ee1dc81c8c6b1d30159401be86266a556e22be8b68bf"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Four Godly Sermons against Idolatry (1561)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17692/master/A17692.xml",
+  "kind": "tcp",
+  "edition_title": "Foure godlye sermons agaynst the pollution of idolatries comforting men in persecutions, and teachyng them what commodities thei shal find in Christes church, which were preached in French by the moste famous clarke Ihon Caluyne, and translated fyrst into Latine and afterward into Englishe by diuers godly learned men.; Sermons. Selected sermons. English",
+  "file": "A17692.xml",
+  "sha256": "fbbd3d8df16930f93fa22168c2b54f00234b8df2714675dc624ba2e4f1d82700"
+ },
+ {
+  "author": "John Calvin",
+  "title": "A sermon of the famous and Godly learned man, master Iohn Caluine chiefe Minister and Pastour of… (1581)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17693/master/A17693.xml",
+  "kind": "tcp",
+  "edition_title": "A sermon of the famous and Godly learned man, master Iohn Caluine chiefe Minister and Pastour of Christs church at Geneua, conteining an exhortation to suffer persecution for followinge Iesus Christe and his Gospell, vpon this text following. Heb. 13. 13. Go ye out of the tents after Christe, bearing his rebuke. Translated out of French into english,; Quatre sermons avec exposition du Pseaume 87. English. Sermon 2. Selections",
+  "file": "A17693.xml",
+  "sha256": "3805035287eaef2cc8a4066d924c038a14053a9b1944aa03e7f9baabb2ca45c9"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Foure sermons of Maister Iohn Caluin entreating of matters very profitable for our time, as may bee… (1579)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17694/master/A17694.xml",
+  "kind": "tcp",
+  "edition_title": "Foure sermons of Maister Iohn Caluin entreating of matters very profitable for our time, as may bee seene by the preface: with a briefe exposition of the LXXXVII. Psalme. Translated out of Frenche into Englishe by Iohn Fielde.; Quatre sermons avec exposition du Pseaume 87. English",
+  "file": "A17694.xml",
+  "sha256": "aeda2dc848d70f4ff9e899a5d3b6fe0b14980e58702e7ae9942ab6810e023644"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Sermon on Melchizedek (1592)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17696/master/A17696.xml",
+  "kind": "tcp",
+  "edition_title": "Sermon of Maister Iohn Caluin, on the historie of Melchisedech Wherein is also handled, Abrahams courage in rescuing his nephew Lot: and his Godliness in paying tithes to Melchisedech. Also, Abrahams faith, in belieuing God: comprehending foure sermons. And, Abrahams obedience, in offering his sonne Isaack; in three sermons. Translated out of French, by Thomas Stocker, Gent.; Sermons",
+  "file": "A17696.xml",
+  "sha256": "7302056867fc9217ae3a01cd59376ce38b82337edfba96cd3b51b635446c21d6"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Sermons on Deuteronomy (1583)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17698/master/A17698.xml",
+  "kind": "tcp",
+  "edition_title": "The sermons of M. Iohn Caluin vpon the fifth booke of Moses called Deuteronomie faithfully gathered word for word as he preached them in open pulpet; together with a preface of the ministers of the Church of Geneua, and an admonishment made by the deacons there. Also there are annexed two profitable tables, the one containing the chiefe matters; the other the places of Scripture herein alledged. Translated out of French by Arthur Golding.; Sermons de M. Jehan Calvin sur les dix commandemens de la loy. English",
+  "file": "A17698.xml",
+  "sha256": "f824773bed33a0a3cc6a6e3dfb763db541bbb5f316c2ca8eacb5c6dc9fae9abb"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Sermons on Ephesians (1577)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17705/master/A17705.xml",
+  "kind": "tcp",
+  "edition_title": "The sermons of M. Iohn Caluin, vpon the Epistle of S. Paule too the Ephesians. Translated out of French into English by Arthur Golding; Sermons de Jean Calvin sur l'Épistre S. Paul apostre aux Éphésiens. English",
+  "file": "A17705.xml",
+  "sha256": "ec5430010801378dda5e6e5fa89e87b142281c45a416acf56a800d88bb984757"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Sermons on Galatians (1574)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17706/master/A17706.xml",
+  "kind": "tcp",
+  "edition_title": "Sermons of M. Iohn Caluine vpon the Epistle of Saincte Paule to the Galathians; Sermons de M. Jean Calvin sur l'Epistre S. Paul apostre aux Galates. English",
+  "file": "A17706.xml",
+  "sha256": "59ab925906c73a3e181764728701fb6e28ab08341e79e89f1540a847af38d20b"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Sermons on the Song of Hezekiah (1560)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17716/master/A17716.xml",
+  "kind": "tcp",
+  "edition_title": "Sermons of Iohn Caluin, vpon the songe that Ezechias made after he had bene sicke and afflicted by the hand of God, conteyned in the 38. chapiter of Esay. Translated out of Frenche into Englishe. 1560.; Sermons de Jehan Calvin sur le cantique que feit le bon roy Ezéchias après qu'il eut été malade et affligé de la main de Dieu. English.",
+  "file": "A17716.xml",
+  "sha256": "cf9b3c675f04f374b471d378177f4b6de60e5725b2363c2077652c44e69fdc13"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Sermons on the Ten Commandments (1579)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17717/master/A17717.xml",
+  "kind": "tcp",
+  "edition_title": "Sermons of M. Iohn Caluine, vpon the.X.Commandementes of the Lawe, geuen of God by Moses, otherwise called the Decalogue. Gathered word for word, presently at his sermons, when he preached on Deuteronomie, without adding vnto, or diminishing from them any thing afterward. Translated out of Frenche into English, by I.H.; Sermons sur les Dix commandemens. English",
+  "file": "A17717.xml",
+  "sha256": "ef10f7bfeaf73be6188793c76c582ac9de990e68a367bf329c31d784237254de"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Thirteen Sermons on Election and Reprobation (1579)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17722/master/A17722.xml",
+  "kind": "tcp",
+  "edition_title": "Thirteene sermons of Maister Iohn Caluine, entreating of the free election of God in Iacob, and of reprobation in Esau A treatise wherin euery Christian may see the excellent benefites of God towardes his children, and his maruelous iudgements towards the reprobate, firste published in the French toung, & now translated into English, by Iohn Fielde, for the comfort of all Christians.; Treze sermons de l'election gratuite de Dieu en Jacob et de la rejection en Esau. English",
+  "file": "A17722.xml",
+  "sha256": "b5d6693b92c1b9b6eca045fab5346a932f2b88769e82eea367049b3d0eefcce4"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Twenty-Two Sermons on Psalm 119 (1580)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17724/master/A17724.xml",
+  "kind": "tcp",
+  "edition_title": "Two and twentie sermons of Maister Iohn Caluin In which sermons is most religiously handled, the hundredth and nineteenth Psalme of Dauid, by eight verses aparte according to the Hebrewe alphabet. Translated out of Frenche into Englishe by T.S.; Vingt-deux sermons de M. Iean Calvin ausquels est expose le Pseaume cent dixneufieme. English",
+  "file": "A17724.xml",
+  "sha256": "eb15b17ecc53a2443f6e3c6f0eb0b197f72ca6657f4c748e66ed76e9c97346a9"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Two godly and learned sermons, made by that famous and woorthy instrument in Gods church, M. Iohn… (1584)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17725/master/A17725.xml",
+  "kind": "tcp",
+  "edition_title": "Two godly and learned sermons, made by that famous and woorthy instrument in Gods church, M. Iohn Caluin. Which sermons were long since translated out of Latine into English, by M. Robert Horne late Byshop of Winchester, at what time he suffered exile from his country, for the testimony of a good conscience, as his apology in the beginning of the booke will witnes. And because these sermons haue long lyen hidden in silence, and many godly and religious persons, haue beene very desirous of them: at theyr earnest request they are nowe published by A.M.; Quatre sermons. English. Selections",
+  "file": "A17725.xml",
+  "sha256": "6f6cb2fd36ab2f9a761d45ab009bbe07984d4b54a4b6c2a124345d00c3041456"
+ },
+ {
+  "author": "John Calvin",
+  "title": "A short instruction for to arme all good Christian people agaynst the pestiferous errours of the common… (1549)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17726/master/A17726.xml",
+  "kind": "tcp",
+  "edition_title": "A short instruction for to arme all good Christian people agaynst the pestiferous errours of the common secte of Anabaptistes. Compiled by mayster Iohn Caluine",
+  "file": "A17726.xml",
+  "sha256": "70b64ebe66687fb90500ebf54a7224b6dea5cee48d3ca0df0ff3681dcd22dc91"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Three propositions or speeches, which that excellent man M. Iohn Caluin, one of the pastors of the… (1580)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17727/master/A17727.xml",
+  "kind": "tcp",
+  "edition_title": "Three propositions or speeches, which that excellent man M. Iohn Caluin, one of the pastors of the Church of God in Geneua had there To which also is added, an exposition vpon that parte of the catechisme, which is appointed for the three and fortieth Sunday in number. Translated into Englishe, by T.VV.",
+  "file": "A17727.xml",
+  "sha256": "a8b1ac169eae2f98ae5eccbc1a8d665322bcb379c14e40a760bca0e5a03e4df1"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Lectures on Jeremiah 1–5 (1620)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17728/master/A17728.xml",
+  "kind": "tcp",
+  "edition_title": "Tvvo and tvventie lectures vpon the fiue first chapters of Ieremiah With prayers annexed, at the end of euery lecture: by Master Iohn Caluin. Which being faithfully collected form him as hee vttered them in Latine, in the schooles of Geneua, were afterwards translated into French: and now newly turned out of French, into English, with a table at the end, containing the summe and scope of euery lecture.; Praelectiones in librum Prophetiarum Jeremiae et Lamentationes. English. Selections",
+  "file": "A17728.xml",
+  "sha256": "83208129a0c295a16030d5975559b9eb733a9c2cb921601fc3cf320b9d7d0a76"
+ },
+ {
+  "author": "John Calvin",
+  "title": "A very profitable treatise made by M. Ihon Caluyne, declarynge what great profit might come to al… (1561)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A17729/master/A17729.xml",
+  "kind": "tcp",
+  "edition_title": "A very profitable treatise made by M. Ihon Caluyne, declarynge what great profit might come to al christendome, yf there were a regester made of all sainctes bodies and other reliques, which are aswell in Italy, as in Fraunce, Dutchland, Spaine, and other kingdomes and countreys. Translated out of Frenche into Englishe by Steuen Wythers. 1561. Set furth and authorised according to the Queenes Maiesties iniunctions.; Traité des reliques. English.",
+  "file": "A17729.xml",
+  "sha256": "8fc47d16168a4b79d313b273e75ea2cf5d9e145620ebd1174a5cb20d8863f143"
+ },
+ {
+  "author": "John Knox",
+  "title": "History of the Reformation in Scotland (1644)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A47584/master/A47584.xml",
+  "kind": "tcp",
+  "edition_title": "The historie of the reformation of the Church of Scotland containing five books : together with some treatises conducing to the history.",
+  "file": "A47584.xml",
+  "sha256": "3cf84649e0768cf350b773a032c62a86257c4ece5a67fa30edaa88fc6fee1e83"
+ },
+ {
+  "author": "John Knox",
+  "title": "The copie of an epistle sent by Iohn Knox one of the ministers of the Englishe Church at Geneua vnto… (1559)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A68306/master/A68306.xml",
+  "kind": "tcp",
+  "edition_title": "The copie of an epistle sent by Iohn Knox one of the ministers of the Englishe Church at Geneua vnto the inhabitants of Newcastle, & Barwike. In the end wherof is added a briefe exhortation to England for the spedie imbrasing of Christes gospel hertofore suppressed & banished.",
+  "file": "A68306.xml",
+  "sha256": "bdad948c52092c024c8707e11cfc5a06eb0897fc35b8bdbda436100d10c0f8f7"
+ },
+ {
+  "author": "English Church at Geneva with John Calvin",
+  "title": "Genevan Form of Prayers and Administration of the Sacraments (1556)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A68393/master/A68393.xml",
+  "kind": "tcp",
+  "edition_title": "The forme of prayers and ministration of the sacraments, &c. vsed in the Englishe Congregation at Geneua and approued, by the famous and godly learned man, Iohn Caluyn.; Book of common order.",
+  "file": "A68393.xml",
+  "sha256": "bf79bb7ed7e0035535b1351ebf3430a73b2352e35698701e0aa1eaa5c2832e3d"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Institutes of the Christian Religion (1580)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A69054/master/A69054.xml",
+  "kind": "tcp",
+  "edition_title": "The institutions of Christian religion, written by the reuerend father, M. Iohn Caluin, compendiously abridged by Edmond Bunnie Bachellour of diuinitie; and translated into English by Edward May; Institutio Christianae religionis. English. Abridgments",
+  "file": "A69054.xml",
+  "sha256": "ff01add540ebe1c0a7103c39664e33705a0b2cc5a49fa14f10c1b0645ddd3ee8"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Sermons on Job (1574)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A69056/master/A69056.xml",
+  "kind": "tcp",
+  "edition_title": "Sermons of Master Iohn Caluin, vpon the booke of Iob. Translated out of French by Arthur Golding; Sermons de M. Jean Calvin sur le livre de Job. English",
+  "file": "A69056.xml",
+  "sha256": "b56e50949d722f0ff88e0e029e41bdf2259f949bda4cb4c8bb63875874fc7e0d"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Tvvo Godly and notable sermons preached by the excellent and famous clarke, master Iohn Caluyne, in the… (1560)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A69062/master/A69062.xml",
+  "kind": "tcp",
+  "edition_title": "Tvvo Godly and notable sermons preached by the excellent and famous clarke, master Iohn Caluyne, in the yere. 1555 The one concernynge pacience in aduersitie: The other touchyng the most comfortable assurance of oure saluation in Chryste. Iesu. Translated out of Frenche into Englyshe.",
+  "file": "A69062.xml",
+  "sha256": "49496491c332fefa30f0080588b808134b2ec0541f64fa0eb2fae7e2b58961ba"
+ },
+ {
+  "author": "John Calvin",
+  "title": "The Judgement of Foreign Divines, with Calvin’s Letter to Knox (1660)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/A87430/master/A87430.xml",
+  "kind": "tcp",
+  "edition_title": "The judgement of foraign divines as well from Geneva as other parts, touching the discipline, liturgie, and ceremonies of the Church of England. Whereunto is added a letter from Mr. Iohn Calvin to Mr. Knox, concerning the English Common-Prayer, after he had purused the same. Now published for publick information and benefit.",
+  "file": "A87430.xml",
+  "sha256": "6c84007183deb9ba2e0960afa2f2f5032d93e58e746a8088658b904ec26e76e8"
+ },
+ {
+  "author": "John Knox",
+  "title": "Disputation with the Abbot of Crossraguel (1563)",
+  "field": "reformed",
+  "url": "https://raw.githubusercontent.com/textcreationpartnership/B00239/master/B00239.xml",
+  "kind": "tcp",
+  "edition_title": "Heir followeth the coppie of the ressoning which was betuix the abbote of Crosraguell and John Knox, in Mayboill concern ing [sic] the masse, in the yeare of God, a thousand fiue hundreth thre scoir and two yeares.",
+  "file": "B00239.xml",
+  "sha256": "4b0ee06c83d5821363c0e740ab12ce4297f3404a9f523c643912613ad954d296"
+ },
+ {
+  "author": "Ludwig von Mises",
+  "title": "Economic Calculation in the Socialist Commonwealth",
+  "field": "austrian",
+  "url": "https://archive.org/download/MisesEconomicCalculationInTheSocialistCommonwealth/Mises%20Economic%20Calculation%20in%20the%20Socialist%20Commonwealth_djvu.txt",
+  "kind": "ocr",
+  "file": "MisesEconomicCalculationInTheSocialistCommonwealth.txt",
+  "sha256": "13175183815b4236fff5e3200df2263ab3212f112557a48051bb67f57abdaa56"
+ },
+ {
+  "author": "Carl Menger",
+  "title": "Principles Of Economics Carl Menger",
+  "field": "austrian",
+  "url": "https://archive.org/download/PrinciplesOfEconomicsCarlMenger/Principles%20Of%20Economics-Carl%20Menger_djvu.txt",
+  "kind": "ocr",
+  "file": "PrinciplesOfEconomicsCarlMenger.txt",
+  "sha256": "5e6625446294dfd9be34491012c22d8dc4140cadd5f0b93222c7c68c2e720928"
+ },
+ {
+  "author": "Ludwig von Mises",
+  "title": "A Critique Of Interventionism",
+  "field": "austrian",
+  "url": "https://archive.org/download/acritiqueofinterventionism/A%20Critique%20of%20Interventionism_djvu.txt",
+  "kind": "ocr",
+  "file": "acritiqueofinterventionism.txt",
+  "sha256": "a11933e5091fb9ae1f812dd8199d7d74dff3634f01abca5c125676d81aa02fd1"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Aphorisms and letter to Francis the First, in defence of the Reformation. Translated by a graduate of Oxford University",
+  "field": "reformed",
+  "url": "https://archive.org/download/aphorismslettert00calvuoft/aphorismslettert00calvuoft_djvu.txt",
+  "kind": "ocr",
+  "file": "aphorismslettert00calvuoft.txt",
+  "sha256": "25cf5f9fede5e3e2dc40041faa590cbfb0e19b3fb15520d9b3bd608cf0c77fd8"
+ },
+ {
+  "author": "J. Laurence Laughlin",
+  "title": "Banking progress",
+  "field": "chicago",
+  "url": "https://archive.org/download/bankingprogress00laug/bankingprogress00laug_djvu.txt",
+  "kind": "ocr",
+  "file": "bankingprogress00laug.txt",
+  "sha256": "3140652f91c31c8eca32e0cf6ce4056a9dcd5fccbbcd64d9c0f53a558a7830c1"
+ },
+ {
+  "author": "J. Laurence Laughlin",
+  "title": "Banking reform",
+  "field": "chicago",
+  "url": "https://archive.org/download/bankingreform00lauguoft/bankingreform00lauguoft_djvu.txt",
+  "kind": "ocr",
+  "file": "bankingreform00lauguoft.txt",
+  "sha256": "ef7ff98c3518db7e8c468160e6a7286a11e3364153e7ea0690060ce298a3f667"
+ },
+ {
+  "author": "Gary Becker",
+  "title": "The Economic Way of Looking at Life",
+  "field": "chicago",
+  "url": "https://www.nobelprize.org/uploads/2018/06/becker-lecture.pdf",
+  "kind": "lecture",
+  "file": "becker.pdf",
+  "sha256": "bf3d752bbe3b3ce2145d0aa9efef8a77ea62ff95c3885b7e72f1906e7ac181a9"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Calvin on secret providence",
+  "field": "reformed",
+  "url": "https://archive.org/download/calvinonsecretpr00calv/calvinonsecretpr00calv_djvu.txt",
+  "kind": "ocr",
+  "file": "calvinonsecretpr00calv.txt",
+  "sha256": "8a1b8a5251bee2038b5f7f113a91bba5794d91925ce59c542b039e7e99ba0859"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Calvin’s Calvinism",
+  "field": "reformed",
+  "url": "https://archive.org/download/calvinscalvinism0000calv/calvinscalvinism0000calv_djvu.txt",
+  "kind": "ocr",
+  "file": "calvinscalvinism0000calv.txt",
+  "sha256": "12de1c34ecea25fc4930870313dd92870b8a27df6d7b9e0239f7ff54a1ba38ee"
+ },
+ {
+  "author": "Jacob Viner",
+  "title": "Canada's balance of international indebtedness, 1900-1913; an inductive study in the theory of international trade",
+  "field": "chicago",
+  "url": "https://archive.org/download/canadasbalanceof0026unse/canadasbalanceof0026unse_djvu.txt",
+  "kind": "ocr",
+  "file": "canadasbalanceof0026unse.txt",
+  "sha256": "f5925ebd9474c9bd1a97c4ebd9c2b7c151b8bc9cb44b6b36cd39599ad5f5c005"
+ },
+ {
+  "author": "Eugen von Böhm-Bawerk",
+  "title": "Capital and interest, a critical history of economical theory;",
+  "field": "austrian",
+  "url": "https://archive.org/download/capitalinterestc00bhuoft/capitalinterestc00bhuoft_djvu.txt",
+  "kind": "ocr",
+  "file": "capitalinterestc00bhuoft.txt",
+  "sha256": "d6589d0c4f34d1343383173410ab3f31e3aa35a75306b3a74f73df7fb317a629"
+ },
+ {
+  "author": "John Calvin",
+  "title": "The catechism of the Church of Geneva",
+  "field": "reformed",
+  "url": "https://archive.org/download/catechismofchurc00calv/catechismofchurc00calv_djvu.txt",
+  "kind": "ocr",
+  "file": "catechismofchurc00calv.txt",
+  "sha256": "9b0fe6d36f93f1c2dd1afb24108e653d3b32de9575dd60949f6b061ce8b3a9f5"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Christ the End of the Law",
+  "field": "reformed",
+  "url": "https://archive.org/download/christendoflawbe00calv/christendoflawbe00calv_djvu.txt",
+  "kind": "ocr",
+  "file": "christendoflawbe00calv.txt",
+  "sha256": "45698e3bfb16648b49832db84690cd19a6a65cbefa555d9ec5b8a75bbeb98620"
+ },
+ {
+  "author": "J. Laurence Laughlin",
+  "title": "Credit",
+  "field": "chicago",
+  "url": "https://archive.org/download/credit00laug/credit00laug_djvu.txt",
+  "kind": "ocr",
+  "file": "credit00laug.txt",
+  "sha256": "b527604dea9fb59caa492e0648cef3ef3515bf8d43edcc97477d63845a007017"
+ },
+ {
+  "author": "J. Laurence Laughlin",
+  "title": "Credit of the nations; a study of the European War",
+  "field": "chicago",
+  "url": "https://archive.org/download/creditofnationss00laug/creditofnationss00laug_djvu.txt",
+  "kind": "ocr",
+  "file": "creditofnationss00laug.txt",
+  "sha256": "421d43cd4be5f3c04e89adbf4b60e875dc6615d6129727bf11a476f52150e823"
+ },
+ {
+  "author": "J. Laurence Laughlin",
+  "title": "Gold and prices since 1873",
+  "field": "chicago",
+  "url": "https://archive.org/download/cu31924013815166/cu31924013815166_djvu.txt",
+  "kind": "ocr",
+  "file": "cu31924013815166.txt",
+  "sha256": "ed3889b42aecec4cea773a20d4c9bb170606aa7459a930a18938fed296228881"
+ },
+ {
+  "author": "Jacob Viner",
+  "title": "Studies In The Theory Of International Trade",
+  "field": "chicago",
+  "url": "https://archive.org/download/dli.ernet.148913/148913-Studies%20In%20The%20Theory%20Of%20International%20Trade_djvu.txt",
+  "kind": "ocr",
+  "file": "dli.ernet.148913.txt",
+  "sha256": "cdaedec116233ffcaca6bfa42c09f545a7b84dcbc4182df032cb238ee129678d"
+ },
+ {
+  "author": "Friedrich Hayek",
+  "title": "Profits, Interest and Investment (1939)",
+  "field": "austrian",
+  "url": "https://archive.org/download/dli.ernet.16235/16235-Profits%2C%20Interest%20And%20Investment%20%281939%29_djvu.txt",
+  "kind": "ocr",
+  "file": "dli.ernet.16235.txt",
+  "sha256": "4af61f7200812a0357a87afb009aa06acabdbb57d49aa8ff726c26860313f6a2"
+ },
+ {
+  "author": "George Stigler",
+  "title": "Employment and Compensation In Education",
+  "field": "chicago",
+  "url": "https://archive.org/download/dli.ernet.234214/234214-Employment%20And%20Compensation%20In%20Education_djvu.txt",
+  "kind": "ocr",
+  "file": "dli.ernet.234214.txt",
+  "sha256": "70acd86682fbe337740e436aa8687ae09eff0ec6d2591d2d5ae76a20b88a7873"
+ },
+ {
+  "author": "Ludwig von Mises",
+  "title": "Human Action",
+  "field": "austrian",
+  "url": "https://archive.org/download/dli.ernet.242937/242937-Human%20Action_djvu.txt",
+  "kind": "ocr",
+  "file": "dli.ernet.242937.txt",
+  "sha256": "41795ecb323437ae9eceb94b46439f97b84d404adb5f030af816de90e4254d9a"
+ },
+ {
+  "author": "Friedrich Hayek",
+  "title": "Prices and Production",
+  "field": "austrian",
+  "url": "https://archive.org/download/dli.ernet.25107/25107-Prices%20And%20Production_djvu.txt",
+  "kind": "ocr",
+  "file": "dli.ernet.25107.txt",
+  "sha256": "82b99aecc487e716a6a2fb16ead2290e0c5e09d1bc6432ed355cc77e0ddb0e68"
+ },
+ {
+  "author": "Ludwig von Mises",
+  "title": "The Theory Of Money and Credit",
+  "field": "austrian",
+  "url": "https://archive.org/download/dli.ernet.5018/5018-The%20Theory%20Of%20Money%20And%20Credit_djvu.txt",
+  "kind": "ocr",
+  "file": "dli.ernet.5018.txt",
+  "sha256": "21240aa42bd547f0b7bc692a7014e35d3b0776ca42aa97100931371726f0acdc"
+ },
+ {
+  "author": "Friedrich Hayek",
+  "title": "The road to serfdom",
+  "field": "austrian",
+  "url": "https://archive.org/download/dli.ministry.22087/E03262_The_Road_to_Serfdom_djvu.txt",
+  "kind": "ocr",
+  "file": "dli.ministry.22087.txt",
+  "sha256": "303a3cfbb892ae7807325f883ebe6cfa12d84ca911c4e9d6196302920c2f78f8"
+ },
+ {
+  "author": "Ludwig von Mises",
+  "title": "Socialism",
+  "field": "austrian",
+  "url": "https://archive.org/download/dli.ministry.22920/E02174_Socialism_djvu.txt",
+  "kind": "ocr",
+  "file": "dli.ministry.22920.txt",
+  "sha256": "063964f42d22dbdf6e7c5d8cde3ef97343f340b76803bdb76905d43a8b34fabd"
+ },
+ {
+  "author": "Frank Knight",
+  "title": "The Economic Order and Religion (with Thornton Merriam)",
+  "field": "chicago",
+  "url": "https://archive.org/download/economicorderrel00knig/economicorderrel00knig_djvu.txt",
+  "kind": "ocr",
+  "file": "economicorderrel00knig.txt",
+  "sha256": "6194f9d5b0d4b4712ab1a57af5951b34c90d00237fd593d942b3fae6a473c69d"
+ },
+ {
+  "author": "Frank Fetter",
+  "title": "Economics, volume I — Economic Principles",
+  "field": "austrian",
+  "url": "https://archive.org/download/economics01fettgoog/economics01fettgoog_djvu.txt",
+  "kind": "ocr",
+  "file": "economics01fettgoog.txt",
+  "sha256": "4fc1e531cfdef6aa07a1623f207193e13fd385988c2cd75e3047c84579b9f316"
+ },
+ {
+  "author": "J. Laurence Laughlin",
+  "title": "The elements of political economy : with some applications to questions of the day / by J. Laurence Laughlin",
+  "field": "chicago",
+  "url": "https://archive.org/download/elementsofpoliti00laug/elementsofpoliti00laug_djvu.txt",
+  "kind": "ocr",
+  "file": "elementsofpoliti00laug.txt",
+  "sha256": "afda4630e76ee61745bffd2424bd613544c3562995c21e3f8ec0cd492be3caaf"
+ },
+ {
+  "author": "Eugene Fama",
+  "title": "Two Pillars of Asset Pricing",
+  "field": "chicago",
+  "url": "https://www.nobelprize.org/uploads/2018/06/fama-lecture.pdf",
+  "kind": "lecture",
+  "file": "fama.pdf",
+  "sha256": "29623870f0a80077e960a504a11c977168833a52e0fd5fc194d553157880907c"
+ },
+ {
+  "author": "Robert Fogel",
+  "title": "Economic Growth, Population Theory, and Physiology",
+  "field": "chicago",
+  "url": "https://www.nobelprize.org/uploads/2018/06/fogel-lecture.pdf",
+  "kind": "lecture",
+  "file": "fogel.pdf",
+  "sha256": "b9afc3c6af37dd0bd8a95eefb2facea6b60fdb2bf763dd28818cad7e55456234"
+ },
+ {
+  "author": "Ludwig von Mises",
+  "title": "The Free Market and its Enemies: Pseudo-Science, Socialism, and Inflation",
+  "field": "austrian",
+  "url": "https://archive.org/download/freemarketitsene00ludwguat/freemarketitsene00ludwguat_djvu.txt",
+  "kind": "ocr",
+  "file": "freemarketitsene00ludwguat.txt",
+  "sha256": "ce2f4f7a2d290f858fd86c1cbf32c86c1db778e74a21849f0091ce833d593d13"
+ },
+ {
+  "author": "Milton Friedman",
+  "title": "Inflation and Unemployment",
+  "field": "chicago",
+  "url": "https://www.nobelprize.org/uploads/2018/06/friedman-lecture-1.pdf",
+  "kind": "lecture",
+  "file": "friedman.pdf",
+  "sha256": "6ca6fe11decedff8aad1752de5d8d6a055bb765efca375bb6a5529a54bc80dbc"
+ },
+ {
+  "author": "Lars Peter Hansen",
+  "title": "Uncertainty Outside and Inside Economic Models",
+  "field": "chicago",
+  "url": "https://www.nobelprize.org/uploads/2018/06/hansen-lecture.pdf",
+  "kind": "lecture",
+  "file": "hansen.pdf",
+  "sha256": "2d7932d2eb9fbc984f81a219a31cf7d5ebfc5d500f1966826b7a19604ffe7139"
+ },
+ {
+  "author": "James Heckman",
+  "title": "Microdata, Heterogeneity and the Evaluation of Public Policy",
+  "field": "chicago",
+  "url": "https://www.nobelprize.org/uploads/2018/06/heckman-lecture.pdf",
+  "kind": "lecture",
+  "file": "heckman.pdf",
+  "sha256": "97db097e550478a3d536f27b90e13a23f11860b345ad78234b0644e00dae7287"
+ },
+ {
+  "author": "Thomas Sowell",
+  "title": "Trickle down theory and tax cuts for the rich",
+  "field": "chicago",
+  "url": "https://archive.org/download/hoover-proof/hoover-proof_djvu.txt",
+  "kind": "ocr",
+  "file": "hoover-proof.txt",
+  "sha256": "4679999439acfdeaab94b37167a57944dc43748e749f38d89929e881933b97cb"
+ },
+ {
+  "author": "Friedrich von Wieser",
+  "title": "Social Economics",
+  "field": "austrian",
+  "url": "https://archive.org/download/in.ernet.dli.2015.223293/2015.223293.Social-Economics_djvu.txt",
+  "kind": "ocr",
+  "file": "in.ernet.dli.2015.223293.txt",
+  "sha256": "e66600494a51215b92bc9d85b5a5c818e83da01d2437cdf49422c60833337c21"
+ },
+ {
+  "author": "George Stigler",
+  "title": "Production And Distribution Theories",
+  "field": "chicago",
+  "url": "https://archive.org/download/in.ernet.dli.2015.52421/2015.52421.Production-And-Distribution-Theories_djvu.txt",
+  "kind": "ocr",
+  "file": "in.ernet.dli.2015.52421.txt",
+  "sha256": "a713511677a87aca8ac2e14090c333e9db87ee6af3c6d3860e16ee03ffb6fb29"
+ },
+ {
+  "author": "Friedrich Hayek",
+  "title": "Individualism And Economic Order",
+  "field": "austrian",
+  "url": "https://archive.org/download/in.ernet.dli.2015.84003/2015.84003.Individualism-And-Economic-Order_djvu.txt",
+  "kind": "ocr",
+  "file": "in.ernet.dli.2015.84003.txt",
+  "sha256": "d3291334dfcc657d91400a3740f0385d665083878547eafd4635aa364aa80d0d"
+ },
+ {
+  "author": "George Stigler",
+  "title": "Five Lectures On Economic Problems",
+  "field": "chicago",
+  "url": "https://archive.org/download/in.ernet.dli.2015.84261/2015.84261.Five-Lectures-On-Economic-Problems_djvu.txt",
+  "kind": "ocr",
+  "file": "in.ernet.dli.2015.84261.txt",
+  "sha256": "7d8136c2ed3ec14b205a5eaa307e24f1859e416079c95289ff8ec551e9089d1a"
+ },
+ {
+  "author": "J. Laurence Laughlin",
+  "title": "Industrial America; Berlin lectures of 1906",
+  "field": "chicago",
+  "url": "https://archive.org/download/industrialameric00laug/industrialameric00laug_djvu.txt",
+  "kind": "ocr",
+  "file": "industrialameric00laug.txt",
+  "sha256": "2a21407dc514d60c57aa0f15ca209cb1e861ce491ae9ee11586174357b703a9f"
+ },
+ {
+  "author": "Frank Fetter",
+  "title": "The Exploitation of Theories of Value in the Discussion of the Standard of Deferred Payments",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-1008652/1008652_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-1008652.txt",
+  "sha256": "d36e509ffb43daae7cf6b8747a8cf8000c95f1d210ba5739352277f0ca4b7a14"
+ },
+ {
+  "author": "Eugen von Böhm-Bawerk",
+  "title": "The Function of Saving",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-1010125/1010125_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-1010125.txt",
+  "sha256": "c62eeef2affd174b150b17b7a3ed5faddac1aec7abdb886b6f7066c34259a318"
+ },
+ {
+  "author": "Jacob Viner",
+  "title": "Must the United States as a Creditor Nation Modify Its Traditional Attitude toward a Protective Tariff?",
+  "field": "chicago",
+  "url": "https://archive.org/download/jstor-1014336/1014336_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-1014336.txt",
+  "sha256": "4d582db74af66380400d105a7d22a2ef901249a0a9b3956ebf7f8dc883cd3758"
+ },
+ {
+  "author": "Frank Fetter",
+  "title": "Price Economics Versus Welfare Economics: Contemporary Opinion",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-1803336/1803336_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-1803336.txt",
+  "sha256": "77b6fd676326a366822594ac42e5e71e0a8725139897e31aece41d1161110eb4"
+ },
+ {
+  "author": "Frank Fetter",
+  "title": "Population or Prosperity: Annual Address of the President",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-1803454/1803454_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-1803454.txt",
+  "sha256": "c4ad9e1197cfb67a8e00f4ef5126b3cf8ad14ebc5ab2b8f608e4f4f100d50b7e"
+ },
+ {
+  "author": "Frank Fetter",
+  "title": "Interest Theories, Old and New",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-1804984/1804984_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-1804984.txt",
+  "sha256": "780dd898e0e471328604c607fda3accdccaaf59297478c963ab3791e48bb8860"
+ },
+ {
+  "author": "Frank Fetter",
+  "title": "Capitalization versus Productivity: Rejoinder",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-1806006/1806006_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-1806006.txt",
+  "sha256": "5fc8e22305fdda5f2bca3a53cdf70915f599d753dd0801d955760a7407bb4b2f"
+ },
+ {
+  "author": "Frank Fetter",
+  "title": "Price Economics Versus Welfare Economics",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-1809045/1809045_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-1809045.txt",
+  "sha256": "ee8e79cd4811362303fb6a4e290cc8f043d2f7e7d8299b946e8a06d555ab7e93"
+ },
+ {
+  "author": "Frank Fetter",
+  "title": "Two Dimensions of Productivity: Discussion",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-1814771/1814771_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-1814771.txt",
+  "sha256": "d8b7102ddca522c6b0338eed5f46eb32ce4322b2dc4aa99fd6937aee80377a2c"
+ },
+ {
+  "author": "Frank Fetter",
+  "title": "The Nature of Capital and Income",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-1817446/1817446_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-1817446.txt",
+  "sha256": "50b9e3ec9f1769b3b2a3cf8e3bbd898b6d589ae1479fbf26f4c4a84fbed7d7da"
+ },
+ {
+  "author": "Frank Fetter",
+  "title": "Davenport's Competitive Economics",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-1820223/1820223_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-1820223.txt",
+  "sha256": "600471a8b271c0545a28cff25d3dfb02cfb46c5ccd1dcbbcda0ef43d0620d6f2"
+ },
+ {
+  "author": "Jacob Viner",
+  "title": "Who Paid for the War?",
+  "field": "chicago",
+  "url": "https://archive.org/download/jstor-1820530/1820530_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-1820530.txt",
+  "sha256": "4ee211f29f35030849ffae6f27d4dee5c1ed1c2b4b38b6478a2c1c549e018b0c"
+ },
+ {
+  "author": "Jacob Viner",
+  "title": "The Prevalence of Dumping in International Trade: II",
+  "field": "chicago",
+  "url": "https://archive.org/download/jstor-1822471/1822471_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-1822471.txt",
+  "sha256": "b35e1f78a6628a75304ab38262f104e7a1a6b09b3fbd73ce1e83f98483e43027"
+ },
+ {
+  "author": "Jacob Viner",
+  "title": "The Prevalence of Dumping in International Trade: I",
+  "field": "chicago",
+  "url": "https://archive.org/download/jstor-1822739/1822739_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-1822739.txt",
+  "sha256": "3287e834813bc84e70b828f8d59b350513adecfb356189781e806b431390cc14"
+ },
+ {
+  "author": "Frank Fetter",
+  "title": "The Definition of Price",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-1828191/1828191_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-1828191.txt",
+  "sha256": "e9e275366f00434cb5aba34013b0a9b40f8a6eed143f196bcb8c32b28840492b"
+ },
+ {
+  "author": "Eugen von Böhm-Bawerk",
+  "title": "The Positive Theory of Capital and Its Critics",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-1882376/1882376_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-1882376.txt",
+  "sha256": "f7a671d0d33370120d3dbae5da03a0e62101573907a13d041c07d45599e04dfd"
+ },
+ {
+  "author": "Frank Fetter",
+  "title": "Changes in the Tax Laws of New York State in 1905",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-1882558/1882558_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-1882558.txt",
+  "sha256": "5ebb45df9d75393dbe8ec1ef79de918a238049043f7ec5a965c817b2c32a7e78"
+ },
+ {
+  "author": "Frank Fetter",
+  "title": "Change in Mortgage Taxation in New York in 1906",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-1882725/1882725_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-1882725.txt",
+  "sha256": "b964ae13401fc7dcd573f7964592f8308b517784cb67f84ee95abdd84d296951"
+ },
+ {
+  "author": "Eugen von Böhm-Bawerk",
+  "title": "The Nature of Capital: A Rejoinder",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-1883349/1883349_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-1883349.txt",
+  "sha256": "9104e07b7df85b34ae97a56ab1e0b5123a480f9de8cc63f310ead59370a13b64"
+ },
+ {
+  "author": "Eugen von Böhm-Bawerk",
+  "title": "Capital and Interest Once More: II. A Relapse to the Productivity Theory",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-1883433/1883433_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-1883433.txt",
+  "sha256": "33b5dbfb97585271ddbe714c29ba1289b9716f07cfbb8f939f17c6c3c95e99e4"
+ },
+ {
+  "author": "Eugen von Böhm-Bawerk",
+  "title": "The Positive Theory of Capital and Its Critics",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-1883578/1883578_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-1883578.txt",
+  "sha256": "a265348597a10ce0f277d4f5e548623ff1c2f9235bf276bdcbeffee576e92e7c"
+ },
+ {
+  "author": "Eugen von Böhm-Bawerk",
+  "title": "Capital and Interest Once More: I. Capital Vs. Capital Goods",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-1883748/1883748_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-1883748.txt",
+  "sha256": "18ae13e44a2610d89d221b21b64806c83cebeb6df6295a647b75605f02e10ee7"
+ },
+ {
+  "author": "Frank Knight",
+  "title": "Cassel's Theoretische Sozialökonomie",
+  "field": "chicago",
+  "url": "https://archive.org/download/jstor-1883783/1883783_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-1883783.txt",
+  "sha256": "3fb412d6bbf422fbfec35be978a52b8acb0952d5b081caf52b39bba7ec0dc0aa"
+ },
+ {
+  "author": "Frank Fetter",
+  "title": "The \"Roundabout Process\" In the Interest Theory",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-1884714/1884714_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-1884714.txt",
+  "sha256": "0094433afba80dd056dcb761628a7e451036f4949da2811c8d4bea534c2072e1"
+ },
+ {
+  "author": "Frank Fetter",
+  "title": "The Passing of the Old Rent Concept",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-1885199/1885199_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-1885199.txt",
+  "sha256": "a5649eadb52ba1107de2d68b527348b3304796a2af8b65f351728b7853a1888a"
+ },
+ {
+  "author": "Eugen von Böhm-Bawerk",
+  "title": "The Positive Theory of Capital and Its Critics",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-1885595/1885595_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-1885595.txt",
+  "sha256": "f7dc25eac80b70c5241ae77ca891ee4487535dc290c5b905c73c1e4a8478f80c"
+ },
+ {
+  "author": "Frank Fetter",
+  "title": "Recent Discussion of the Capital Concept",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-1885860/1885860_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-1885860.txt",
+  "sha256": "4e8fa17f3740dfb055730dbee01386d463f0c50846676272a6bf14ede4ccdec5"
+ },
+ {
+  "author": "Eugen von Böhm-Bawerk",
+  "title": "The Origin of Interest",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-1886010/1886010_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-1886010.txt",
+  "sha256": "1893e7d2ed813c45e6742232efb3d71414e8559c09bca5937c920a76a3581549"
+ },
+ {
+  "author": "Frank Knight",
+  "title": "Ethics and the Economic Interpretation",
+  "field": "chicago",
+  "url": "https://archive.org/download/jstor-1886033/1886033_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-1886033.txt",
+  "sha256": "6bd0861c2d9f9051eb8821450a7612996bec03216adc75b09bcf7a324b6a32ed"
+ },
+ {
+  "author": "Frank Fetter",
+  "title": "The Gold Reserve; Its Function and Its Maintenance",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-2139805/2139805_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-2139805.txt",
+  "sha256": "3da9cc75caa159c1b6ece720270af3b94384c7e69a57d8f9ffae4d2f741afb81"
+ },
+ {
+  "author": "Jacob Viner",
+  "title": "Dumping as a Method of Competition in International Trade. I",
+  "field": "chicago",
+  "url": "https://archive.org/download/jstor-2354748/2354748_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-2354748.txt",
+  "sha256": "9f0703753e33818bae6d7bce2524330cfe3b625684f4e086cf880db9e1b500e7"
+ },
+ {
+  "author": "Frank Fetter",
+  "title": "Theories of Value in Their Application to the Question of the Standard of Deferred Payments",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-2485648/2485648_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-2485648.txt",
+  "sha256": "c831366672e48f59605dab0c1dcd0feaee9bd2e4172911a2d916db953b826096"
+ },
+ {
+  "author": "Frank Fetter",
+  "title": "The Next Decade of Economic Theory",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-2485815/2485815_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-2485815.txt",
+  "sha256": "35136a240ee06865f19e35a9658b47dfb78974dc7b3ba4f17665c75306774f8d"
+ },
+ {
+  "author": "Frank Fetter",
+  "title": "The Subsidizing of Private Charities",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-2762078/2762078_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-2762078.txt",
+  "sha256": "a14982066a943cf323b959d6c5582059279ef0e90330c1129b7856137619f0f4"
+ },
+ {
+  "author": "Frank Fetter",
+  "title": "The Relations between Rent and Interest",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-2999870/2999870_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-2999870.txt",
+  "sha256": "9321187cadc2e67e6bed2235668d9fb3114499f2a3b8bb3c814fae5d785f1d75"
+ },
+ {
+  "author": "Frank Fetter",
+  "title": "The Relations between Rent and Interest-Discussion",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-2999871/2999871_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-2999871.txt",
+  "sha256": "2242f71002c80c3676414a31df833739f7745126a27b9bf6d19eda60dbe3faeb"
+ },
+ {
+  "author": "Frank Fetter",
+  "title": "The Phenomena of Economic Dynamics: Discussion",
+  "field": "austrian",
+  "url": "https://archive.org/download/jstor-3000025/3000025_djvu.txt",
+  "kind": "ocr",
+  "file": "jstor-3000025.txt",
+  "sha256": "a7c8be6484eb1aebc9ee6ced55c6392a9322b6b0a988d9f467a17400997f2fd5"
+ },
+ {
+  "author": "J. Laurence Laughlin",
+  "title": "Latter-day problems",
+  "field": "chicago",
+  "url": "https://archive.org/download/latterdayproblem00laugrich/latterdayproblem00laugrich_djvu.txt",
+  "kind": "ocr",
+  "file": "latterdayproblem00laugrich.txt",
+  "sha256": "d78d8096ac754990c37f7419ab0bcb14202bd8e89d044057e72ec500e01b76f8"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Letters of John Calvin, volume 3",
+  "field": "reformed",
+  "url": "https://archive.org/download/lettersc03calv/lettersc03calv_djvu.txt",
+  "kind": "ocr",
+  "file": "lettersc03calv.txt",
+  "sha256": "3b9b0243b697e0f3c21182fce7f049c1aeb33ebe07a41cc8a23291a3bceca78b"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Letters of John Calvin, volume 1",
+  "field": "reformed",
+  "url": "https://archive.org/download/lettersofjohncal01calv/lettersofjohncal01calv_djvu.txt",
+  "kind": "ocr",
+  "file": "lettersofjohncal01calv.txt",
+  "sha256": "5a01a76938c7d67fab20b567c628bf29b569abef5b1a0d2d2da7870f0e2e1d45"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Letters of John Calvin, volume 2",
+  "field": "reformed",
+  "url": "https://archive.org/download/lettersofjohncal02calv/lettersofjohncal02calv_djvu.txt",
+  "kind": "ocr",
+  "file": "lettersofjohncal02calv.txt",
+  "sha256": "4c0b1226a60a13b7eef3d25a52daf86949aff99b7661068df83f4948b8039b3b"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Letters of John Calvin, volume 4",
+  "field": "reformed",
+  "url": "https://archive.org/download/lettersofjohncal04calv/lettersofjohncal04calv_djvu.txt",
+  "kind": "ocr",
+  "file": "lettersofjohncal04calv.txt",
+  "sha256": "dac8d30c3d9ec72d26fc21c1579a213cb84549e1ed2095dd1219f75012d267ef"
+ },
+ {
+  "author": "Ludwig von Mises",
+  "title": "Liberalism In The Classical Tradition",
+  "field": "austrian",
+  "url": "https://archive.org/download/liberalismintheclassicaltradition_201909/Liberalism%20In%20the%20Classical%20Tradition_djvu.txt",
+  "kind": "ocr",
+  "file": "liberalismintheclassicaltradition_201909.txt",
+  "sha256": "b820104c46d6e421768d91a4440b5e4950785c62a8a1f2cb6ed24f187f4b5f36"
+ },
+ {
+  "author": "Robert Lucas",
+  "title": "Monetary Neutrality",
+  "field": "chicago",
+  "url": "https://www.nobelprize.org/uploads/2018/06/lucas-lecture.pdf",
+  "kind": "lecture",
+  "file": "lucas.pdf",
+  "sha256": "e2c5b7d51108abadb1970a1adcc920f75f117bce34a6579bf00e4df21c392e22"
+ },
+ {
+  "author": "Murray Rothbard",
+  "title": "Man, Economy, and State, volume I",
+  "field": "austrian",
+  "url": "https://archive.org/download/maneconomystatet01roth/maneconomystatet01roth_djvu.txt",
+  "kind": "ocr",
+  "file": "maneconomystatet01roth.txt",
+  "sha256": "1cd873b7146b8894160e8c0c749358c5507f0432258285b170e72d075d4f1c72"
+ },
+ {
+  "author": "Murray Rothbard",
+  "title": "Man, Economy, and State, volume II",
+  "field": "austrian",
+  "url": "https://archive.org/download/maneconomystatet02roth/maneconomystatet02roth_djvu.txt",
+  "kind": "ocr",
+  "file": "maneconomystatet02roth.txt",
+  "sha256": "113a73cc60b52531c3e910f19f3a81de4932531f84f3091e05f885fef9197708"
+ },
+ {
+  "author": "Ludwig von Mises",
+  "title": "Marxism Unmasked: From Delusion to Destruction",
+  "field": "austrian",
+  "url": "https://archive.org/download/marxismunmaskedf00ludwguat/marxismunmaskedf00ludwguat_djvu.txt",
+  "kind": "ocr",
+  "file": "marxismunmaskedf00ludwguat.txt",
+  "sha256": "1b657d23b8fd5fba02de511320db6b67459d6314e90245b3a4fde089724890e6"
+ },
+ {
+  "author": "Merton Miller",
+  "title": "Leverage",
+  "field": "chicago",
+  "url": "https://www.nobelprize.org/uploads/2018/06/miller-lecture.pdf",
+  "kind": "lecture",
+  "file": "miller.pdf",
+  "sha256": "c1f19a3024b61c61253ed88ea5ddac241f97f770f9c960060dcc2f8641cb7331"
+ },
+ {
+  "author": "J. Laurence Laughlin",
+  "title": "Money and prices",
+  "field": "chicago",
+  "url": "https://archive.org/download/moneyprices00laug/moneyprices00laug_djvu.txt",
+  "kind": "ocr",
+  "file": "moneyprices00laug.txt",
+  "sha256": "6ad193b5253c8a808226a072e3bd646f663ea03f62c19c2cd0b201e2e13621d5"
+ },
+ {
+  "author": "J. Laurence Laughlin",
+  "title": "A National reserve association and the movement of cotton in the South [microform]",
+  "field": "chicago",
+  "url": "https://archive.org/download/nationalreservea00laug/nationalreservea00laug_djvu.txt",
+  "kind": "ocr",
+  "file": "nationalreservea00laug.txt",
+  "sha256": "b26f14773865f50d271d3b1b206799942c9bf9e9d1b66637dbf0e5d1b70ffddc"
+ },
+ {
+  "author": "Ludwig von Mises",
+  "title": "Nation, State, And Economy",
+  "field": "austrian",
+  "url": "https://archive.org/download/nationstateandeconomy_201909/Nation%2C%20State%2C%20and%20Economy_djvu.txt",
+  "kind": "ocr",
+  "file": "nationstateandeconomy_201909.txt",
+  "sha256": "e4cee1e86466d6e274b1ac9ebc8060750d9bbc4c00ccc28703562161521d4ff5"
+ },
+ {
+  "author": "John Calvin",
+  "title": "The necessity of reforming the church : presented to the Imperial diet at Spires, A.D. 1544",
+  "field": "reformed",
+  "url": "https://archive.org/download/necessityofrefor0000calv/necessityofrefor0000calv_djvu.txt",
+  "kind": "ocr",
+  "file": "necessityofrefor0000calv.txt",
+  "sha256": "da13da434d679c55c2bcd5a23934d909c476147ece92923ba1e41a438796eaa7"
+ },
+ {
+  "author": "Ludwig von Mises",
+  "title": "Omnipotent Government",
+  "field": "austrian",
+  "url": "https://archive.org/download/omnipotentgovern031824mbp/omnipotentgovern031824mbp_djvu.txt",
+  "kind": "ocr",
+  "file": "omnipotentgovern031824mbp.txt",
+  "sha256": "25a94bd5a62e098b73a570b5610ee4245a62f3a00c0e358b0b1ffd00930d73fc"
+ },
+ {
+  "author": "J. Laurence Laughlin",
+  "title": "The principles of money",
+  "field": "chicago",
+  "url": "https://archive.org/download/principlesofmone00laug/principlesofmone00laug_djvu.txt",
+  "kind": "ocr",
+  "file": "principlesofmone00laug.txt",
+  "sha256": "9bff8e71abbd9acdadfc75f8c85e0ef39514a55d6f38ac81f96d59ad9dad073a"
+ },
+ {
+  "author": "George Stigler",
+  "title": "Readings in Price Theory (edited with Kenneth Boulding)",
+  "field": "chicago",
+  "url": "https://archive.org/download/readingsinpricet029271mbp/readingsinpricet029271mbp_djvu.txt",
+  "kind": "ocr",
+  "file": "readingsinpricet029271mbp.txt",
+  "sha256": "77a9f6e4391583e1e8770d12f515815ad3574320c38d3ce0ed4d3510f83b8982"
+ },
+ {
+  "author": "John Calvin",
+  "title": "A Selection of the Most Celebrated Sermons of John Calvin",
+  "field": "reformed",
+  "url": "https://archive.org/download/selectionofmostc00calv/selectionofmostc00calv_djvu.txt",
+  "kind": "ocr",
+  "file": "selectionofmostc00calv.txt",
+  "sha256": "b415e2efe701de6f5b1e17fd6b34af85aa83b58544cef276c7064f30c472d362"
+ },
+ {
+  "author": "John Knox",
+  "title": "Select practical writings of John Knox",
+  "field": "reformed",
+  "url": "https://archive.org/download/selectpracticalw00knox/selectpracticalw00knox_djvu.txt",
+  "kind": "ocr",
+  "file": "selectpracticalw00knox.txt",
+  "sha256": "42bc64fdf59be70858acc60f7c8a04938f30572a2cc145ee12b91d87d03de9ed"
+ },
+ {
+  "author": "George Stigler",
+  "title": "The Process and Progress of Economics",
+  "field": "chicago",
+  "url": "https://www.nobelprize.org/uploads/2018/06/stigler-lecture.pdf",
+  "kind": "lecture",
+  "file": "stigler.pdf",
+  "sha256": "1d03190926121f117a9872b20666208da31bd1dadef5ec3c016e2002688ea9b0"
+ },
+ {
+  "author": "J. Laurence Laughlin",
+  "title": "The study of political economy. Hints to students and teachers",
+  "field": "chicago",
+  "url": "https://archive.org/download/studyofpolitical00laug/studyofpolitical00laug_djvu.txt",
+  "kind": "ocr",
+  "file": "studyofpolitical00laug.txt",
+  "sha256": "f419e828f9279f9931345029d91bae6b79f974bb8832df4e4e094e0f44a87130"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Tracts relating to the Reformation, volume 2",
+  "field": "reformed",
+  "url": "https://archive.org/download/tractsreformatio02calvuoft/tractsreformatio02calvuoft_djvu.txt",
+  "kind": "ocr",
+  "file": "tractsreformatio02calvuoft.txt",
+  "sha256": "edb96b9dd6cd43b36b2a1f577b501dd5ab5489a28406878d06ee23d76b23f03c"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Tracts relating to the Reformation, volume 3",
+  "field": "reformed",
+  "url": "https://archive.org/download/tractsreformatio03calvuoft/tractsreformatio03calvuoft_djvu.txt",
+  "kind": "ocr",
+  "file": "tractsreformatio03calvuoft.txt",
+  "sha256": "b63e0dac6b880643e0cdc43d4c056154e86acbafdcbdc4ec0feb17c3f48c744e"
+ },
+ {
+  "author": "John Calvin",
+  "title": "Tracts relating to the Reformation, volume 1",
+  "field": "reformed",
+  "url": "https://archive.org/download/tractsrelatingto01calv/tractsrelatingto01calv_djvu.txt",
+  "kind": "ocr",
+  "file": "tractsrelatingto01calv.txt",
+  "sha256": "18eaa71ca46e7ef39d7b1242b547b60deefb03f0b1e8aa4c03241c409d4059a0"
+ },
+ {
+  "author": "John Calvin",
+  "title": "A treatise on the sacraments of baptism and the Lord's Supper",
+  "field": "reformed",
+  "url": "https://archive.org/download/treatiseonsacram00calv/treatiseonsacram00calv_djvu.txt",
+  "kind": "ocr",
+  "file": "treatiseonsacram00calv.txt",
+  "sha256": "f8c6ce98e479b880497cc33f9ac410b772413500acf158977f330715e6c928b3"
+ },
+ {
+  "author": "Eugen von Böhm-Bawerk",
+  "title": "The ultimate standard of value",
+  "field": "austrian",
+  "url": "https://archive.org/download/ultimatestandard00bh/ultimatestandard00bh_djvu.txt",
+  "kind": "ocr",
+  "file": "ultimatestandard00bh.txt",
+  "sha256": "49a30666451abe9d238c226ad64c0a54ceef63431a768abb12eb2d2a5c45115f"
+ },
+ {
+  "author": "John Knox",
+  "title": "Writings of the Rev. John Knox, Minister of God's Word in Scotland",
+  "field": "reformed",
+  "url": "https://archive.org/download/writingsofrevjoh00knox/writingsofrevjoh00knox_djvu.txt",
+  "kind": "ocr",
+  "file": "writingsofrevjoh00knox.txt",
+  "sha256": "126008ae9df07f072f7b774dfa51d3e266ab1b0b2919284ae94aa3f62a6e6d06"
  }
 ]
