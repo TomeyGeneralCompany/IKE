@@ -16,7 +16,6 @@ import zipfile
 
 ROOT = Path(__file__).with_name("books")
 PACK = ROOT / "editions.db"
-PERSONAL = Path.home()/".ike"/"studies.db"
 
 
 def catalog():
@@ -137,10 +136,10 @@ def pdf(path):
     return text
 
 
-def build(folder, dest=PACK, personal=False):
+def build(folder, dest=PACK):
     folder.mkdir(parents=True,exist_ok=True)
     dest.parent.mkdir(parents=True,exist_ok=True)
-    items=[r for r in catalog() if (r["kind"]=="personal")==personal]
+    items=catalog()
     with concurrent.futures.ThreadPoolExecutor(5) as pool:
         paths=[pool.submit(fetch,r,folder) for r in items]
     failed=[(item["file"],str(job.exception())) for item,job in zip(items,paths) if job.exception()]
@@ -150,6 +149,7 @@ def build(folder, dest=PACK, personal=False):
     db=sqlite3.connect(tmp)
     try:
         db.executescript("""CREATE TABLE books(id TEXT PRIMARY KEY,author,title,field,url,digest);
+        CREATE TABLE documents(id TEXT PRIMARY KEY REFERENCES books(id),filename TEXT UNIQUE,pdf BLOB NOT NULL);
         CREATE VIRTUAL TABLE passages USING fts5(doc UNINDEXED,ref UNINDEXED,body,tokenize='porter unicode61');
         CREATE TABLE verses(location TEXT PRIMARY KEY COLLATE NOCASE,part,body);""")
         for item,job in zip(items,paths):
@@ -164,13 +164,15 @@ def build(folder, dest=PACK, personal=False):
                 parts=(re.sub(r"(?m)^Online Library of Liberty:.*|^\[Back to Table of Contents\]|^PLL v.*|^http://oll.*","",t) for t in pages)
                 pairs=((str(i),s) for i,s in enumerate(chunks("\n\n".join(parts)),1))
             else:
-                body=pdf(path) if personal else plain(path,item["kind"])
+                body=pdf(path) if item["kind"]=="pdf" else plain(path,item["kind"])
                 pairs=((str(i),s) for i,s in enumerate(chunks(body),1))
             data=[(key,key+":"+ref,s) for ref,s in pairs]
             if not data:raise ValueError(path)
             db.executemany("INSERT INTO passages VALUES(?,?,?)",data)
             db.execute("INSERT INTO books VALUES(?,?,?,?,?,?)",(key,item["author"],item["title"],field,item["url"],item["sha256"]))
             print(key,len(data),flush=True)
+            if item["kind"]=="pdf":
+                db.execute("INSERT INTO documents VALUES(?,?,?)",(key,path.name,path.read_bytes()))
         db.execute("INSERT INTO passages(passages) VALUES('optimize')")
         db.commit()
         print("Indexed",len(items),db.execute("SELECT count(*) FROM passages").fetchone()[0])
@@ -182,7 +184,6 @@ def build(folder, dest=PACK, personal=False):
 if __name__=="__main__":
     import argparse
     ap=argparse.ArgumentParser()
-    ap.add_argument("--personal",action="store_true")
     ap.add_argument("--cache",type=Path,default=Path.home()/".ike"/"editions")
     args=ap.parse_args()
-    build(args.cache, PERSONAL if args.personal else PACK,args.personal)
+    build(args.cache)

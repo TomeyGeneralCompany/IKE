@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 import sqlite3
 
-from .editions import PACK, PERSONAL
+from .editions import PACK
 from .evidence import Record
 
 PATRISTIC = {
@@ -59,7 +59,7 @@ def search(name,query,tokens,seen="",paths=None):
     """Restrict retrieval to the requested author or collection before ranking."""
     scopes=PATRISTIC.get(name.casefold())
     best=None
-    for path in paths or (PACK,PERSONAL):
+    for path in paths or (PACK,):
         if not path.is_file(): continue
         with closing(connect(path)) as db:
             books=db.execute("SELECT id,author,title,field FROM books WHERE author=?",

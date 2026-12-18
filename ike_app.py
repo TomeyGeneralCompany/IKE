@@ -6,10 +6,7 @@ import sys
 if __name__ == "__main__":
     freeze_support()
     from ancestor.desktop import main
-    if sys.argv[1:] == ["--personal-studies"]:
-        from ancestor.editions import build, PERSONAL
-        build(PERSONAL.parent/"editions",PERSONAL,True)
-    elif sys.argv[1:] == ["--research-test"]:
+    if sys.argv[1:] == ["--research-test"]:
         from ancestor.research import run, COMMAND
         from tempfile import TemporaryDirectory
         from pathlib import Path
