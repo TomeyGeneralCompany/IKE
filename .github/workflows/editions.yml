@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [ancestor/editions.py, ancestor/editions.json, ancestor/esther1611.json, .github/workflows/editions.yml]
+    paths: [ancestor/editions.py, ancestor/editions.json, ancestor/esther1611.json, ancestor/knox_letters.json, .github/workflows/editions.yml]
 permissions:
   contents: write
 jobs:
@@ -19,7 +19,15 @@ jobs:
           path: ~/.ike/editions
           key: ike-texts-${{ hashFiles('ancestor/editions.json') }}
           restore-keys: ike-texts-
-      - run: OMP_THREAD_LIMIT=1 python3 -m ancestor.editions
+      - name: Extend the verified pack on push or rebuild manually
+        env:
+          OMP_THREAD_LIMIT: 1
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            python3 -m ancestor.editions --extend
+          else
+            python3 -m ancestor.editions
+          fi
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |

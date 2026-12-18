@@ -24,6 +24,9 @@ def catalog():
 
 def fetch(item, folder):
     path = folder/item["file"]
+    if item["kind"]=="letter":
+        texts=json.loads((ROOT.parent/"knox_letters.json").read_text(encoding="utf8"))
+        path.write_bytes(texts[item["file"]].encode("utf8"))
     if not path.exists():
         for attempt in range(4):
             try:
@@ -160,19 +163,33 @@ def pdf(path):
     return text
 
 
-def build(folder, dest=PACK):
+def build(folder, dest=PACK, *, extend=False):
     folder.mkdir(parents=True,exist_ok=True)
     dest.parent.mkdir(parents=True,exist_ok=True)
     items=catalog()
+    total=len(items)
+    tmp=dest.with_suffix(".building")
+    tmp.unlink(missing_ok=True)
+    if extend and dest.is_file():
+        from contextlib import closing
+        import shutil
+        with closing(sqlite3.connect(dest.resolve().as_uri()+"?mode=ro",uri=True)) as seed:
+            old=set(seed.execute("SELECT id,author,title,field,url,digest FROM books"))
+        def identity(r):
+            return ("ED-"+Path(r["file"]).stem.upper(),r["author"],r["title"],r["field"],r["url"],r["sha256"])
+        # A changed or removed source requires a full rebuild, not stale rows.
+        if old and old.issubset({identity(r) for r in items}):
+            shutil.copyfile(dest,tmp)
+            items=[r for r in items if identity(r) not in old]
     with concurrent.futures.ThreadPoolExecutor(5) as pool:
         paths=[pool.submit(fetch,r,folder) for r in items]
     failed=[(item["file"],str(job.exception())) for item,job in zip(items,paths) if job.exception()]
     if failed:raise ValueError(failed)
-    tmp=dest.with_suffix(".building")
-    tmp.unlink(missing_ok=True)
+    reuse=tmp.exists()
     db=sqlite3.connect(tmp)
     try:
-        db.executescript("""CREATE TABLE books(id TEXT PRIMARY KEY,author,title,field,url,digest);
+        if not reuse:
+            db.executescript("""CREATE TABLE books(id TEXT PRIMARY KEY,author,title,field,url,digest);
         CREATE TABLE documents(id TEXT PRIMARY KEY REFERENCES books(id),filename TEXT UNIQUE,pdf BLOB NOT NULL);
         CREATE VIRTUAL TABLE passages USING fts5(doc UNINDEXED,ref UNINDEXED,body,tokenize='porter unicode61');
         CREATE TABLE verses(location TEXT PRIMARY KEY COLLATE NOCASE,part,body);""")
@@ -198,8 +215,10 @@ def build(folder, dest=PACK):
             if item["kind"]=="pdf":
                 db.execute("INSERT INTO documents VALUES(?,?,?)",(key,path.name,path.read_bytes()))
         db.execute("INSERT INTO passages(passages) VALUES('optimize')")
+        if db.execute("SELECT count(*) FROM books").fetchone()[0]!=total:
+            raise ValueError("Library does not match catalogue")
         db.commit()
-        print("Indexed",len(items),db.execute("SELECT count(*) FROM passages").fetchone()[0])
+        print("Indexed",total,db.execute("SELECT count(*) FROM passages").fetchone()[0])
     finally:
         db.close()
     os.replace(tmp,dest)
@@ -209,5 +228,9 @@ if __name__=="__main__":
     import argparse
     ap=argparse.ArgumentParser()
     ap.add_argument("--cache",type=Path,default=Path.home()/".ike"/"editions")
+    ap.add_argument("--extend",action="store_true",help="Reuse unchanged editions from the verified release")
     args=ap.parse_args()
-    build(args.cache)
+    if args.extend:
+        from .install_shelf import install_editions
+        install_editions()
+    build(args.cache,extend=args.extend)

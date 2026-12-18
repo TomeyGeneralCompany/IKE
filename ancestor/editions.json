@@ -3112,5 +3112,80 @@
   "kind": "ocr",
   "file": "writingsofrevjoh00knox.txt",
   "sha256": "126008ae9df07f072f7b774dfa51d3e266ab1b0b2919284ae94aa3f62a6e6d06"
+ },
+ {
+  "file": "knox-goodman-1.txt",
+  "url": "https://www.pure.ed.ac.uk/ws/portalfiles/portal/11822202/Some_Unpublished_Letters_from_John_Knox_to_Christopher_Goodman.pdf#page=20",
+  "sha256": "8e38c5a15bed071693655bc34fc21d220433fa217c94f3234ec9606837efb9b2",
+  "author": "John Knox",
+  "title": "Letter to Christopher Goodman, 27 October 1566",
+  "field": "reformed",
+  "kind": "letter",
+  "witness": "Cheshire DLE 152",
+  "source_pages": [
+   183,
+   186
+  ],
+  "edition": "Dawson and Glassey, Scottish Historical Review 84 (2005), appendices A–B. Letter text only. Machine transcription."
+ },
+ {
+  "file": "knox-goodman-2.txt",
+  "url": "https://www.pure.ed.ac.uk/ws/portalfiles/portal/11822202/Some_Unpublished_Letters_from_John_Knox_to_Christopher_Goodman.pdf#page=27",
+  "sha256": "f1a6c1e6a2e95fb0bf5832ff2aca5995adae513e48a1a7a4e1bcafab349d7b8e",
+  "author": "John Knox",
+  "title": "Letter to Christopher Goodman, 18 February 1567",
+  "field": "reformed",
+  "kind": "letter",
+  "witness": "DD/PP/839 pp. 63–64",
+  "source_pages": [
+   190,
+   191
+  ],
+  "edition": "Dawson and Glassey, Scottish Historical Review 84 (2005), appendices A–B. Letter text only. Machine transcription."
+ },
+ {
+  "file": "knox-goodman-3.txt",
+  "url": "https://www.pure.ed.ac.uk/ws/portalfiles/portal/11822202/Some_Unpublished_Letters_from_John_Knox_to_Christopher_Goodman.pdf#page=29",
+  "sha256": "41633cec3f0b3ed6e91b98142531a886d01b6afcce9ea24f62d3247a7d04e3da",
+  "author": "John Knox",
+  "title": "Letter to Christopher Goodman, late May or early June 1567, estimated",
+  "field": "reformed",
+  "kind": "letter",
+  "witness": "DD/PP/839 pp. 85–87",
+  "source_pages": [
+   192,
+   195
+  ],
+  "edition": "Dawson and Glassey, Scottish Historical Review 84 (2005), appendices A–B. Letter text only. Machine transcription."
+ },
+ {
+  "file": "knox-goodman-4.txt",
+  "url": "https://www.pure.ed.ac.uk/ws/portalfiles/portal/11822202/Some_Unpublished_Letters_from_John_Knox_to_Christopher_Goodman.pdf#page=32",
+  "sha256": "894bac5f743cd379764254681c5717ac71bb1270857a592b82838112389c3686",
+  "author": "John Knox",
+  "title": "Letter to Christopher Goodman, 3 November 1568",
+  "field": "reformed",
+  "kind": "letter",
+  "witness": "DD/PP/839 pp. 91–92",
+  "source_pages": [
+   195,
+   196
+  ],
+  "edition": "Dawson and Glassey, Scottish Historical Review 84 (2005), appendices A–B. Letter text only. Machine transcription."
+ },
+ {
+  "file": "knox-goodman-5.txt",
+  "url": "https://www.pure.ed.ac.uk/ws/portalfiles/portal/11822202/Some_Unpublished_Letters_from_John_Knox_to_Christopher_Goodman.pdf#page=34",
+  "sha256": "7f38dd2fd580661ce355c2b75a183c9d628f2305bdeb15019484453b337af740",
+  "author": "John Knox",
+  "title": "Letter to Christopher Goodman, 20 May 1569",
+  "field": "reformed",
+  "kind": "letter",
+  "witness": "DD/PP/839 pp. 92–93",
+  "source_pages": [
+   197,
+   198
+  ],
+  "edition": "Dawson and Glassey, Scottish Historical Review 84 (2005), appendices A–B. Letter text only. Machine transcription."
  }
 ]
