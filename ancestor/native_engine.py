@@ -203,7 +203,9 @@ class StaticKVCache:
             torch.empty((1, num_kv_heads, max_seq_len, head_dim), device=device, dtype=dtype)
             for _ in range(num_layers)
         ]
+        self.token_ids: list[int] = []
         self._prefix_len = 0
+        self._prefix_token_ids: list[int] = []
         self._prefix_k: list[torch.Tensor] | None = None
         self._prefix_v: list[torch.Tensor] | None = None
 
@@ -221,10 +223,33 @@ class StaticKVCache:
 
     def reset(self) -> None:
         self.seq_len = 0
+        self.token_ids = []
+
+    def rewind(self, length: int) -> int:
+        """Zero-copy logical rewind to reuse an already-computed KV prefix."""
+        if length < 0 or length > self.seq_len:
+            raise ValueError(f"Invalid KV rewind target: {length} (seq_len={self.seq_len})")
+        self.seq_len = length
+        if len(self.token_ids) >= length:
+            self.token_ids = self.token_ids[:length]
+        else:
+            self.token_ids = []
+        return self.seq_len
+
+    def common_prefix_len(self, desired_ids: list[int]) -> int:
+        """Return length of exact token-ID match currently resident in this KV cache."""
+        if len(self.token_ids) != self.seq_len or self.seq_len == 0:
+            return 0
+        limit = min(self.seq_len, len(desired_ids))
+        matched = 0
+        while matched < limit and self.token_ids[matched] == desired_ids[matched]:
+            matched += 1
+        return matched
 
     def snapshot_prefix(self) -> int:
         """Freeze the current cached prefix so future turns skip re-encoding it."""
         self._prefix_len = self.seq_len
+        self._prefix_token_ids = list(self.token_ids[:self._prefix_len])
         self._prefix_k = [buf[:, :, :self._prefix_len, :].clone() for buf in self.k]
         self._prefix_v = [buf[:, :, :self._prefix_len, :].clone() for buf in self.v]
         return self._prefix_len
@@ -233,12 +258,14 @@ class StaticKVCache:
         """Restore the frozen prefix snapshot in-place in O(prefix) memory copy."""
         if self._prefix_k is None or self._prefix_v is None or self._prefix_len == 0:
             self.seq_len = 0
+            self.token_ids = []
             return 0
         n = self._prefix_len
         for i in range(self.num_layers):
             self.k[i][:, :, :n, :].copy_(self._prefix_k[i])
             self.v[i][:, :, :n, :].copy_(self._prefix_v[i])
         self.seq_len = n
+        self.token_ids = list(self._prefix_token_ids[:n])
         return n
 
 
@@ -1458,6 +1485,7 @@ def _sample_next_token(
     generated: list[int],
     *,
     temperature: float = 0.0,
+    top_p: float = 1.0,
     repetition_penalty: float = 1.12,
     penalty_window: int = 64,
 ) -> int:
@@ -1470,6 +1498,17 @@ def _sample_next_token(
     if temperature <= 0.0:
         return int(torch.argmax(scores).item())
     probs = torch.softmax(scores / temperature, dim=-1)
+    if 0.0 < top_p < 1.0:
+        sorted_probs, sorted_idx = torch.sort(probs, descending=True)
+        cum_probs = torch.cumsum(sorted_probs, dim=-1)
+        keep = (cum_probs - sorted_probs) < top_p
+        keep[0] = True
+        filtered = torch.where(keep, sorted_probs, torch.zeros_like(sorted_probs))
+        total = filtered.sum()
+        if total > 0:
+            filtered = filtered / total
+            pick = int(torch.multinomial(filtered, num_samples=1).item())
+            return int(sorted_idx[pick].item())
     return int(torch.multinomial(probs, num_samples=1).item())
 
 
@@ -1481,6 +1520,7 @@ def stream_generate(
     kv_cache: StaticKVCache | None = None,
     max_new_tokens: int = 128,
     temperature: float = 0.0,
+    top_p: float = 1.0,
     repetition_penalty: float = 1.12,
     stop_strings: tuple[str, ...] = ("### Instruction:",),
 ) -> tuple[Iterator[str], dict]:
@@ -1512,6 +1552,8 @@ def stream_generate(
         with torch.inference_mode():
             inp = torch.tensor([prompt_ids], dtype=torch.long, device=device)
             logits, _ = model(inp, kv_cache=kv_cache, last_only=True)
+            if len(kv_cache.token_ids) + len(prompt_ids) == kv_cache.seq_len:
+                kv_cache.token_ids.extend(prompt_ids)
             for step_i in range(max_new_tokens):
                 if is_byte_bpe:
                     # Keep protocol-only rows out of ordinary prose and code.
@@ -1521,6 +1563,7 @@ def stream_generate(
                     logits,
                     generated,
                     temperature=temperature,
+                    top_p=top_p,
                     repetition_penalty=repetition_penalty,
                 )
                 if step_i == 0:
@@ -1559,6 +1602,8 @@ def stream_generate(
                 if step_i + 1 < max_new_tokens:
                     step_inp[0, 0] = next_id
                     logits, _ = model(step_inp, kv_cache=kv_cache, last_only=True)
+                    if len(kv_cache.token_ids) + 1 == kv_cache.seq_len:
+                        kv_cache.token_ids.append(next_id)
         if not stats["stopped_by"].startswith("stop:") and len(full_text) > len(decoded_so_far):
             yield full_text[len(decoded_so_far):]
         elapsed = max(1e-6, time.perf_counter() - t0)
@@ -1577,6 +1622,7 @@ def generate_text(
     kv_cache: StaticKVCache | None = None,
     max_new_tokens: int = 128,
     temperature: float = 0.0,
+    top_p: float = 1.0,
     repetition_penalty: float = 1.12,
     stop_strings: tuple[str, ...] = ("### Instruction:",),
 ) -> tuple[str, dict]:
@@ -1587,6 +1633,7 @@ def generate_text(
         kv_cache=kv_cache,
         max_new_tokens=max_new_tokens,
         temperature=temperature,
+        top_p=top_p,
         repetition_penalty=repetition_penalty,
         stop_strings=stop_strings,
     )

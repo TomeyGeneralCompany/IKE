@@ -61,9 +61,10 @@ def explain(question, records, generate, cancelled, follow):
             prompt += "\nTry again with one complete sentence connecting the evidence to the question."
             continue
         answer = answer.strip()
-        complete = re.match(r"^(.+?[.!?])(?:\s|$)", answer)
-        if complete and answer[-1] not in ".!?":
-            answer = complete[1]
+        if answer and answer[-1] not in '.!?”"':
+            complete = re.match(r'^(.+[.!?]["”\']?)(?:\s|$)', answer, re.S)
+            if complete:
+                answer = complete[1].strip()
         reason = issue(answer, context) if answer else "Give a complete answer."
         if not reason:
             reason=comparison_issue(question,records,answer)
@@ -98,15 +99,25 @@ def issue(answer, source):
     problem = relation_issue(answer, source)
     if problem:
         return problem
+    source_words = words(source)
+    grounded_words = set(source_words)
+    analytical_lead = re.compile(
+        r"(?i)^(?:thus|so|consequently|therefore|hence|it follows|this means|that means|"
+        r"we can infer|in short|in other words|put simply|taken together|by contrast|"
+        r"more broadly|accordingly|as a result|from this|crucially|specifically|"
+        r"this shows|that shows|this explains|in practice|in turn|first|second|third|finally)\b"
+    )
     seen = set()
     for sentence in split(answer):
         normalized = " ".join(sentence.lower().rstrip(".!?").split())
         if normalized in seen:
             return "Remove the repeated claim and explain the next supported step."
         seen.add(normalized)
-        if not words(sentence) & words(source) and not re.match(
-                r"(?i)^(?:thus|so|consequently|therefore|hence|it follows|this means|that means|we can infer)\b",sentence):
+        s_words = words(sentence)
+        if not (s_words & grounded_words) and not analytical_lead.match(sentence):
             return "Tie each factual assertion to evidence and explain the inference."
+        if s_words & source_words:
+            grounded_words.update(s_words)
         if any(conflict(sentence, line) for line in split(source)):
             return "Correct the contradiction with the passage."
     return None

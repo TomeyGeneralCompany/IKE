@@ -2096,8 +2096,8 @@ def run_structural_rewrite_session(
         non_core_records.extend(row for row in shelf_rows(reference_pack)
                                 if row["source_id"].split(":")[0] not in known)
     from .byte_transplant import build_sovereign_byte_bpe, train_byte_bpe, transplant
-    from .replay import programming_examples
-    domain = list(lessons()) + programming_examples()
+    from .replay import conversational_examples, programming_examples
+    domain = list(lessons()) + programming_examples() + conversational_examples()
     if reference_pack:
         from .study_index import reading_rotation, training_samples
         editions = Path(reference_pack).with_name("editions.db")
@@ -2619,10 +2619,10 @@ def continue_sovereign_training(
     steps: int = 96,
     num_blocks: int = 6,
     grad_accum: int = 2,
-    max_length: int = 160,
+    max_length: int = 384,
     lr: float = 8e-6,
     max_minutes: int = 180,
-    max_new_tokens: int = 96,
+    max_new_tokens: int = 160,
     seed: int | None = None,
     skip_public_replay: bool = False,
     skip_exams: bool = False,
@@ -2687,8 +2687,8 @@ def continue_sovereign_training(
     if reference_pack is None:
         reference_pack = os.environ.get("IKE_REFERENCE_PACK")
 
-    from .replay import programming_examples
-    domain = list(lessons()) + programming_examples()
+    from .replay import conversational_examples, programming_examples
+    domain = list(lessons()) + programming_examples() + conversational_examples()
     reading_passages_used = 0
     if reference_pack:
         known = {r["source_id"].split(":")[0] for r in non_core_records}
@@ -3156,7 +3156,7 @@ def main(argv=None) -> int:
     ct.add_argument("--steps", type=int, default=96)
     ct.add_argument("--num-blocks", type=int, default=6)
     ct.add_argument("--grad-accum", type=int, choices=(1, 2, 3, 4), default=2)
-    ct.add_argument("--max-length", type=int, default=160)
+    ct.add_argument("--max-length", type=int, default=384)
     ct.add_argument("--lr", type=float, default=8e-6)
     ct.add_argument("--max-minutes", type=int, default=180)
     ct.add_argument("--skip-public-replay", action="store_true")

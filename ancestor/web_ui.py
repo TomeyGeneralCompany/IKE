@@ -1121,7 +1121,8 @@ def make_handler(state: IkeWebState):
                             (origin and urlparse(origin).netloc != self.headers.get("Host"))):
                         self._send_json(HTTPStatus.FORBIDDEN, {"error": "Use the local IKE interface"})
                         return
-                rail = None
+                req_rail = body.get("rail")
+                rail = req_rail if isinstance(req_rail, str) and req_rail in {"concise", "code", "direct", "deep", "chat"} else None
                 if not prompt:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Prompt cannot be empty"})
                     return

@@ -36,13 +36,15 @@ class RailSpec:
     temperature: float = 0.0
     repetition_penalty: float = 1.12
     stop_strings: tuple[str, ...] = ("### Instruction:", "\n### ")
+    top_p: float = 1.0
 
 
 DEFAULT_RAILS: dict[str, RailSpec] = {
     "concise": RailSpec(name="concise", max_new_tokens=24, temperature=0.0, repetition_penalty=1.0),
-    "code": RailSpec(name="code", max_new_tokens=140, temperature=0.0, repetition_penalty=1.0),
-    "direct": RailSpec(name="direct", max_new_tokens=130, temperature=0.0, repetition_penalty=1.10),
-    "deep": RailSpec(name="deep", max_new_tokens=220, temperature=0.0, repetition_penalty=1.10),
+    "code": RailSpec(name="code", max_new_tokens=180, temperature=0.0, repetition_penalty=1.0),
+    "direct": RailSpec(name="direct", max_new_tokens=280, temperature=0.0, repetition_penalty=1.08),
+    "deep": RailSpec(name="deep", max_new_tokens=480, temperature=0.0, repetition_penalty=1.08),
+    "chat": RailSpec(name="chat", max_new_tokens=360, temperature=0.35, repetition_penalty=1.08, top_p=0.90),
 }
 
 
@@ -56,6 +58,7 @@ class SonResponse:
     tok_per_sec: float
     stopped_by: str
     prefix_cached_tokens: int
+    kv_reused_tokens: int = 0
 
 
 def conversation_prompt(runtime, question: str, turns, mode=None):
@@ -140,6 +143,8 @@ class FatherSonRuntime:
         with torch.inference_mode():
             inp = torch.tensor([self._prefix_ids], dtype=torch.long, device=device)
             self.model(inp, kv_cache=self._kv_cache, last_only=True)
+        if hasattr(self._kv_cache, "token_ids"):
+            self._kv_cache.token_ids = list(self._prefix_ids)
         self._prefix_tokens = self._kv_cache.snapshot_prefix()
         return self._prefix_tokens
 
@@ -150,7 +155,10 @@ class FatherSonRuntime:
             if rail not in DEFAULT_RAILS:
                 raise ValueError(f"Unknown Father rail: {rail!r}")
             return DEFAULT_RAILS[rail]
+        import re
+        from .response_style import requested_sentences
         low = instruction.strip().lower()
+        task_low = low.rsplit("\ncurrent question:", 1)[-1].strip()
         if (
             low.startswith("give only")
             or low.startswith("answer with only")
@@ -160,11 +168,17 @@ class FatherSonRuntime:
             return DEFAULT_RAILS["concise"]
         if requested_python_header(instruction) or "write a python" in low or "return only the python code" in low:
             return DEFAULT_RAILS["code"]
-        if "continue and develop the argument" in low:
+        if "continue and develop the argument" in low or (
+            not requested_sentences(task_low)
+            and re.match(
+                r"^(?:please\s+)?(?:compare|contrast|analyze|analyse|discuss|walk\s+(?:me\s+)?through|break\s+down|give\s+(?:a\s+)?(?:detailed|thorough|in-depth|full)\b)",
+                task_low,
+            )
+        ):
             return DEFAULT_RAILS["deep"]
         return DEFAULT_RAILS["direct"]
 
-    def _prepare_ids_and_cache(self, instruction: str, mode: str = "direct") -> list[int]:
+    def _build_prompt_ids(self, instruction: str, mode: str = "direct") -> list[int]:
         from .response_style import prefix
         suffix_text = f"{instruction.strip()}{RESPONSE_SUFFIX}"
         examples = prefix(mode, getattr(self.model, "response_profile", "raw"))
@@ -179,11 +193,33 @@ class FatherSonRuntime:
             if len(self._prefix_ids) + len(sample) + DEFAULT_RAILS.get(mode, DEFAULT_RAILS["deep"]).max_new_tokens <= self.max_seq_len:
                 suffix_text = examples + suffix_text
         if self.use_prefix_cache and self._prefix_tokens > 0:
-            self._kv_cache.restore_prefix()
-            return self.tokenizer.encode(suffix_text, add_special_tokens=False)
-        self._kv_cache.reset()
+            return list(self._prefix_ids) + self.tokenizer.encode(suffix_text, add_special_tokens=False)
         full = f"{self.instruction_prefix}{suffix_text}"
         return self.tokenizer.encode(full, add_special_tokens=True)
+
+    def _align_kv_cache(self, desired_ids: list) -> tuple[list, int]:
+        """Zero-copy incremental KV reuse across multi-turn chats and continuations."""
+        if isinstance(self._kv_cache, StaticKVCache):
+            lcp = self._kv_cache.common_prefix_len(desired_ids)
+            reusable = min(lcp, max(0, len(desired_ids) - 1))
+            if reusable > 0 and (not self.use_prefix_cache or reusable >= self._prefix_tokens):
+                self._kv_cache.rewind(reusable)
+                return desired_ids[reusable:], reusable
+            if self.use_prefix_cache and self._prefix_tokens > 0 and len(desired_ids) > self._prefix_tokens:
+                self._kv_cache.restore_prefix()
+                return desired_ids[self._prefix_tokens:], self._prefix_tokens
+            self._kv_cache.reset()
+            return desired_ids, 0
+        if self.use_prefix_cache and self._prefix_tokens > 0:
+            self._kv_cache.restore_prefix()
+            return desired_ids[len(self._prefix_ids):], self._prefix_tokens
+        self._kv_cache.reset()
+        return desired_ids, 0
+
+    def _prepare_ids_and_cache(self, instruction: str, mode: str = "direct") -> list[int]:
+        desired = self._build_prompt_ids(instruction, mode)
+        prompt_ids, _reused = self._align_kv_cache(desired)
+        return prompt_ids
 
     def _clamped_budget(self, requested: int, prompt_len: int) -> int:
         room = self._kv_cache.max_seq_len - (self._kv_cache.seq_len + prompt_len)
@@ -202,6 +238,7 @@ class FatherSonRuntime:
             tok_per_sec=stats.get("tok_per_sec", 0.0),
             stopped_by=stats.get("stopped_by", "cancelled"),
             prefix_cached_tokens=self._prefix_tokens,
+            kv_reused_tokens=stats.get("kv_reused_tokens", 0),
         )
 
     def stream(
@@ -226,7 +263,7 @@ class FatherSonRuntime:
                 draft_spec = spec
                 if prompt.startswith("Reading passage:"):
                     from dataclasses import replace
-                    draft_spec = replace(spec, max_new_tokens=max(120, spec.max_new_tokens))
+                    draft_spec = replace(spec, max_new_tokens=max(360, spec.max_new_tokens))
                 chunks, metrics = self._draft_stream(prompt, draft_spec, cancelled)
                 parts = []
                 try:
@@ -251,6 +288,7 @@ class FatherSonRuntime:
                     stats["generation_turns"] = sum(c.get("turns",1) for c in calls)
                     stats["repairs"] = sum(c.get("repairs",0) for c in calls)
                     stats["generation_stops"] = [c.get("stopped_by") for c in calls]
+                    stats["kv_reused_tokens"] = sum(c.get("kv_reused_tokens", 0) for c in calls)
                     yield answer
             return forward(),stats
         return self._draft_stream(instruction, spec, cancelled)
@@ -268,36 +306,41 @@ class FatherSonRuntime:
 
     def _stream_once(self, instruction, spec, previous="", redirect=""):
         task = instruction + ("\n" + redirect if redirect else "")
-        prompt_ids = self._prepare_ids_and_cache(task, spec.name)
-        if self._kv_cache.seq_len + len(prompt_ids) >= self.max_seq_len:
-            return iter(()), {"tokens_generated":0,"ttft_ms":0.0,"elapsed_s":0.0,"tok_per_sec":0.0,"stopped_by":"context_limit"}
+        desired_ids = self._build_prompt_ids(task, spec.name)
+        if len(desired_ids) >= self.max_seq_len:
+            return iter(()), {"tokens_generated":0,"ttft_ms":0.0,"elapsed_s":0.0,"tok_per_sec":0.0,"stopped_by":"context_limit","kv_reused_tokens":0}
         if previous:
             # Refill from the original task and the answer itself, without a new user turn.
             # Retain the opening and newest work when rolling past the physical KV window.
-            room = self.max_seq_len-self._kv_cache.seq_len
             suffix = self.tokenizer.encode(previous, add_special_tokens=False)
-            if len(prompt_ids)+len(suffix)+spec.max_new_tokens > room:
-                prompt_ids = self.tokenizer.encode(task+RESPONSE_SUFFIX, add_special_tokens=False)
-                if not self.use_prefix_cache:
-                    prompt_ids=self._prefix_ids+prompt_ids
-                keep=room-len(prompt_ids)-min(spec.max_new_tokens, max(32,room//3))
-                if keep<32:
-                    return (s for s in ()), {"tokens_generated":0,"ttft_ms":0.0,"elapsed_s":0.0,"tok_per_sec":0.0,"stopped_by":"context_limit"}
-                if len(suffix)>keep:
-                    split=min(128,keep//4)
-                    suffix=suffix[:split]+suffix[-(keep-split):]
-            prompt_ids.extend(suffix)
+            if len(desired_ids) + len(suffix) + spec.max_new_tokens > self.max_seq_len:
+                base_ids = (
+                    list(self._prefix_ids) + self.tokenizer.encode(task + RESPONSE_SUFFIX, add_special_tokens=False)
+                    if (self.use_prefix_cache and self._prefix_tokens > 0)
+                    else self.tokenizer.encode(f"{self.instruction_prefix}{task.strip()}{RESPONSE_SUFFIX}", add_special_tokens=True)
+                )
+                room = self.max_seq_len - self._prefix_tokens
+                keep = self.max_seq_len - len(base_ids) - min(spec.max_new_tokens, max(32, room // 3))
+                if keep < 32:
+                    return (s for s in ()), {"tokens_generated":0,"ttft_ms":0.0,"elapsed_s":0.0,"tok_per_sec":0.0,"stopped_by":"context_limit","kv_reused_tokens":0}
+                if len(suffix) > keep:
+                    split = min(128, keep // 4)
+                    suffix = suffix[:split] + suffix[-(keep - split):]
+                desired_ids = base_ids + suffix
+            else:
+                desired_ids = desired_ids + suffix
         from .tokenizer import ByteBPE
         header = ""
         if not previous and spec.name == "code" and isinstance(self.tokenizer, ByteBPE):
             header = requested_python_header(instruction)
             prefix_ids = self.tokenizer.encode(header)
-            if self._kv_cache.seq_len + len(prompt_ids) + len(prefix_ids) + 1 < self.max_seq_len:
-                prompt_ids.extend(prefix_ids)
+            if len(desired_ids) + len(prefix_ids) + 1 < self.max_seq_len:
+                desired_ids = desired_ids + prefix_ids
             else:
                 header = ""
-        if len(prompt_ids)+self._kv_cache.seq_len >= self.max_seq_len:
-            return (s for s in ()), {"tokens_generated":0,"ttft_ms":0.0,"elapsed_s":0.0,"tok_per_sec":0.0,"stopped_by":"context_limit"}
+        if len(desired_ids) >= self.max_seq_len:
+            return (s for s in ()), {"tokens_generated":0,"ttft_ms":0.0,"elapsed_s":0.0,"tok_per_sec":0.0,"stopped_by":"context_limit","kv_reused_tokens":0}
+        prompt_ids, reused = self._align_kv_cache(desired_ids)
         budget = self._clamped_budget(spec.max_new_tokens, len(prompt_ids))
         chunks, stats = stream_generate(
             self.model,
@@ -306,9 +349,11 @@ class FatherSonRuntime:
             kv_cache=self._kv_cache,
             max_new_tokens=budget,
             temperature=spec.temperature,
+            top_p=spec.top_p,
             repetition_penalty=spec.repetition_penalty,
             stop_strings=spec.stop_strings,
         )
+        stats["kv_reused_tokens"] = reused
         if not header:
             return chunks, stats
 

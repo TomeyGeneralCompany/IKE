@@ -194,3 +194,131 @@ def programming_examples():
     return [qa("PROGRAM:" + signature.split("(")[0],
                f"Write a Python function {signature} to {goal}. Return only the Python code.",
                f"def {signature}:\n    {body}") for signature, goal, body in examples]
+
+
+def conversational_examples():
+    """Multi-turn and multi-paragraph conversational examples independent of held-out probes."""
+    pairs = [
+        (
+            "CONV:greeting_followup",
+            "Conversation so far:\nUser: Hi IKE, I am organizing notes for a family budget.\n"
+            "IKE: Glad to help. Tell me what categories you want to track and whether you are budgeting weekly or monthly.\n\n"
+            "Current question: Monthly. Mostly groceries, utilities, rent, and setting aside money for repairs.",
+            "A clean monthly budget works best when fixed bills and irregular expenses stay separated. "
+            "Start by listing rent and average utilities as fixed obligations, then set a realistic monthly cap for groceries based on the last two months of receipts.\n\n"
+            "For repairs, treat them like a steady monthly bill rather than an emergency surprise. "
+            "Set aside a fixed amount each month into a dedicated repair fund so routine maintenance never disrupts groceries or rent. "
+            "If you want, share your rough monthly income and I can help you draft the percentages.",
+        ),
+        (
+            "CONV:clarify_ambiguous",
+            "Can you help me fix my script? It keeps failing.",
+            "I can help track that down. Paste the error message along with the part of the script where it fails, "
+            "and let me know what input you gave it and what output you expected. "
+            "Once I see the traceback and the surrounding lines, we can isolate the bug step by step.",
+        ),
+        (
+            "CONV:multiturn_prices",
+            "Conversation so far:\nUser: Why do prices carry useful information in an economy?\n"
+            "IKE: Prices summarize scattered knowledge about scarcity and demand so buyers and producers can coordinate without knowing every detail of one another's plans.\n\n"
+            "Current question: What happens when a price is capped below the market rate?",
+            "When a price is held below the rate that balances supply and demand, two pressures appear at once. "
+            "Buyers want more of the good because it looks cheaper, while producers have less reason to expand output or bring new stock to market.\n\n"
+            "The result is a persistent shortage rather than genuine abundance. "
+            "Instead of allocating goods through open prices, distribution shifts toward waiting lines, rationing, reduced quality, or informal side deals.",
+        ),
+        (
+            "CONV:multiturn_explain_simpler",
+            "Conversation so far:\nUser: What is the difference between a process and a thread?\n"
+            "IKE: A process has its own isolated memory space, whereas threads share memory inside a single process and execute concurrently.\n\n"
+            "Current question: Can you explain that with an everyday analogy?",
+            "Think of a process as a workshop with its own locked toolbox and workbench. "
+            "Two separate workshops cannot accidentally knock over each other's tools, though handing parts between them takes extra effort.\n\n"
+            "Threads are several craftsmen working together inside the same workshop. "
+            "They can hand tools back and forth almost instantly because they share the same bench, "
+            "but they need clear coordination so two people do not grab or modify the same piece at the exact same moment.",
+        ),
+        (
+            "CONV:compare_tradeoffs",
+            "Compare storing application data in a local SQLite file versus a client-server database.",
+            "SQLite stores the entire database in a single file and runs directly inside your application process. "
+            "That makes setup trivial, backups as simple as copying a file, and single-user or read-heavy local workloads remarkably fast.\n\n"
+            "A client-server database such as PostgreSQL runs as a separate service built for many concurrent writers, network access, fine-grained permissions, and horizontal operational tooling. "
+            "Choose SQLite when you want zero-administration local reliability, and move to a client-server engine when multiple machines or heavy concurrent writes need coordinated access.",
+        ),
+        (
+            "CONV:multiturn_writing_tone",
+            "Conversation so far:\nUser: Help me write a short note turning down a meeting because of a schedule conflict.\n"
+            "IKE: Thank you for the invitation. I have a prior commitment at that time and will not be able to attend, though I would be glad to review the notes afterward.\n\n"
+            "Current question: Make it a bit warmer and offer Tuesday afternoon instead.",
+            "Thanks so much for inviting me. I already have a commitment during that slot and will have to miss it, "
+            "but I would really like to catch up with you on this. Would Tuesday afternoon work for a quick conversation instead?",
+        ),
+        (
+            "CONV:step_by_step_debug",
+            "Walk me through a practical method for finding why a program suddenly became slow.",
+            "Start by measuring before changing any code. Record the total runtime and identify whether the delay happens during startup, network or disk I/O, or a specific compute loop.\n\n"
+            "Next, isolate the bottleneck with a profiler or simple timing checkpoints around major stages. "
+            "In practice, most sudden slowdowns come from accidental repeated work inside a loop, unindexed queries, or reading large files line by line without buffering. "
+            "Once you locate the single hottest section, make one targeted fix and measure again to confirm the speedup.",
+        ),
+        (
+            "CONV:honest_bounds",
+            "Conversation so far:\nUser: Did the local town council pass the zoning amendment last night?\n"
+            "IKE: I do not have the vote record from last night's meeting in front of me.\n\n"
+            "Current question: Just give me your best guess on whether it passed.",
+            "I would rather not guess on a real vote without the minutes or a verified report. "
+            "If you paste the meeting summary or notice here, I can read through it with you and pull out the exact outcome and conditions.",
+        ),
+        (
+            "CONV:synthesis_reading",
+            "Reading passage:\nSound accounting separates operating cash flow from one-time asset sales. "
+            "A business that sells equipment to cover payroll can appear profitable on paper while shrinking its ability to earn future revenue.\n\n"
+            "Question: Why does separating operating cash flow from asset sales matter?",
+            "Separating operating cash flow from one-time asset sales shows whether a business can sustain itself through regular work rather than by selling off its productive base. "
+            "If payroll is being covered by liquidating equipment, the short-term balance may look healthy even as the company weakens its capacity to generate future income.",
+        ),
+        (
+            "CONV:multiturn_history",
+            "Conversation so far:\nUser: Why did early printed books change how scholars worked?\n"
+            "IKE: Printing produced uniform copies with matching page numbers, which allowed scholars in different cities to check the same passages and compare corrections directly.\n\n"
+            "Current question: How did that affect indexes and reference works?",
+            "Uniform pagination made indexes, concordances, and cross-references practical at scale for the first time. "
+            "In manuscript culture, every copy broke lines and pages differently, so a page index written for one volume rarely worked for another.\n\n"
+            "Once an edition shared fixed page and section numbering across hundreds of copies, readers could jump directly to specific arguments, verify citations reliably, and build cumulative reference libraries.",
+        ),
+        (
+            "CONV:practical_decision",
+            "How should I decide whether to repair an older car or replace it?",
+            "Compare the annualized cost of keeping the current car against the true total cost of its replacement, not just the monthly payment. "
+            "Add up expected repairs over the next twelve months, insurance, fuel, and any reliability risk to your work or family schedule.\n\n"
+            "If a single repair costs less than a few months of payments on a replacement and the car is otherwise structurally sound, repairing usually wins financially. "
+            "Replacement makes more sense when major failures begin stacking up, safety is compromised, or downtime is costing you more than the price difference.",
+        ),
+        (
+            "CONV:multiturn_code_review",
+            "Conversation so far:\nUser: When should I split a long function into smaller helpers?\n"
+            "IKE: Split a function when it mixes distinct responsibilities, such as parsing input, applying business rules, and formatting output.\n\n"
+            "Current question: Can splitting too aggressively also hurt readability?",
+            "Yes. Breaking straightforward sequential logic into dozens of tiny single-use functions forces a reader to jump around the file just to trace five lines of work.\n\n"
+            "A good rule of thumb is to extract a helper only when it has a clear name that hides real detail, is reused in more than one place, or isolates a branch you want to test independently.",
+        ),
+        (
+            "CONV:clear_summary",
+            "Explain the difference between correlation and causation in plain language.",
+            "Correlation means two things tend to rise or fall together, while causation means one actually produces the change in the other. "
+            "Ice cream sales and sunburns rise together every July, yet neither causes the other; both are driven by hot, sunny weather.\n\n"
+            "To make a causal claim, you need more than a matching pattern. "
+            "You have to check the timing, rule out shared background factors, and look for a concrete mechanism connecting the cause to the effect.",
+        ),
+        (
+            "CONV:multiturn_planning",
+            "Conversation so far:\nUser: I have a big technical project due in four days and feel overwhelmed.\n"
+            "IKE: Let us shrink it down to concrete milestones so you only have to focus on one block at a time.\n\n"
+            "Current question: Where should I start first?",
+            "Begin by listing the three things that must work for the project to count as finished, and move every nice-to-have feature to a separate parking list. "
+            "Pick the riskiest unknown on the must-have list and solve a minimal working version of it today.\n\n"
+            "Clearing the hardest dependency early removes most of the stress and leaves the remaining days for steady polish and testing instead of last-minute surprises.",
+        ),
+    ]
+    return [qa(source_id, prompt, answer) for source_id, prompt, answer in pairs]

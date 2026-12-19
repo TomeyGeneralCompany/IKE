@@ -59,7 +59,7 @@ def met(text, goal):
 
 def drive(question, spec, produce, cancelled, *, max_turns=64, max_tokens=16384):
     """Grant another window on observed progress. Preserve work on interruption."""
-    stats=dict(tokens_generated=0,turns=0,repairs=0,ttft_ms=0,elapsed_s=0,tok_per_sec=0)
+    stats=dict(tokens_generated=0,turns=0,repairs=0,ttft_ms=0,elapsed_s=0,tok_per_sec=0,kv_reused_tokens=0)
     code=spec.name=="code"
     task=question.rsplit("Current question: ",1)[-1]
     source=""
@@ -101,6 +101,7 @@ def drive(question, spec, produce, cancelled, *, max_turns=64, max_tokens=16384)
                 if hasattr(chunks,"close"): chunks.close()
             count=metrics.get("tokens_generated",0)
             stats["tokens_generated"]+=count
+            stats["kv_reused_tokens"]+=metrics.get("kv_reused_tokens",0)
             if turn==0:stats["ttft_ms"]=metrics.get("ttft_ms",0)
             stop=interrupted or metrics.get("stopped_by","eos")
             if stop=="loop":
