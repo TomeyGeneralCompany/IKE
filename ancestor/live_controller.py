@@ -217,6 +217,94 @@ class LiveController(Controller):
                     stats.update(info, resolved_clarification=bool(completed), resumed_topic=bool(focus))
                     yield answer
                 return
+            worker_goal = None
+            stripped_raw = raw.strip()
+            worker_cmd = re.match(r"^/(?:split|workers|decompose)\s+(.+)$", stripped_raw, re.I | re.S)
+            if worker_cmd:
+                worker_goal = worker_cmd.group(1).strip()
+            elif not recall and not reasoning and re.search(
+                r"\b\d{1,2}\s+(?:chapters?|sections?|parts?|steps?|modules?)\b",
+                stripped_raw,
+                re.I,
+            ):
+                worker_goal = stripped_raw
+            if worker_goal and draft is not None:
+                from .worker_pool import (
+                    EventLog,
+                    SharedBrief,
+                    WorkerBudget,
+                    WorkerPool,
+                    format_event,
+                )
+                prefix = "/offline " if offline or routing.PRIVATE.search(raw) else ""
+                brief = SharedBrief(goal=worker_goal)
+                sub_reports = []
+                def _pool_run(sub_prompt, **kwargs):
+                    if cancelled():
+                        raise RuntimeError("cancelled")
+                    stream, info = self._review_one(
+                        prefix + sub_prompt, draft, cancelled, turns, record=False
+                    )
+                    out = "".join(stream)
+                    sub_reports.append(info)
+                    return out
+                def _emit_worker_event(ev):
+                    print(format_event(ev), flush=True)
+                    sink = getattr(self, "_worker_event_sink", None)
+                    if sink is not None:
+                        try:
+                            sink(ev)
+                        except Exception:
+                            pass
+                event_log = EventLog(on_event=_emit_worker_event)
+                pool = WorkerPool(
+                    run_fn=_pool_run,
+                    budget=WorkerBudget(max_depth=1, max_workers=1, max_subtasks=12, per_worker_passes=2),
+                    event_log=event_log,
+                )
+                report = pool.run_goal(worker_goal, brief=brief)
+                if cancelled():
+                    return
+                result = report.assembled
+                if report.missing_task_ids:
+                    note = "\n\n[Incomplete subtasks: " + ", ".join(report.missing_task_ids) + "]"
+                    result = (result + note).strip()
+                elapsed = max(time.perf_counter() - start, 1e-6)
+                totals = {
+                    key: sum(r.get(key, 0) for r in sub_reports)
+                    for key in ("attempts", "search_count", "tokens_generated")
+                }
+                sources = [key for r in sub_reports for key in r.get("sources", [])]
+                categories = [r.get("category", "general") for r in sub_reports]
+                self.ledger.append(dict(
+                    type="CHAT_REVIEW",
+                    review="Worker pool",
+                    category="worker_pool",
+                    category_family="compound",
+                    attempts=totals["attempts"],
+                    source_id=None,
+                    sources=sources,
+                    tasks=categories,
+                ))
+                stats.update(
+                    category="worker_pool",
+                    category_family="compound",
+                    tasks=categories,
+                    category_confidence=cat.confidence,
+                    response_strategy="worker_pool",
+                    web_lookup=any(r.get("web_lookup", False) for r in sub_reports),
+                    review="Worker pool",
+                    sources=sources,
+                    missing_task_ids=report.missing_task_ids,
+                    worker_events=report.events,
+                    ttft_ms=round(elapsed * 1000, 2),
+                    elapsed_s=elapsed,
+                    stopped_by="controller",
+                    tok_per_sec=round(totals["tokens_generated"] / elapsed, 2),
+                    **totals,
+                )
+                yield result
+                return
             tasks = () if recall else turn_plan.independent(cat.payload, turns)
             if not tasks:
                 recall = recall or turn_plan.recall(cat.payload, turns, calculation, re.compile(EXPR, re.I))

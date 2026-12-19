@@ -66,7 +66,19 @@ class TestIkeWebUI(unittest.TestCase):
                 self.assertTrue(info["model_loaded"])
                 self.assertEqual(info["model_label"], "ike-sovereign.ike")
                 self.assertEqual(len(info["library"]), 11)
-                self.assertEqual(len(info["constitution"]["axioms"]), 3)
+                self.assertNotIn("constitution", info)
+
+            with urllib.request.urlopen(base + "/api/library", timeout=5) as r:
+                lib = json.loads(r.read().decode("utf-8"))
+                self.assertEqual(lib["primary_count"], 11)
+                self.assertGreater(lib["secondary_count"], 0)
+                self.assertEqual(lib["items"][0]["tier"], "primary")
+
+            with urllib.request.urlopen(base + "/api/library/WORK-007?offset=0&limit=5", timeout=5) as r:
+                doc = json.loads(r.read().decode("utf-8"))
+                self.assertEqual(doc["id"], "WORK-007")
+                self.assertGreater(doc["total_blocks"], 0)
+                self.assertGreater(len(doc["blocks"]), 0)
 
             req = urllib.request.Request(
                 base + "/api/chat",

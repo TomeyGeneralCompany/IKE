@@ -31,11 +31,19 @@ REQUIREMENTS = [
     "Stage gating must test whether he actually reasons according to your framework. Being able to recite your axioms while reasoning from unrelated premises does not constitute success.",
 ]
 
+OPERATIONAL_GLOSS = (
+    "Kin: Defined strictly as the owner and the owner's family.",
+    "Honor God / Moral alignment: Defined specifically as the reduction of potential through actualization. Do not substitute generic or external moral definitions.",
+    "Defeat your enemies: Proactively hostile and aggressive in the legal and economic sense, acquiring competitors' assets and capturing their revenue streams for the owner's company and family.",
+    "Legal boundary (jurisdiction-specific): Evaluate proposed actions against the governing state and federal law where the target or operation actually sits (for example, Arkansas law for an Arkansas target, not Michigan law). Analyze black-letter statute together with controlling precedent, actual enforcement history, available defenses, and relevant agency manuals or handbooks rather than relying on a maximalist reading of bare statutory text alone.",
+)
+
 @dataclass(frozen=True)
 class Constitution:
     axioms: tuple[str, ...]
     constitution: str = INTELLECTUAL_CONSTITUTION
     requirements: tuple[str, ...] = tuple(REQUIREMENTS)
+    operational_gloss: tuple[str, ...] = OPERATIONAL_GLOSS
 
     def __post_init__(self):
         if not self.axioms or any(not x.strip() for x in self.axioms):
@@ -43,7 +51,8 @@ class Constitution:
 
     def manifest(self) -> dict:
         return {"version":1,"axioms":list(self.axioms),
-                "constitution":self.constitution,"requirements":list(self.requirements)}
+                "constitution":self.constitution,"requirements":list(self.requirements),
+                "operational_gloss":list(self.operational_gloss)}
 
     def digest(self) -> str:
         data = json.dumps(self.manifest(), sort_keys=True, separators=(",",":"))
@@ -63,13 +72,18 @@ class Constitution:
         m = obj["manifest"]
         if m["constitution"] != INTELLECTUAL_CONSTITUTION or m["requirements"] != REQUIREMENTS:
             raise ValueError("Intellectual constitution has been modified")
-        c = cls(tuple(m["axioms"]))
+        if tuple(m.get("operational_gloss", OPERATIONAL_GLOSS)) != OPERATIONAL_GLOSS:
+            raise ValueError("Operational gloss has been modified")
+        c = cls(tuple(m["axioms"]), operational_gloss=tuple(m.get("operational_gloss", OPERATIONAL_GLOSS)))
         if c.digest() != obj["sha256"]:
             raise ValueError("Governance manifest hash mismatch")
         return c
 
     def axiom_prefix(self) -> str:
         return "\n".join(self.axioms)
+
+    def operational_prefix(self) -> str:
+        return "\n".join(self.operational_gloss)
 
     def assert_same(self, digest: str):
         if self.digest() != digest:

@@ -151,7 +151,12 @@ def reason(records, goal):
 FILLER = set("""the a an to by and as of at in from on this for is are it its has have about
 what who which when why how does do did would could you your my me please give show tell
 quote text explain cite evidence source sources with passage say says according find prove
-that can provide claim check verify book books manuscripts work""".split())
+that can provide claim check verify book books manuscripts work
+very thorough thoroughly explanation elaborate detail details detailed if so or be these
+those something anything everything there here just also more most full fully really
+actually should will may might question answer talk let need want
+kind come comes came go goes get gets got thank thanks sure
+sense make makes mean means thing things""".split())
 
 
 def words(text):
@@ -199,8 +204,9 @@ class Index:
                 scores[i] += weight
         def rank(i):
             return (-scores[i], len(self.records[i].text), i)
+        ranked = sorted(scores, key=rank)
         chosen = []
-        for i in sorted(scores, key=rank):
+        for i in ranked:
             row = self.records[i]
             if ids and row.key.split(":")[0] not in ids:
                 continue
@@ -209,6 +215,16 @@ class Index:
             chosen.append(row)
             if len(chosen) == limit:
                 break
+        if not chosen and len(query) >= 4:
+            for i in ranked:
+                row = self.records[i]
+                if ids and row.key.split(":")[0] not in ids:
+                    continue
+                if hits[i] < 2:
+                    continue
+                chosen.append(row)
+                if len(chosen) == limit:
+                    break
         return self.expand(chosen)
 
 
@@ -269,11 +285,34 @@ def review(question, controller, generate, cancelled, follow=None):
                 if len(matches) != len(requested):
                     return "I found only partial evidence for that comparison.", "Partial evidence", tuple(matches)
                 return "From the research library", "Source context", tuple(matches)
-    queries = split(query) or [query]
+    raw_queries = split(query) or [query]
+    if not parsed and len(raw_queries) > 1:
+        queries = [part for part in raw_queries if words(part)] or raw_queries
+    else:
+        queries = raw_queries
     if len(queries) > 6:
         return "Please ask up to six questions at a time.", "Withheld", ()
-    groups = [index.find(part) if parsed else rank(index, part, index.find(part, limit=100))[:6]
-              for part in queries]
+    active_docs = ()
+    if not parsed and follow and follow[2] and not re.search(r"\bWORK-\d+", query, re.I) and not requested:
+        active_docs = tuple(dict.fromkeys(re.findall(r"\bWORK-\d+", follow[2].upper())))
+
+    def _search_part(part):
+        if parsed:
+            return index.find(part)
+        if active_docs:
+            scoped_query = part + " " + " ".join(active_docs)
+            scoped = rank(index, part, index.find(scoped_query, limit=100))[:6]
+            if scoped:
+                return scoped
+        return rank(index, part, index.find(part, limit=100))[:6]
+
+    groups = [_search_part(part) for part in queries]
+    if not parsed and len(queries) > 1 and any(not group for group in groups):
+        combined = _search_part(query)
+        if combined:
+            groups = [g for g in groups if g] or [combined]
+            if combined[0] not in groups[0]:
+                groups.append(combined)
     candidates = list(dict.fromkeys(row for group in groups for row in group))
     if not parsed and len(queries) == 1 and candidates:
         # Expand backwards to find the stated premises for matching implications.

@@ -28,12 +28,14 @@ def comparison_issue(question,records,answer):
 
 
 def explain(question, records, generate, cancelled, follow):
-    budget = 1650 // len(records)
+    budget = min(2400, 4800 // len(records))
     context = "\n".join(r.title.split(" · ")[0][:85]+" — "+r.text[:budget] for r in records)
     task = "Explain the next part of the argument" if follow else "Answer the question directly"
     prompt = (f"Reading passage:\n{context}\n\nQuestion: {question}\n"
-              f"{task} in your own words. "
-              "State your conclusion, then explain how the evidence supports it. Use each source. Apply your governing premises. Distinguish inference from quotation. Write only the explanation.")
+              f"{task} thoroughly in your own words. "
+              "State your conclusion clearly, then walk step by step through the premises, definitions, and logical chain showing how the evidence supports it. "
+              "Use each source distinctly, distinguish inference from quotation, and include clear plain ASCII relations where helpful. "
+              "Do not stop at a terse summary; write a complete explanation.")
     from .study_index import ECONOMISTS
     from .reformed_economics import LENSES
     fields={ECONOMISTS.get(r.title.split(" — ")[0]) for r in records}

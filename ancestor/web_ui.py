@@ -18,9 +18,10 @@ import json
 from pathlib import Path
 import threading
 import time
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from .governance import Constitution
+from .library_catalog import list_catalog, read_work
 from .public_library import PUBLISHED_SOURCES
 from .public_training_setup import OWNER_THREE_AXIOMS
 
@@ -499,7 +500,7 @@ IKE_STUDIO_HTML = r"""<!DOCTYPE html>
       <nav class="nav-list" aria-label="Primary navigation">
         <button class="nav-btn active" data-tab="chat">Chat Studio</button>
         <button class="nav-btn" data-tab="exam">Capability Exam</button>
-        <button class="nav-btn" data-tab="constitution">Constitution &amp; Library</button>
+        <button class="nav-btn" data-tab="library">Library</button>
         <button class="nav-btn" data-tab="engine">Model &amp; Engine</button>
       </nav>
 
@@ -543,6 +544,11 @@ IKE_STUDIO_HTML = r"""<!DOCTYPE html>
             </div>
           </div>
 
+          <details id="workers-panel" style="margin:0 0 10px 0;border:1px solid var(--border);border-radius:8px;padding:8px 12px;background:#fafbfc;" hidden>
+            <summary style="cursor:pointer;font-weight:700;font-size:0.9rem;">Workers <span id="workers-summary" class="panel-meta mono"></span></summary>
+            <div id="workers-log" class="mono" style="margin-top:8px;font-size:0.82rem;max-height:180px;overflow-y:auto;line-height:1.5;"></div>
+          </details>
+
           <form class="composer" id="chat-form">
             <textarea id="prompt-input" placeholder="Ask IKE, /research topic, /pdf https://example.com or /archive topic"></textarea>
             <div class="composer-bar">
@@ -572,21 +578,33 @@ IKE_STUDIO_HTML = r"""<!DOCTYPE html>
         </div>
       </section>
 
-      <!-- TAB 3: CONSTITUTION & LIBRARY -->
-      <section class="tab-pane" id="tab-constitution">
+      <!-- TAB 3: LIBRARY (READ-ONLY) -->
+      <section class="tab-pane" id="tab-library">
         <div class="panel">
           <div class="panel-head">
-            <h2>Locked Owner Constitution</h2>
-            <span class="panel-meta mono" id="const-hash"></span>
-          </div>
-          <div id="const-body"></div>
-        </div>
-        <div class="panel">
-          <div class="panel-head">
-            <h2>Verified Owner Works (11 Manuscripts)</h2>
+            <h2>Reference Library</h2>
             <span class="panel-meta" id="lib-count"></span>
           </div>
+          <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+            <input id="lib-filter-q" type="text" placeholder="Filter titles or categories..." style="flex:1;min-width:180px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;" />
+            <select id="lib-cat-select" style="padding:8px 10px;border:1px solid var(--border);border-radius:8px;">
+              <option value="">All categories</option>
+            </select>
+          </div>
           <div id="lib-body"></div>
+        </div>
+        <div class="panel" id="lib-reader-panel" style="display:none;">
+          <div class="panel-head">
+            <h2 id="lib-reader-title">Reader</h2>
+            <span class="panel-meta mono" id="lib-reader-meta"></span>
+          </div>
+          <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+            <input id="lib-reader-q" type="text" placeholder="Search inside this work..." style="flex:1;min-width:180px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;" />
+            <button class="btn btn-ghost" id="lib-reader-search" type="button">Search</button>
+            <button class="btn btn-ghost" id="lib-reader-prev" type="button">Prev</button>
+            <button class="btn btn-ghost" id="lib-reader-next" type="button">Next</button>
+          </div>
+          <div id="lib-reader-body" style="max-height:520px;overflow-y:auto;line-height:1.65;white-space:pre-wrap;"></div>
         </div>
       </section>
 
@@ -676,6 +694,37 @@ IKE_STUDIO_HTML = r"""<!DOCTYPE html>
       chatMeta.textContent = "Streaming...";
 
       try {
+        const wPanel = document.getElementById("workers-panel");
+        const wLog = document.getElementById("workers-log");
+        const wSum = document.getElementById("workers-summary");
+        wLog.innerHTML = "";
+        wSum.textContent = "";
+        wPanel.hidden = true;
+        function renderWorkerEvent(ev) {
+          wPanel.hidden = false;
+          wPanel.open = true;
+          const k = ev.kind || "event";
+          let line = k.toUpperCase();
+          if (k === "plan_created") {
+            line = `[PLAN] ${ev.subtask_count || 0} subtasks (workers=${ev.max_workers || 1})`;
+            wSum.textContent = `${ev.subtask_count || 0} tasks`;
+          } else if (k === "worker_spawned") {
+            line = `[SPAWN] ${ev.task_id || ""} (${ev.title || ""}) attempt ${ev.attempt || 1}`;
+          } else if (k === "worker_passed") {
+            line = `[PASS] ${ev.task_id || ""} (${ev.title || ""}) ${(ev.duration_s || 0).toFixed(2)}s`;
+          } else if (k === "worker_retry") {
+            line = `[RETRY] ${ev.task_id || ""} (${ev.title || ""}) reason=${ev.reason || ""}`;
+          } else if (k === "worker_rejected") {
+            line = `[FAIL] ${ev.task_id || ""} (${ev.title || ""}) reason=${ev.reason || ""}`;
+          } else if (k === "merge_completed") {
+            line = `[DONE] passed=${ev.passed || 0} failed=${ev.failed || 0} total=${(ev.total_duration_s || 0).toFixed(2)}s`;
+            wSum.textContent = `${ev.passed || 0} passed · ${ev.failed || 0} failed`;
+          }
+          const div = document.createElement("div");
+          div.textContent = line;
+          wLog.appendChild(div);
+          wLog.scrollTop = wLog.scrollHeight;
+        }
         const resp = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -701,6 +750,9 @@ IKE_STUDIO_HTML = r"""<!DOCTYPE html>
           for (const line of lines) {
             if (!line.startsWith("data: ")) continue;
             const payload = JSON.parse(line.slice(6));
+            if (payload.worker_event) {
+              renderWorkerEvent(payload.worker_event);
+            }
             if (payload.chunk) {
               fullText += payload.chunk;
               son.body.textContent = fullText;
@@ -742,16 +794,7 @@ IKE_STUDIO_HTML = r"""<!DOCTYPE html>
           `Launch with <span class="mono">--model ike-sovereign.ike</span>`;
       }
 
-      document.getElementById("const-hash").textContent = "SHA-256: " + data.constitution.sha256.slice(0, 24) + "...";
-      document.getElementById("const-body").innerHTML =
-        "<ol>" + data.constitution.axioms.map((a) => `<li style="margin:6px 0;font-weight:700">${esc(a)}</li>`).join("") + "</ol>" +
-        "<ul style='color:var(--ink-muted);line-height:1.6'>" + data.constitution.requirements.map((r) => `<li style="margin:4px 0">${esc(r)}</li>`).join("") + "</ul>";
-
-      document.getElementById("lib-count").textContent = data.library.length + " verified works";
-      document.getElementById("lib-body").innerHTML =
-        "<table><thead><tr><th>ID</th><th>Title</th><th>File</th></tr></thead><tbody>" +
-        data.library.map((w) => `<tr><td class="mono">${esc(w.id)}</td><td>${esc(w.title)}</td><td class="mono">${esc(w.filename)}</td></tr>`).join("") +
-        "</tbody></table>";
+      await loadLibraryCatalog();
 
       document.getElementById("engine-body").innerHTML =
         "<table><tbody>" +
@@ -811,6 +854,76 @@ IKE_STUDIO_HTML = r"""<!DOCTYPE html>
       }
       tablesEl.innerHTML = html;
     }
+
+    let _libItems = [];
+    let _activeWork = null;
+    let _activeOffset = 0;
+
+    async function loadLibraryCatalog() {
+      const res = await fetch("/api/library");
+      const data = await res.json();
+      _libItems = data.items || [];
+      document.getElementById("lib-count").textContent =
+        data.primary_count + " primary works · " + data.secondary_count + " reference sources";
+      const sel = document.getElementById("lib-cat-select");
+      sel.innerHTML = '<option value="">All categories</option>' +
+        (data.categories || []).map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+      renderLibraryCatalog();
+    }
+
+    function renderLibraryCatalog() {
+      const q = (document.getElementById("lib-filter-q").value || "").toLowerCase();
+      const cat = document.getElementById("lib-cat-select").value || "";
+      const filtered = _libItems.filter((w) => {
+        if (cat && w.category !== cat) return false;
+        if (q && !(w.title + " " + w.id + " " + w.category + " " + w.tier).toLowerCase().includes(q)) return false;
+        return true;
+      });
+      const primary = filtered.filter((w) => w.tier === "primary");
+      const secondary = filtered.filter((w) => w.tier !== "primary");
+      const row = (w) => `<tr><td class="mono">${esc(w.id)}</td><td><a href="#" data-work="${esc(w.id)}">${esc(w.title)}</a></td><td>${esc(w.broad_class + " > " + w.category)}</td><td class="mono">${w.available ? "Readable" : "Not downloaded"}</td></tr>`;
+      let html = "";
+      if (primary.length) {
+        html += "<h3>Primary Works (Owner Corpus)</h3><table><thead><tr><th>ID</th><th>Title</th><th>Classification</th><th>Status</th></tr></thead><tbody>" + primary.map(row).join("") + "</tbody></table>";
+      }
+      if (secondary.length) {
+        html += "<h3 style='margin-top:16px;'>Reference Shelf (Secondary Sources)</h3><table><thead><tr><th>ID</th><th>Title</th><th>Classification</th><th>Status</th></tr></thead><tbody>" + secondary.map(row).join("") + "</tbody></table>";
+      }
+      document.getElementById("lib-body").innerHTML = html || "<div class='empty-state'>No matching works.</div>";
+      document.querySelectorAll("#lib-body a[data-work]").forEach((a) => {
+        a.onclick = (e) => { e.preventDefault(); openLibraryWork(a.dataset.work, 0, ""); };
+      });
+    }
+
+    async function openLibraryWork(workId, offset, q) {
+      _activeWork = workId;
+      _activeOffset = Math.max(0, offset || 0);
+      const url = "/api/library/" + encodeURIComponent(workId) + "?offset=" + _activeOffset + "&limit=40&q=" + encodeURIComponent(q || "");
+      const res = await fetch(url);
+      if (!res.ok) return;
+      const data = await res.json();
+      document.getElementById("lib-reader-panel").style.display = "block";
+      document.getElementById("lib-reader-title").textContent = data.title + " [" + data.id + "]";
+      const end = Math.min(data.offset + data.blocks.length, data.total_blocks);
+      document.getElementById("lib-reader-meta").textContent = data.total_blocks
+        ? `Showing ${data.offset + 1}-${end} of ${data.total_blocks} blocks`
+        : "No matching text available";
+      document.getElementById("lib-reader-body").innerHTML = data.blocks.length
+        ? data.blocks.map((b) => `<p style="margin:0 0 12px 0;">${esc(b)}</p>`).join("")
+        : "<div class='empty-state'>No readable text found for this filter.</div>";
+    }
+
+    document.getElementById("lib-filter-q").addEventListener("input", renderLibraryCatalog);
+    document.getElementById("lib-cat-select").addEventListener("change", renderLibraryCatalog);
+    document.getElementById("lib-reader-search").addEventListener("click", () => {
+      if (_activeWork) openLibraryWork(_activeWork, 0, document.getElementById("lib-reader-q").value || "");
+    });
+    document.getElementById("lib-reader-prev").addEventListener("click", () => {
+      if (_activeWork) openLibraryWork(_activeWork, Math.max(0, _activeOffset - 40), document.getElementById("lib-reader-q").value || "");
+    });
+    document.getElementById("lib-reader-next").addEventListener("click", () => {
+      if (_activeWork) openLibraryWork(_activeWork, _activeOffset + 40, document.getElementById("lib-reader-q").value || "");
+    });
 
     async function loadExams() {
       const res = await fetch("/api/exams");
@@ -897,11 +1010,7 @@ class IkeWebState:
             "lineage": (ike_meta or {}).get("lineage", {}),
             "config": cfg,
             "prefix_cached_tokens": getattr(self.runtime, "_prefix_tokens", 0) if self.runtime else 0,
-            "constitution": {
-                "sha256": self.constitution.digest(),
-                "axioms": list(self.constitution.axioms),
-                "requirements": list(self.constitution.requirements),
-            },
+
             "library": [
                 {"id": entry[0], "title": entry[1], "filename": ", ".join(entry[2]) if isinstance(entry[2], (tuple, list)) else str(entry[2])}
                 for entry in PUBLISHED_SOURCES
@@ -963,6 +1072,21 @@ def make_handler(state: IkeWebState):
                 return
             if path == "/api/info":
                 self._send_json(HTTPStatus.OK, state.info_payload())
+                return
+            if path == "/api/library":
+                self._send_json(HTTPStatus.OK, list_catalog())
+                return
+            if path.startswith("/api/library/"):
+                work_id = unquote(path.removeprefix("/api/library/")).strip("/")
+                qs = parse_qs(urlparse(self.path).query)
+                q = (qs.get("q") or [""])[0]
+                offset = int((qs.get("offset") or ["0"])[0] or 0)
+                limit = int((qs.get("limit") or ["40"])[0] or 40)
+                doc = read_work(work_id, query=q, offset=offset, limit=limit)
+                if doc is None:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"error": "Work not found"})
+                else:
+                    self._send_json(HTTPStatus.OK, doc)
                 return
             if path == "/api/exams":
                 self._send_json(HTTPStatus.OK, state.exams_payload())
@@ -1039,11 +1163,22 @@ def make_handler(state: IkeWebState):
                                 instruction, rail = conversation_prompt(state.runtime, prompt, clean_turns, rail)
                             except ValueError:
                                 instruction = prompt
-                        stream, stats = state.runtime.stream(instruction, rail=rail, **opts)
-                        for chunk in stream:
-                            evt = f"data: {json.dumps({'chunk': chunk}, ensure_ascii=False)}\n\n"
-                            self.wfile.write(evt.encode("utf-8"))
+                        ctrl = getattr(state.runtime, "controller", None)
+                        def _sse_worker_sink(ev):
+                            wevt = f"data: {json.dumps({'worker_event': ev}, ensure_ascii=False)}\n\n"
+                            self.wfile.write(wevt.encode("utf-8"))
                             self.wfile.flush()
+                        if ctrl is not None:
+                            ctrl._worker_event_sink = _sse_worker_sink
+                        try:
+                            stream, stats = state.runtime.stream(instruction, rail=rail, **opts)
+                            for chunk in stream:
+                                evt = f"data: {json.dumps({'chunk': chunk}, ensure_ascii=False)}\n\n"
+                                self.wfile.write(evt.encode("utf-8"))
+                                self.wfile.flush()
+                        finally:
+                            if ctrl is not None:
+                                ctrl._worker_event_sink = None
                         done_evt = f"data: {json.dumps({'done': True, 'stats': stats}, ensure_ascii=False)}\n\n"
                         self.wfile.write(done_evt.encode("utf-8"))
                         self.wfile.flush()
