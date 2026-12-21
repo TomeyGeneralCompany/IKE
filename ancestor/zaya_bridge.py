@@ -372,7 +372,15 @@ def _runtime_generate(
             prompt_lookup=True,
         )
     except Exception:
-        spec = None
+        from types import SimpleNamespace
+        spec = SimpleNamespace(
+            name=rail_name,
+            max_new_tokens=max(16, min(int(max_tokens), 2048)),
+            temperature=max(0.0, float(temperature)),
+            repetition_penalty=1.06,
+            top_p=0.90 if float(temperature) > 0.0 else 1.0,
+            stop_strings=(),
+        )
 
     if hasattr(runtime, "ask") and spec is not None:
         try:
@@ -815,20 +823,34 @@ def create_bridge_server(
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Run IKE as an Ollama + OpenAI local inference bridge for ZAYA.")
-    parser.add_argument("--model", required=True, help="Path to sovereign .ike model binary")
+    parser.add_argument("--model", required=True, help="Path to sovereign .ike or 4-bit .gguf model binary")
     parser.add_argument("--host", default="127.0.0.1", help="Bind host (default 127.0.0.1)")
     parser.add_argument("--port", type=int, default=DEFAULT_BRIDGE_PORT, help=f"Bind port (default {DEFAULT_BRIDGE_PORT})")
-    parser.add_argument("--int8", action="store_true", help="Enable dynamic INT8 quantization on CPU")
+    parser.add_argument("--int8", action="store_true", help="Enable dynamic INT8 quantization on CPU (.ike only)")
     parser.add_argument("--max-seq-len", type=int, default=4096, help="Context length (default 4096)")
     parser.add_argument("--threads", type=int, default=0, help="CPU threads (0 = auto-detect physical cores)")
+    parser.add_argument("--control-vector", default=None, help="Optional GGUF control vector path (.gguf backend)")
+    parser.add_argument("--control-scale", type=float, default=1.0, help="Control vector strength multiplier")
     args = parser.parse_args(argv)
 
-    from .father_son import FatherSonRuntime
-
     model_path = Path(args.model).expanduser().resolve()
-    runtime = FatherSonRuntime.from_ike(
-        str(model_path), int8=args.int8, max_seq_len=args.max_seq_len, threads=args.threads
-    )
+    if model_path.suffix.lower() == ".gguf":
+        from .gguf_backend import LlamaCppRuntime
+        runtime = LlamaCppRuntime.from_gguf(
+            str(model_path),
+            max_seq_len=args.max_seq_len,
+            threads=args.threads,
+            control_vector=args.control_vector,
+            control_vector_scale=args.control_scale,
+        )
+        engine_note = f"gguf/{runtime.backend_name}"
+    else:
+        from .father_son import FatherSonRuntime
+        runtime = FatherSonRuntime.from_ike(
+            str(model_path), int8=args.int8, max_seq_len=args.max_seq_len, threads=args.threads
+        )
+        engine_note = f"ike/int8={args.int8}"
+
     server = create_bridge_server(
         runtime,
         host=args.host,
@@ -836,7 +858,7 @@ def main(argv: list[str] | None = None) -> None:
         model_label=model_path.name,
         context_length=args.max_seq_len,
     )
-    print(f"IKE ZAYA bridge listening on http://{args.host}:{args.port} (model={model_path.name}, int8={args.int8})")
+    print(f"IKE ZAYA bridge listening on http://{args.host}:{args.port} (model={model_path.name}, engine={engine_note})")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

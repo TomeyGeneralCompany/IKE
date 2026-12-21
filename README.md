@@ -398,3 +398,33 @@ To get significantly sharper reasoning and faster CPU throughput out of an **exi
 - **Physical-Core Thread Pinning (`--threads 0`)**: Automatically pins PyTorch intra-op threads to physical CPU cores (4 on a 4c/8t CPU) and `interop=1` via `FatherSonRuntime.from_ike(...)` to eliminate hyper-threading cache thrashing.
 - **Test-Time Deliberation (`/think <question>`)**: Runs a compact 3-pass Plan → Draft → Self-Critique & Best-of-N loop with deterministic local arithmetic verification (`safe_calc`) and automatic Python sandbox checking.
 - **Execution-Guided Code Repair (`/code <task>`)**: Compiles (`ast.parse`) and executes drafted Python in an isolated `python3 -I` sandbox, feeding exact tracebacks back for automatic self-repair.
+
+### 4-Bit GGUF / `llama.cpp` C++ AVX2 Backend (4x–8x Faster on CPU)
+
+Export any `.ike` binary directly into a 4-bit GGUF v3 file (no PyTorch or HuggingFace required) and serve it through `llama.cpp` C++ AVX2 kernels (`llama-cpp-python`, `llama-server`, or `llama-cli`) while keeping IKE's exact ZAYA bridge, JSON/schema rails, memory, and axioms on top:
+
+```bash
+# Export your .ike binary to 4-bit GGUF (uses llama-quantize Q4_K_M if installed, else built-in Q4_0)
+python -m ancestor.gguf_backend export --ike ike-sovereign.ike --out ike-sovereign-q4_k_m.gguf --quant q4_k_m
+
+# Serve directly on 127.0.0.1:11435 for ZAYA-IKE (auto-pins physical CPU cores)
+python -m ancestor.zaya_bridge --model ike-sovereign-q4_k_m.gguf --port 11435 --threads 0
+```
+
+### Unorthodox Zero-Training Weight Crafting (`ancestor.weight_graft`)
+
+Modify, merge, deepen, and steer `.ike` weights directly on CPU using linear algebra — zero GPU, zero gradient training, zero Actions minutes:
+
+```bash
+# 1. TIES / Task-Vector Weight Grafting (graft donor capabilities onto your .ike weights)
+python -m ancestor.weight_graft ties --target ike.ike --base base.ike --donor skill.ike --alpha 0.35 --density 0.25 --out ike-grafted.ike
+
+# 2. Pass-Through Layer Splicing (frankenmerge depth expansion with attenuated residual projections)
+python -m ancestor.weight_graft splice --ike ike.ike --duplicate 8:16 --scale 0.15 --out ike-deep.ike
+
+# 3. Closed-Form MEMIT / ROME Direct FFN Fact Imprinting (exact least-squares matrix edit)
+python -m ancestor.weight_graft imprint --ike ike.ike --facts facts.json --out ike-imprinted.ike
+
+# 4. Representation-Engineering Control Vector (exports standard llama.cpp control vector .gguf)
+python -m ancestor.weight_graft steer --ike ike.ike --pairs contrast_pairs.json --out ike-steer.gguf
+```
