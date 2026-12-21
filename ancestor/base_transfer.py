@@ -36,6 +36,33 @@ from .public_training_setup import HELDOUT_ENGLISH, OWNER_THREE_AXIOMS
 
 DEFAULT_BASE_MODEL = "Qwen/Qwen3-0.6B-Base"
 DEFAULT_REWRITE_BASE_MODEL = "Qwen/Qwen3-1.7B-Base"
+
+SOVEREIGN_TIERS: dict[str, dict[str, Any]] = {
+    "0.6b": {
+        "base_model": "Qwen/Qwen3-0.6B-Base",
+        "target_layers": 24,
+        "target_ffn": 2560,
+        "description": "Compact CPU tier (~0.5B sovereign)",
+    },
+    "1.7b": {
+        "base_model": "Qwen/Qwen3-1.7B-Base",
+        "target_layers": 26,
+        "target_ffn": 5120,
+        "description": "Balanced CPU/ZAYA tier (~1.5B sovereign)",
+    },
+    "4b": {
+        "base_model": "Qwen/Qwen3-4B-Base",
+        "target_layers": 32,
+        "target_ffn": 8192,
+        "description": "High-capability ZAYA controller tier (~3.4B sovereign)",
+    },
+    "4b-full": {
+        "base_model": "Qwen/Qwen3-4B-Base",
+        "target_layers": 36,
+        "target_ffn": 9728,
+        "description": "Full 4B-class sovereign tier (~4.0B sovereign)",
+    },
+}
 DEFAULT_LORA_TARGETS = (
     "qkv_proj",
     "out_proj",
@@ -3074,6 +3101,74 @@ def sovereignize_checkpoint(
     }
 
 
+def upscale_sovereign_ike(
+    resume_ike: str | Path,
+    output_dir: str | Path,
+    *,
+    target_layers: int = 32,
+    target_intermediate_size: int = 6144,
+    seed: int = 20260401,
+) -> dict:
+    """Expand an existing sovereign `.ike` binary in depth/FFN width with exact step-0 logit preservation."""
+    import torch
+    from .architecture_surgery import UpscaleSpec, upscale_sovereign_model
+    from .native_engine import load_ike_model, save_ike_model
+
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model_dtype = _select_model_dtype(torch, device)
+
+    model, tokenizer, header = load_ike_model(
+        Path(resume_ike), device=device, dtype=model_dtype, verify_sha256=True
+    )
+    probe_texts = [
+        "Give only the number: what is 17 times 19?",
+        "Return ONLY valid JSON: {\"facts\": []}",
+    ]
+    probe_seqs = [tokenizer.encode(t) for t in probe_texts]
+
+    spec = UpscaleSpec(
+        target_layers=int(target_layers),
+        target_intermediate_size=int(target_intermediate_size),
+        seed=int(seed),
+    )
+    upgraded, report = upscale_sovereign_model(model, spec, verification_seqs=probe_seqs)
+    del model
+    gc.collect()
+
+    prev_lineage = dict(header.get("lineage") or {})
+    lineage = {
+        **prev_lineage,
+        "upscaled_from_sha256": header.get("sha256", ""),
+        "upscale_report": report,
+        "zero_qwen_dependency": True,
+    }
+    ike_path = out / "ike-sovereign.ike"
+    save_dtype = torch.bfloat16 if hasattr(torch, "bfloat16") else torch.float32
+    ike_info = save_ike_model(upgraded, tokenizer, ike_path, dtype=save_dtype, lineage=lineage)
+
+    # Round-trip verification
+    del upgraded
+    gc.collect()
+    reloaded, _rtok, rhead = load_ike_model(ike_path, device=device, dtype=model_dtype, verify_sha256=True)
+    ok = (
+        reloaded.config.num_hidden_layers == report["layers_after"]
+        and reloaded.config.intermediate_size == report["ffn_after"]
+    )
+    if not ok:
+        raise RuntimeError("Upscaled .ike binary failed round-trip shape verification")
+    summary = {
+        "ike_path": str(ike_path),
+        "sha256": ike_info.get("sha256") or rhead.get("sha256", ""),
+        "roundtrip_ok": ok,
+        **report,
+    }
+    (out / "upscale-report.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    (out / "ike-sovereign.ike.sha256").write_text(f"{summary['sha256']}  ike-sovereign.ike\n", encoding="utf-8")
+    return summary
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="ancestor.base_transfer", description="Option A raw -Base LoRA transfer")
     sub = p.add_subparsers(dest="command", required=True)
@@ -3112,15 +3207,17 @@ def main(argv=None) -> int:
     ex.add_argument("--max-new-tokens", type=int, default=160)
 
     rw = sub.add_parser("rewrite", help="Zero-HF structural pruning + full-param training + .ike export")
-    rw.add_argument("--base-model", default=DEFAULT_REWRITE_BASE_MODEL)
+    rw.add_argument("--tier", choices=tuple(SOVEREIGN_TIERS.keys()), default=None,
+                    help="Preset sovereign weight tier (0.6b, 1.7b, 4b, 4b-full)")
+    rw.add_argument("--base-model", default=None)
     rw.add_argument("--data", required=True)
     rw.add_argument("--governance", required=True)
     rw.add_argument("--out", required=True)
     rw.add_argument("--recovery-dir", default=None)
     rw.add_argument("--profile", choices=("editor", "plain", "brief", "raw"), default="raw")
     rw.add_argument("--grad-accum", type=int, choices=(2, 3, 4), default=2)
-    rw.add_argument("--target-layers", type=int, default=26)
-    rw.add_argument("--target-ffn", type=int, default=5120)
+    rw.add_argument("--target-layers", type=int, default=None)
+    rw.add_argument("--target-ffn", type=int, default=None)
     rw.add_argument("--reference-pack", help="Verified IKE shelf SQLite database")
     rw.add_argument("--byte-bpe", help="Use an existing IKE ByteBPE JSON table")
     rw.add_argument("--target-vocab", type=int, default=65536)
@@ -3161,6 +3258,13 @@ def main(argv=None) -> int:
     ct.add_argument("--max-minutes", type=int, default=180)
     ct.add_argument("--skip-public-replay", action="store_true")
     ct.add_argument("--skip-exams", action="store_true")
+
+    up = sub.add_parser("upscale", help="Expand an existing sovereign .ike binary in depth/FFN width with exact step-0 logit identity")
+    up.add_argument("--resume-ike", required=True)
+    up.add_argument("--out", required=True)
+    up.add_argument("--target-layers", type=int, default=32)
+    up.add_argument("--target-ffn", type=int, default=6144)
+    up.add_argument("--seed", type=int, default=20260401)
 
     au = sub.add_parser("audit", help="Audit raw weight, norm, and singular-value spectrum divergence of an .ike binary")
     au.add_argument("--ike", required=True)
@@ -3204,16 +3308,20 @@ def main(argv=None) -> int:
             max_new_tokens=args.max_new_tokens,
         ), indent=2, ensure_ascii=False))
     elif args.command == "rewrite":
+        tier_cfg = SOVEREIGN_TIERS.get(args.tier or "", {})
+        resolved_base = args.base_model or tier_cfg.get("base_model") or DEFAULT_REWRITE_BASE_MODEL
+        resolved_layers = args.target_layers if args.target_layers is not None else int(tier_cfg.get("target_layers", 26))
+        resolved_ffn = args.target_ffn if args.target_ffn is not None else int(tier_cfg.get("target_ffn", 5120))
         print(json.dumps(run_structural_rewrite_session(
             data_root=args.data,
             governance_path=args.governance,
             output_dir=args.out,
             recovery_dir=args.recovery_dir,
-            base_model_id=args.base_model,
+            base_model_id=resolved_base,
             profile=args.profile,
-            target_layers=args.target_layers,
+            target_layers=resolved_layers,
             grad_accum=args.grad_accum,
-            target_intermediate_size=args.target_ffn,
+            target_intermediate_size=resolved_ffn,
             target_vocab_size=args.target_vocab,
             byte_bpe_path=args.byte_bpe,
             reference_pack=args.reference_pack,
@@ -3256,6 +3364,14 @@ def main(argv=None) -> int:
             max_minutes=args.max_minutes,
             skip_public_replay=args.skip_public_replay,
             skip_exams=args.skip_exams,
+        ), indent=2, ensure_ascii=False))
+    elif args.command == "upscale":
+        print(json.dumps(upscale_sovereign_ike(
+            resume_ike=args.resume_ike,
+            output_dir=args.out,
+            target_layers=args.target_layers,
+            target_intermediate_size=args.target_ffn,
+            seed=args.seed,
         ), indent=2, ensure_ascii=False))
     elif args.command == "audit":
         from .divergence_audit import audit_checkpoint_files

@@ -401,5 +401,39 @@ def conversational_examples():
             "Raw weights are best spent on understanding intent, choosing the right steps, explaining trade-offs, and writing clear prose.\n\n"
             "Pairing a compact language model with verified local tools lets you get dependable results on modest CPU hardware without pretending the weights can memorize every calculation or file.",
         ),
+        (
+            "CONV:zaya_read_verbatim_json",
+            "READ stage: extract only facts needed for the requested output. Return ONLY one valid JSON object matching {\"facts\":[{\"quote\":\"string\",\"statement\":\"string\"}]}.\n\n"
+            "Source chunk:\nNorth Shore Builders has served Manistee County since 1998 with commercial framing, concrete flatwork, and winter job-site maintenance.",
+            "{\"facts\":[{\"quote\":\"North Shore Builders has served Manistee County since 1998 with commercial framing, concrete flatwork, and winter job-site maintenance.\",\"statement\":\"North Shore Builders operates in Manistee County providing commercial framing, concrete flatwork, and winter job-site maintenance.\"}]}",
+        ),
+        (
+            "CONV:zaya_read_empty_json",
+            "READ stage: extract only facts needed for the requested output. Return an empty facts list when this chunk has no relevant facts. Return ONLY valid JSON.\n\n"
+            "Source chunk:\nPrivacy Policy | Cookie Preferences | Back to Top | Copyright 2026.",
+            "{\"facts\":[]}",
+        ),
+        (
+            "CONV:zaya_strict_schema_json",
+            "Respond with ONLY one valid JSON object. Do not write Markdown fences or prose.\n"
+            "JSON Schema: {\"type\":\"object\",\"required\":[\"qualified\",\"priority\",\"reason\"],\"properties\":{\"qualified\":{\"type\":\"boolean\"},\"priority\":{\"type\":\"string\",\"enum\":[\"high\",\"medium\",\"low\"]},\"reason\":{\"type\":\"string\"}}}\n\n"
+            "Input: Local lumber yard with active commercial fleet and outdoor storage yard in Manistee, MI.",
+            "{\"qualified\":true,\"priority\":\"high\",\"reason\":\"Active commercial fleet and outdoor storage yard align directly with local haul-off, debris, and winter clearing needs.\"}",
+        ),
+        (
+            "CONV:zaya_write_bounded_paragraph",
+            "WRITE stage: write one concise, grounded business paragraph (3 sentences max) using ONLY the verified facts. Do not invent claims.\n"
+            "Verified facts: Harbor Marina runs 120 seasonal slips and dry-dock boat storage on Lake Michigan.\n"
+            "Recommended services: seasonal yard cleanouts and scrap metal haul-off.",
+            "With 120 seasonal slips and active dry-dock storage on Lake Michigan, Harbor Marina handles steady turnover between boating seasons. "
+            "Scheduled yard cleanouts and scrap metal haul-off can help your crew keep storage lanes clear without pulling mechanics off boat work. "
+            "If you want a local team on standby during spring launch or fall haul-out, we are right down the road and glad to help.",
+        ),
+        (
+            "CONV:zaya_ops_brief_json",
+            "Respond with ONLY one valid JSON object matching {\"summary\":\"string\",\"next_action\":\"string\"}.\n\n"
+            "Input: Invoice #1042 for $680 is 14 days overdue; customer replied asking for a PDF copy by email.",
+            "{\"summary\":\"Invoice #1042 ($680) is 14 days past due and the customer requested a fresh PDF copy by email.\",\"next_action\":\"Resend the Invoice #1042 PDF to the customer email on file and log a 3-day payment follow-up.\"}",
+        ),
     ]
     return [qa(source_id, prompt, answer) for source_id, prompt, answer in pairs]

@@ -1,0 +1,121 @@
+name: IKE sovereign weight jump (1.7B / 4B / upscale)
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Jump strategy: 'rewrite' (new 1.7b/4b base transfer) or 'upscale' (expand existing .ike)"
+        required: true
+        default: 'rewrite'
+        type: choice
+        options:
+          - rewrite
+          - upscale
+      tier:
+        description: "Target weight tier when mode=rewrite"
+        required: false
+        default: '4b'
+        type: choice
+        options:
+          - 1.7b
+          - 4b
+          - 4b-full
+      target_layers:
+        description: "Target layers when mode=upscale (e.g. 32)"
+        required: false
+        default: '32'
+      target_ffn:
+        description: "Target SwiGLU FFN width when mode=upscale (e.g. 6144)"
+        required: false
+        default: '6144'
+      steps:
+        description: "Full-parameter BAdam training steps"
+        required: false
+        default: '48'
+      max_minutes:
+        description: "Training budget in minutes"
+        required: false
+        default: '240'
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  jump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      GH_TOKEN: ${{ github.token }}
+      JUMP_MODE: ${{ inputs.mode }}
+      JUMP_TIER: ${{ inputs.tier || '4b' }}
+      TARGET_LAYERS: ${{ inputs.target_layers || '32' }}
+      TARGET_FFN: ${{ inputs.target_ffn || '6144' }}
+      STEPS: ${{ inputs.steps || '48' }}
+      MAX_MINUTES: ${{ inputs.max_minutes || '240' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install CPU PyTorch and IKE
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.2"
+          python -m pip install -e .
+
+      - name: Prepare owner library and governance
+        run: |
+          python -m ancestor.public_library --source published_library --data "$RUNNER_TEMP/ike-corpus"
+          python -m ancestor.public_training_setup --data "$RUNNER_TEMP/ike-corpus" --out "$RUNNER_TEMP/ike-inputs"
+
+      - name: Execute sovereign weight jump
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$JUMP_MODE" = "upscale" ]; then
+            mkdir -p "$RUNNER_TEMP/ike-prev"
+            artifact_id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100&name=ike-sovereign-checkpoint" \
+              --jq '[.artifacts[] | select(.expired == false)][0].id // ""')
+            test -n "$artifact_id"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact_id/zip" > "$RUNNER_TEMP/prev.zip"
+            unzip -oq "$RUNNER_TEMP/prev.zip" -d "$RUNNER_TEMP/ike-prev"
+            python -m ancestor.base_transfer upscale \
+              --resume-ike "$RUNNER_TEMP/ike-prev/ike-sovereign.ike" \
+              --out "$RUNNER_TEMP/ike-upscaled" \
+              --target-layers "$TARGET_LAYERS" \
+              --target-ffn "$TARGET_FFN"
+            python -m ancestor.base_transfer continue \
+              --resume-ike "$RUNNER_TEMP/ike-upscaled/ike-sovereign.ike" \
+              --data "$RUNNER_TEMP/ike-corpus" \
+              --governance "$RUNNER_TEMP/ike-inputs/governance.json" \
+              --out "$RUNNER_TEMP/ike-next" \
+              --profile editor \
+              --steps "$STEPS" \
+              --max-minutes "$MAX_MINUTES"
+          else
+            python -m ancestor.base_transfer rewrite \
+              --tier "$JUMP_TIER" \
+              --data "$RUNNER_TEMP/ike-corpus" \
+              --governance "$RUNNER_TEMP/ike-inputs/governance.json" \
+              --out "$RUNNER_TEMP/ike-next" \
+              --profile editor \
+              --steps "$STEPS" \
+              --max-minutes "$MAX_MINUTES"
+          fi
+          test -s "$RUNNER_TEMP/ike-next/ike-sovereign.ike"
+          sha256sum "$RUNNER_TEMP/ike-next/ike-sovereign.ike" > "$RUNNER_TEMP/ike-next/ike-sovereign.ike.sha256"
+
+      - name: Upload upgraded sovereign checkpoint artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ike-sovereign-checkpoint
+          path: |
+            ${{ runner.temp }}/ike-next/ike-sovereign.ike
+            ${{ runner.temp }}/ike-next/ike-sovereign.ike.sha256
+            ${{ runner.temp }}/ike-next/*.json
+          retention-days: 90

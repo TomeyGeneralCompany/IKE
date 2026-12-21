@@ -371,3 +371,20 @@ IKE now includes zero-GPU runtime upgrades that expand conversational continuity
   - Direct commands: `/calc <expr>`, `/run <python>`, `/files`, `/read <file>`, `/write <file> :: <content>`.
   - Multi-step tasks: `/agent <goal>` (or `/task <goal>`) lets IKE iteratively call tools (`calc`, `python_run`, `list_files`, `read_file`, `search_files`, `write_note`, `library_search`, `memory_recall`, `memory_save`) with live step events streamed to the UI.
 - **Wider context & rails**: Default context window expanded to `4096` tokens with automatic rolling recap for dropped earlier turns, plus dedicated `writing` and `agent` response rails and a **Memory & Tools** tab in the local Web UI (`/api/memory`).
+
+### ZAYA Bridge & Weight Jump-Up Commands
+
+- **Run IKE as a drop-in local Ollama + OpenAI server (for `ZAYA-IKE`)**:
+  ```bash
+  python -m ancestor.zaya_bridge --model ike-sovereign.ike --port 11435 --int8
+  ```
+  Exposes `/api/tags`, `/api/ps`, `/api/chat` (with JSON/Schema enforcement & verbatim READ-stage grounding), `/api/generate`, and `/v1/chat/completions`. The same endpoints are also served directly by `ancestor.web_ui`.
+- **Jump IKE to a larger sovereign tier (`1.7b`, `4b`, `4b-full`)**:
+  ```bash
+  python -m ancestor.base_transfer rewrite --tier 4b --data data/corpus --governance data/governance.json --out data/ike-4b --profile editor --steps 48
+  ```
+- **Identity-preserving Depth & FFN Width Upscale (zero step-0 regression)**:
+  ```bash
+  python -m ancestor.base_transfer upscale --resume-ike ike-sovereign.ike --out data/ike-upscaled --target-layers 32 --target-ffn 6144
+  ```
+  See `docs/workflows/ike-sovereign-jump-4b.yml` for the off-laptop GitHub Actions workflow template.

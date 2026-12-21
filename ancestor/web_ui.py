@@ -1187,6 +1187,23 @@ def make_handler(state: IkeWebState):
             if path == "/api/memory":
                 self._send_json(HTTPStatus.OK, state.memory_store().summary_payload())
                 return
+            if path in ("/api/tags", "/api/ps", "/api/version", "/v1/models"):
+                from .zaya_bridge import (
+                    BRIDGE_VERSION,
+                    handle_ollama_ps,
+                    handle_ollama_tags,
+                    handle_openai_models,
+                )
+                ctx_len = int(getattr(state.runtime, "max_seq_len", 4096)) if state.runtime is not None else 4096
+                if path == "/api/tags":
+                    self._send_json(HTTPStatus.OK, handle_ollama_tags(state.model_label, context_length=ctx_len))
+                elif path == "/api/ps":
+                    self._send_json(HTTPStatus.OK, handle_ollama_ps(state.model_label, context_length=ctx_len))
+                elif path == "/api/version":
+                    self._send_json(HTTPStatus.OK, {"version": BRIDGE_VERSION, "engine": "ike-sovereign"})
+                else:
+                    self._send_json(HTTPStatus.OK, handle_openai_models(state.model_label))
+                return
             if path == "/health":
                 self._send_json(HTTPStatus.OK, {"ok": True, "model_loaded": state.runtime is not None})
                 return
@@ -1208,6 +1225,15 @@ def make_handler(state: IkeWebState):
                     return
                 if not isinstance(body, dict):
                     self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Expected JSON object body"})
+                    return
+                if isinstance(body.get("messages"), list) and not body.get("prompt"):
+                    if state.runtime is None:
+                        self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "No .ike model loaded"})
+                        return
+                    from .zaya_bridge import handle_ollama_chat
+                    with state.lock:
+                        out = handle_ollama_chat(state.runtime, body, model_label=state.model_label)
+                    self._send_json(HTTPStatus.OK, out)
                     return
                 prompt = str(body.get("prompt", "")).strip()
                 from .research import COMMAND
@@ -1316,6 +1342,32 @@ def make_handler(state: IkeWebState):
                     return
                 fact = state.memory_store().remember(content, category=str(category) if category else None)
                 self._send_json(HTTPStatus.OK, {"ok": True, "fact": fact.to_dict()})
+                return
+            if path in ("/api/generate", "/v1/chat/completions"):
+                if state.runtime is None:
+                    self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "No .ike model loaded"})
+                    return
+                try:
+                    length = int(self.headers.get("Content-Length", "0"))
+                except ValueError:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid Content-Length"})
+                    return
+                raw = self.rfile.read(max(0, min(length, 8_000_000)))
+                try:
+                    body = json.loads(raw.decode("utf-8"))
+                except Exception:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid JSON body"})
+                    return
+                if not isinstance(body, dict):
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Expected JSON object body"})
+                    return
+                from .zaya_bridge import handle_ollama_generate, handle_openai_chat
+                with state.lock:
+                    if path == "/api/generate":
+                        out = handle_ollama_generate(state.runtime, body, model_label=state.model_label)
+                    else:
+                        out = handle_openai_chat(state.runtime, body, model_label=state.model_label)
+                self._send_json(HTTPStatus.OK, out)
                 return
             if path == "/api/exam/run":
                 if state.runtime is None:

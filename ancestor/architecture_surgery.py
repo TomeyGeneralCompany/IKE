@@ -965,3 +965,212 @@ def sovereignize_model(
         },
     }
     return model, report
+
+
+@dataclass(frozen=True)
+class UpscaleSpec:
+    """Identity-preserving depth + SwiGLU width upscaling spec for `.ike` models.
+
+    Inserted layers and widened FFN channels have zero-initialized residual output
+    projections (`o_proj` and `down_proj`), guaranteeing exact logit identity at
+    step 0 while allowing non-zero gradient flow into the new capacity on step 1
+    of full-parameter BAdam continuation.
+    """
+    target_layers: int = 32
+    target_intermediate_size: int = 6144
+    protect_first_layers: int = 2
+    protect_last_layers: int = 2
+    seed: int = 20260401
+
+
+def _expand_layer_ffn(
+    layer: nn.Module,
+    orig_inter: int,
+    target_inter: int,
+    *,
+    fused: bool,
+    gen: torch.Generator,
+) -> None:
+    """Widen a layer's SwiGLU FFN from `orig_inter` to `target_inter` losslessly."""
+    if target_inter <= orig_inter:
+        return
+    extra = target_inter - orig_inter
+    mlp = layer.mlp
+    hidden = mlp.down_proj.weight.shape[0]
+    dev = mlp.down_proj.weight.device
+    dt = mlp.down_proj.weight.dtype
+
+    with torch.no_grad():
+        old_down = mlp.down_proj.weight.data
+        new_down = nn.Linear(target_inter, hidden, bias=False, device=dev, dtype=dt)
+        new_down.weight.zero_()
+        new_down.weight[:, :orig_inter].copy_(old_down)
+        mlp.down_proj = new_down
+
+        # Small scaled normal init on new gate/up rows so gradients flow immediately
+        # while exact zero columns in down_proj keep step-0 output mathematically identical.
+        if fused and hasattr(mlp, "gate_up_proj"):
+            old_gu = mlp.gate_up_proj.weight.data
+            old_gate = old_gu[:orig_inter]
+            old_up = old_gu[orig_inter : 2 * orig_inter]
+            std = max(float(old_gate.float().std().item()), 1e-3) * 0.5
+            new_gu = nn.Linear(hidden, 2 * target_inter, bias=False, device=dev, dtype=dt)
+            new_gu.weight[:orig_inter].copy_(old_gate)
+            new_gu.weight[orig_inter:target_inter].copy_(
+                torch.randn((extra, hidden), generator=gen, dtype=torch.float32).to(device=dev, dtype=dt) * std
+            )
+            new_gu.weight[target_inter : target_inter + orig_inter].copy_(old_up)
+            new_gu.weight[target_inter + orig_inter :].copy_(
+                torch.randn((extra, hidden), generator=gen, dtype=torch.float32).to(device=dev, dtype=dt) * std
+            )
+            mlp.gate_up_proj = new_gu
+        else:
+            old_gate = mlp.gate_proj.weight.data
+            old_up = mlp.up_proj.weight.data
+            std = max(float(old_gate.float().std().item()), 1e-3) * 0.5
+            new_gate = nn.Linear(hidden, target_inter, bias=False, device=dev, dtype=dt)
+            new_up = nn.Linear(hidden, target_inter, bias=False, device=dev, dtype=dt)
+            new_gate.weight[:orig_inter].copy_(old_gate)
+            new_gate.weight[orig_inter:].copy_(
+                torch.randn((extra, hidden), generator=gen, dtype=torch.float32).to(device=dev, dtype=dt) * std
+            )
+            new_up.weight[:orig_inter].copy_(old_up)
+            new_up.weight[orig_inter:].copy_(
+                torch.randn((extra, hidden), generator=gen, dtype=torch.float32).to(device=dev, dtype=dt) * std
+            )
+            mlp.gate_proj = new_gate
+            mlp.up_proj = new_up
+
+
+def upscale_sovereign_model(
+    model: SovereignLM,
+    spec: UpscaleSpec | None = None,
+    *,
+    verification_seqs: Sequence[Sequence[int]] = (),
+) -> tuple[SovereignLM, dict]:
+    """Expand a SovereignLM in depth and/or FFN width with exact step-0 logit preservation."""
+    import copy
+
+    s = spec or UpscaleSpec()
+    cfg = model.config
+    orig_layers = int(cfg.num_hidden_layers)
+    orig_inter = int(cfg.intermediate_size)
+    target_layers = max(orig_layers, int(s.target_layers))
+    target_inter = max(orig_inter, int(s.target_intermediate_size))
+
+    device = model.model.embed_tokens.weight.device
+    probe_seqs = [list(seq[:64]) for seq in verification_seqs[:4] if len(seq) >= 2]
+    if not probe_seqs:
+        vmax = max(2, min(cfg.vocab_size, 32))
+        probe_seqs = [list(range(1, min(9, vmax)))]
+
+    model.eval()
+    ref_logits: list[torch.Tensor] = []
+    with torch.inference_mode():
+        for seq in probe_seqs:
+            inp = torch.tensor([seq], dtype=torch.long, device=device)
+            lg, _ = model(inp)
+            ref_logits.append(lg.detach().float().cpu())
+
+    params_before = count_parameters(model)
+    gen = torch.Generator(device="cpu")
+    gen.manual_seed(int(s.seed))
+    fused = bool(cfg.fused_projections)
+
+    # 1. Widen existing layers' FFN width losslessly
+    new_layers_list: list[nn.Module] = []
+    for layer in model.model.layers:
+        cloned = copy.deepcopy(layer)
+        _expand_layer_ffn(cloned, orig_inter, target_inter, fused=fused, gen=gen)
+        new_layers_list.append(cloned)
+
+    # 2. Insert zero-residual cloned layers evenly across the middle of the stack
+    n_add = target_layers - orig_layers
+    inserted_indices: list[int] = []
+    if n_add > 0:
+        first_ok = min(int(s.protect_first_layers), max(0, orig_layers - 1))
+        last_ok = max(first_ok + 1, orig_layers - int(s.protect_last_layers))
+        donor_span = list(range(first_ok, last_ok)) or [orig_layers // 2]
+        # Build interleaved list keeping original order + identity-initialized clones
+        insert_after: dict[int, list[int]] = {}
+        for k in range(n_add):
+            donor = donor_span[int(round(k * (len(donor_span) - 1) / max(1, n_add - 1)))] if n_add > 1 else donor_span[len(donor_span) // 2]
+            insert_after.setdefault(donor, []).append(k)
+
+        expanded_layers: list[nn.Module] = []
+        for idx, base_layer in enumerate(new_layers_list):
+            expanded_layers.append(base_layer)
+            for _ in insert_after.get(idx, ()):
+                extra_layer = copy.deepcopy(base_layer)
+                with torch.no_grad():
+                    extra_layer.self_attn.o_proj.weight.zero_()
+                    if getattr(extra_layer.self_attn.o_proj, "bias", None) is not None:
+                        extra_layer.self_attn.o_proj.bias.zero_()
+                    extra_layer.mlp.down_proj.weight.zero_()
+                    if getattr(extra_layer.mlp.down_proj, "bias", None) is not None:
+                        extra_layer.mlp.down_proj.bias.zero_()
+                inserted_indices.append(len(expanded_layers))
+                expanded_layers.append(extra_layer)
+        new_layers_list = expanded_layers
+
+    # 3. Assemble upgraded SovereignConfig + SovereignLM container
+    new_cfg = SovereignConfig(
+        vocab_size=cfg.vocab_size,
+        hidden_size=cfg.hidden_size,
+        intermediate_size=target_inter,
+        num_hidden_layers=len(new_layers_list),
+        num_attention_heads=cfg.num_attention_heads,
+        num_key_value_heads=cfg.num_key_value_heads,
+        head_dim=cfg.head_dim,
+        max_position_embeddings=cfg.max_position_embeddings,
+        rms_norm_eps=cfg.rms_norm_eps,
+        rope_theta=cfg.rope_theta,
+        tie_word_embeddings=cfg.tie_word_embeddings,
+        attention_bias=cfg.attention_bias,
+        qk_norm=cfg.qk_norm,
+        fused_projections=cfg.fused_projections,
+        model_type=cfg.model_type,
+        bos_token_id=cfg.bos_token_id,
+        eos_token_id=cfg.eos_token_id,
+        pad_token_id=cfg.pad_token_id,
+    )
+    new_model = SovereignLM(new_cfg)
+    with torch.no_grad():
+        new_model.model.embed_tokens.weight.copy_(model.model.embed_tokens.weight)
+        new_model.model.norm.weight.copy_(model.model.norm.weight)
+        if not cfg.tie_word_embeddings:
+            new_model.lm_head.weight.copy_(model.lm_head.weight)
+    new_model.model.layers = nn.ModuleList(new_layers_list)
+    new_model.to(device)
+    new_model.eval()
+
+    max_abs = 0.0
+    top1_match = 0
+    top1_total = 0
+    with torch.inference_mode():
+        for seq, ref in zip(probe_seqs, ref_logits):
+            inp = torch.tensor([seq], dtype=torch.long, device=device)
+            lg, _ = new_model(inp)
+            cur = lg.detach().float().cpu()
+            max_abs = max(max_abs, float((cur - ref).abs().max().item()))
+            top1_match += int((cur.argmax(dim=-1) == ref.argmax(dim=-1)).sum().item())
+            top1_total += int(ref.shape[0] * ref.shape[1])
+
+    params_after = count_parameters(new_model)
+    report = {
+        "layers_before": orig_layers,
+        "layers_after": len(new_layers_list),
+        "inserted_layer_indices": inserted_indices,
+        "ffn_before": orig_inter,
+        "ffn_after": target_inter,
+        "params_before": params_before,
+        "params_after": params_after,
+        "params_added": params_after - params_before,
+        "param_growth_pct": round(100.0 * (params_after - params_before) / max(1, params_before), 2),
+        "verification": {
+            "sequences_checked": len(probe_seqs),
+            "max_logit_abs_diff": round(max_abs, 6),
+            "top1_agreement_pct": round(100.0 * top1_match / max(1, top1_total), 2),
+        },
+    }
+    return new_model, report
