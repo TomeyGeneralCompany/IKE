@@ -37,16 +37,18 @@ class RailSpec:
     repetition_penalty: float = 1.12
     stop_strings: tuple[str, ...] = ("### Instruction:", "\n### ")
     top_p: float = 1.0
+    dola_alpha: float = 0.0
+    prompt_lookup: bool = False
 
 
 DEFAULT_RAILS: dict[str, RailSpec] = {
     "concise": RailSpec(name="concise", max_new_tokens=24, temperature=0.0, repetition_penalty=1.0),
-    "code": RailSpec(name="code", max_new_tokens=240, temperature=0.0, repetition_penalty=1.0),
-    "direct": RailSpec(name="direct", max_new_tokens=320, temperature=0.0, repetition_penalty=1.08),
-    "deep": RailSpec(name="deep", max_new_tokens=520, temperature=0.0, repetition_penalty=1.08),
-    "chat": RailSpec(name="chat", max_new_tokens=480, temperature=0.42, repetition_penalty=1.08, top_p=0.92),
-    "writing": RailSpec(name="writing", max_new_tokens=640, temperature=0.48, repetition_penalty=1.08, top_p=0.92),
-    "agent": RailSpec(name="agent", max_new_tokens=512, temperature=0.20, repetition_penalty=1.06, top_p=0.90),
+    "code": RailSpec(name="code", max_new_tokens=240, temperature=0.0, repetition_penalty=1.0, prompt_lookup=True),
+    "direct": RailSpec(name="direct", max_new_tokens=320, temperature=0.0, repetition_penalty=1.08, dola_alpha=0.25, prompt_lookup=True),
+    "deep": RailSpec(name="deep", max_new_tokens=520, temperature=0.0, repetition_penalty=1.08, dola_alpha=0.25, prompt_lookup=True),
+    "chat": RailSpec(name="chat", max_new_tokens=480, temperature=0.42, repetition_penalty=1.08, top_p=0.92, dola_alpha=0.20),
+    "writing": RailSpec(name="writing", max_new_tokens=640, temperature=0.48, repetition_penalty=1.08, top_p=0.92, dola_alpha=0.15),
+    "agent": RailSpec(name="agent", max_new_tokens=512, temperature=0.20, repetition_penalty=1.06, top_p=0.90, dola_alpha=0.25),
 }
 
 
@@ -146,6 +148,40 @@ class FatherSonRuntime:
         controller = LiveController.startup()
         controller.word_similarity = ContextualSimilarity(tokenizer, model)
         return cls(model, tokenizer, controller=controller)
+
+    @classmethod
+    def from_ike(
+        cls,
+        model_path: str | Path,
+        *,
+        int8: bool = False,
+        max_seq_len: int = 4096,
+        threads: int = 0,
+        use_prefix_cache: bool = True,
+        with_controller: bool = False,
+    ) -> "FatherSonRuntime":
+        """Load a sovereign `.ike` binary with physical-core CPU thread pinning."""
+        from .training import configure_cpu_threads, resolve_device
+        configure_cpu_threads(threads)
+        try:
+            torch.set_num_interop_threads(1)
+        except RuntimeError:
+            pass
+        device = resolve_device("cpu" if int8 else "auto")
+        model, tokenizer = load_sovereign_lm(str(model_path), device=device)
+        if int8 and device.type == "cpu":
+            model = quantize_int8_cpu(model, inplace=True)
+        if with_controller:
+            rt = cls.live(model, tokenizer)
+            rt.max_seq_len = int(max_seq_len)
+            return rt
+        return cls(
+            model,
+            tokenizer,
+            controller=None,
+            max_seq_len=int(max_seq_len),
+            use_prefix_cache=use_prefix_cache,
+        )
 
     def warm_prefix_cache(self) -> int:
         """Father pre-encodes the shared rail prefix ONCE so every query skips re-prefilling it."""
@@ -371,6 +407,8 @@ class FatherSonRuntime:
             top_p=spec.top_p,
             repetition_penalty=spec.repetition_penalty,
             stop_strings=spec.stop_strings,
+            dola_alpha=getattr(spec, "dola_alpha", 0.0),
+            prompt_lookup=getattr(spec, "prompt_lookup", False),
         )
         stats["kv_reused_tokens"] = reused
         if not header:

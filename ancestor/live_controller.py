@@ -283,6 +283,90 @@ class LiveController(Controller):
                     yield reply
                     return
 
+            # 3b. Deliberative test-time compute (/think <question>) and execution-guided code repair (/code <task>)
+            think_cmd = re.match(r"^/think\s+(.+)$", stripped_in, re.I | re.S)
+            if think_cmd and draft is not None:
+                from .inference_boost import run_deliberation
+                think_q = think_cmd.group(1).strip()
+                think_tokens = 0
+                think_attempts = 0
+                def _think_gen(prompt_text: str) -> str | None:
+                    nonlocal think_tokens, think_attempts
+                    if cancelled():
+                        return None
+                    think_attempts += 1
+                    out = draft(prompt_text)
+                    if out is None:
+                        return None
+                    ans, metrics = out
+                    think_tokens += metrics.get("tokens_generated", 0)
+                    return ans
+                def _emit_think_ev(ev):
+                    sink = getattr(self, "_worker_event_sink", None)
+                    if sink is not None:
+                        try:
+                            sink(ev)
+                        except Exception:
+                            pass
+                mem_ctx = mem_store.format_prompt_context(think_q) if mem_store is not None else ""
+                answer, tmeta = run_deliberation(
+                    think_q, _think_gen, memory_context=mem_ctx, on_event=_emit_think_ev
+                )
+                if mem_store is not None and answer:
+                    mem_store.record_episode(think_q, answer, mode="think")
+                elapsed = max(time.perf_counter() - start, 1e-6)
+                self.ledger.append(dict(
+                    type="CHAT_REVIEW", review="Deliberative think", category="reasoning",
+                    category_family="think", attempts=think_attempts, source_id=None, sources=[],
+                ))
+                stats.update(
+                    category="reasoning", category_family="think",
+                    category_confidence=1.0, response_strategy="test_time_deliberation",
+                    search_count=0, web_lookup=False, review="Deliberative think",
+                    attempts=think_attempts, sources=[], tokens_generated=think_tokens,
+                    worker_events=tmeta.get("events", []),
+                    ttft_ms=round(elapsed * 1000, 2), elapsed_s=elapsed,
+                    tok_per_sec=round(think_tokens / elapsed, 2), stopped_by="deliberation",
+                )
+                yield answer
+                return
+
+            code_cmd = re.match(r"^/code\s+(.+)$", stripped_in, re.I | re.S)
+            if code_cmd and draft is not None:
+                from .inference_boost import verify_and_repair_python
+                code_task = code_cmd.group(1).strip()
+                code_tokens = 0
+                code_attempts = 0
+                def _code_gen(prompt_text: str) -> str | None:
+                    nonlocal code_tokens, code_attempts
+                    if cancelled():
+                        return None
+                    code_attempts += 1
+                    out = draft(prompt_text)
+                    if out is None:
+                        return None
+                    ans, metrics = out
+                    code_tokens += metrics.get("tokens_generated", 0)
+                    return ans
+                initial = _code_gen(f"Write clean, runnable Python code for this task:\n{code_task}") or ""
+                fixed, cmeta = verify_and_repair_python(code_task, initial, _code_gen, max_repairs=1)
+                elapsed = max(time.perf_counter() - start, 1e-6)
+                self.ledger.append(dict(
+                    type="CHAT_REVIEW", review="Verified code", category="coding",
+                    category_family="code", attempts=code_attempts, source_id=None, sources=[],
+                ))
+                stats.update(
+                    category="coding", category_family="code",
+                    category_confidence=1.0, response_strategy="sandbox_code_repair",
+                    search_count=0, web_lookup=False,
+                    review="Verified code (sandbox passed)" if cmeta.get("passed") else "Code drafted",
+                    attempts=code_attempts, sources=[], tokens_generated=code_tokens,
+                    ttft_ms=round(elapsed * 1000, 2), elapsed_s=elapsed,
+                    tok_per_sec=round(code_tokens / elapsed, 2), stopped_by="code_verify",
+                )
+                yield fixed
+                return
+
             # 4. Sandboxed multi-step tool-calling agent loop (/agent <goal>, /task <goal>, or agent mode)
             agent_cmd = re.match(r"^/(?:agent|task)\s+(.+)$", stripped_in, re.I | re.S)
             agent_goal = agent_cmd.group(1).strip() if agent_cmd else (

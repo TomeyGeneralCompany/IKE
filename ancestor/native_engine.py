@@ -421,6 +421,8 @@ class SovereignLM(nn.Module):
         labels: torch.Tensor | None = None,
         kv_cache: StaticKVCache | None = None,
         last_only: bool = False,
+        dola_layer: int | None = None,
+        dola_alpha: float = 0.0,
     ) -> tuple[torch.Tensor, torch.Tensor | None]:
         bsz, seq_len = input_ids.shape
         x = self.model.embed_tokens(input_ids)
@@ -434,8 +436,22 @@ class SovereignLM(nn.Module):
             k_pos = torch.arange(0, total_k, device=x.device).unsqueeze(0)
             attn_mask = (k_pos <= q_pos).unsqueeze(0).unsqueeze(0)
 
+        early_hidden: torch.Tensor | None = None
+        use_dola = (
+            dola_alpha > 0.0
+            and labels is None
+            and len(self.model.layers) >= 4
+        )
+        target_early = (
+            int(dola_layer)
+            if dola_layer is not None
+            else max(1, int(len(self.model.layers) * 0.6) - 1)
+        )
+
         for idx, layer in enumerate(self.model.layers):
             x = layer(x, cos, sin, layer_idx=idx, kv_cache=kv_cache, attn_mask=attn_mask)
+            if use_dola and idx == target_early:
+                early_hidden = x[:, -1:, :] if last_only else x
 
         if kv_cache is not None:
             kv_cache.advance(seq_len)
@@ -445,6 +461,15 @@ class SovereignLM(nn.Module):
 
         x = self.model.norm(x)
         logits = self._project_logits(x)
+
+        if use_dola and early_hidden is not None:
+            early_logits = self._project_logits(self.model.norm(early_hidden))
+            final_f = logits.float()
+            early_f = early_logits.float()
+            probs = torch.softmax(final_f, dim=-1)
+            cutoff = 0.1 * probs.max(dim=-1, keepdim=True).values
+            contrasted = F.log_softmax(final_f, dim=-1) - float(dola_alpha) * F.log_softmax(early_f, dim=-1)
+            logits = torch.where(probs >= cutoff, contrasted, torch.full_like(contrasted, -1e9)).to(logits.dtype)
 
         loss = None
         if labels is not None:
@@ -1512,6 +1537,30 @@ def _sample_next_token(
     return int(torch.multinomial(probs, num_samples=1).item())
 
 
+def find_prompt_lookup_draft(
+    history_ids: list[int],
+    *,
+    max_draft: int = 4,
+    min_ngram: int = 3,
+) -> list[int]:
+    """Find a lossless n-gram continuation draft from earlier prompt/output tokens (PLD)."""
+    n_hist = len(history_ids)
+    if n_hist < min_ngram + 2 or max_draft <= 0:
+        return []
+    for ngram in (min_ngram, max(2, min_ngram - 1)):
+        if n_hist < ngram + 2:
+            continue
+        needle = history_ids[-ngram:]
+        limit = n_hist - ngram - 1
+        for pos in range(limit, -1, -1):
+            if history_ids[pos : pos + ngram] == needle:
+                start = pos + ngram
+                end = min(start + max_draft, n_hist - ngram)
+                if end > start:
+                    return list(history_ids[start:end])
+    return []
+
+
 def stream_generate(
     model: SovereignLM,
     tokenizer: SovereignTokenizer | ByteBPE,
@@ -1523,8 +1572,11 @@ def stream_generate(
     top_p: float = 1.0,
     repetition_penalty: float = 1.12,
     stop_strings: tuple[str, ...] = ("### Instruction:",),
+    dola_alpha: float = 0.0,
+    prompt_lookup: bool = False,
+    lookup_window: int = 4,
 ) -> tuple[Iterator[str], dict]:
-    """Native zero-allocation token streaming with exact TTFT and tok/s telemetry."""
+    """Native zero-allocation token streaming with optional DoLa contrast & lossless Prompt-Lookup decoding."""
     device = model.model.embed_tokens.weight.device
     stats = {
         "tokens_generated": 0,
@@ -1532,6 +1584,7 @@ def stream_generate(
         "elapsed_s": 0.0,
         "tok_per_sec": 0.0,
         "stopped_by": "max_tokens",
+        "speculative_accepted": 0,
     }
 
     def _iter() -> Iterator[str]:
@@ -1549,16 +1602,43 @@ def stream_generate(
         base_vocab_size = tokenizer.base_vocab_size if is_byte_bpe else 0
         eos_id = tokenizer.eos_token_id
         step_inp = torch.empty((1, 1), dtype=torch.long, device=device)
+
+        def _mask_protocol(lg: torch.Tensor) -> None:
+            if is_byte_bpe:
+                lg[..., base_vocab_size:eos_id] = -torch.inf
+                lg[..., eos_id + 1:] = -torch.inf
+
+        def _emit_token(tid: int) -> tuple[str | None, bool]:
+            nonlocal full_text, decoded_so_far
+            generated.append(tid)
+            stats["tokens_generated"] = len(generated)
+            if is_byte_bpe and utf8_decoder is not None and byte_expansions is not None:
+                if 0 <= tid < len(byte_expansions):
+                    full_text += utf8_decoder.decode(byte_expansions[tid], final=False)
+                else:
+                    raise ValueError(f"Invalid or privileged token in ordinary decode: {tid}")
+            else:
+                full_text = tokenizer.decode(generated, skip_special_tokens=True)
+            for s in stop_strings:
+                if s and s in full_text:
+                    clean = full_text.split(s, 1)[0]
+                    delta = clean[len(decoded_so_far):]
+                    decoded_so_far = clean
+                    stats["stopped_by"] = f"stop:{s}"
+                    return (delta or None), True
+            stable = stable_part(full_text, stop_strings)
+            delta = stable[len(decoded_so_far):]
+            decoded_so_far = stable
+            return (delta or None), False
+
+        use_pld = bool(prompt_lookup and temperature <= 0.0 and lookup_window >= 2)
         with torch.inference_mode():
             inp = torch.tensor([prompt_ids], dtype=torch.long, device=device)
-            logits, _ = model(inp, kv_cache=kv_cache, last_only=True)
+            logits, _ = model(inp, kv_cache=kv_cache, last_only=True, dola_alpha=dola_alpha)
             if len(kv_cache.token_ids) + len(prompt_ids) == kv_cache.seq_len:
                 kv_cache.token_ids.extend(prompt_ids)
-            for step_i in range(max_new_tokens):
-                if is_byte_bpe:
-                    # Keep protocol-only rows out of ordinary prose and code.
-                    logits[..., base_vocab_size:eos_id] = -torch.inf
-                    logits[..., eos_id + 1:] = -torch.inf
+            while len(generated) < max_new_tokens:
+                _mask_protocol(logits)
                 next_id = _sample_next_token(
                     logits,
                     generated,
@@ -1566,44 +1646,75 @@ def stream_generate(
                     top_p=top_p,
                     repetition_penalty=repetition_penalty,
                 )
-                if step_i == 0:
+                if not generated:
                     stats["ttft_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
                 if next_id in tokenizer.stop_token_ids:
                     stats["stopped_by"] = "eos"
                     break
-                generated.append(next_id)
-                stats["tokens_generated"] = len(generated)
-                if is_byte_bpe and utf8_decoder is not None and byte_expansions is not None:
-                    # O(1) incremental UTF-8 decode: waits for complete code points before emitting.
-                    if 0 <= next_id < len(byte_expansions):
-                        full_text += utf8_decoder.decode(byte_expansions[next_id], final=False)
-                    else:
-                        raise ValueError(f"Invalid or privileged token in ordinary decode: {next_id}")
-                else:
-                    full_text = tokenizer.decode(generated, skip_special_tokens=True)
-                hit_stop = False
-                for s in stop_strings:
-                    if s and s in full_text:
-                        clean = full_text.split(s, 1)[0]
-                        delta = clean[len(decoded_so_far):]
-                        if delta:
-                            yield delta
-                        decoded_so_far = clean
-                        stats["stopped_by"] = f"stop:{s}"
-                        hit_stop = True
-                        break
-                if hit_stop:
-                    break
-                stable = stable_part(full_text, stop_strings)
-                delta = stable[len(decoded_so_far):]
-                decoded_so_far = stable
+                delta, hit_stop = _emit_token(next_id)
                 if delta:
                     yield delta
-                if step_i + 1 < max_new_tokens:
-                    step_inp[0, 0] = next_id
-                    logits, _ = model(step_inp, kv_cache=kv_cache, last_only=True)
-                    if len(kv_cache.token_ids) + 1 == kv_cache.seq_len:
-                        kv_cache.token_ids.append(next_id)
+                if hit_stop or len(generated) >= max_new_tokens:
+                    break
+
+                # Lossless Prompt-Lookup Speculative Verification (CPU RAM bandwidth multiplier)
+                if use_pld:
+                    remaining = max_new_tokens - len(generated)
+                    max_k = min(int(lookup_window), remaining - 1, max(0, kv_cache.max_seq_len - kv_cache.seq_len - 2))
+                    history_ids = list(kv_cache.token_ids) + [next_id]
+                    draft_ids = find_prompt_lookup_draft(history_ids, max_draft=max_k) if max_k >= 2 else []
+                    if len(draft_ids) >= 2:
+                        verify_seq = [next_id] + draft_ids
+                        base_seq_len = kv_cache.seq_len
+                        batch_inp = torch.tensor([verify_seq], dtype=torch.long, device=device)
+                        batch_logits, _ = model(batch_inp, kv_cache=kv_cache, last_only=False, dola_alpha=dola_alpha)
+                        _mask_protocol(batch_logits)
+                        accepted = 0
+                        next_step_logits: torch.Tensor | None = None
+                        stop_now = False
+                        for j, cand_id in enumerate(draft_ids):
+                            pred_id = _sample_next_token(
+                                batch_logits[:, j : j + 1, :],
+                                generated,
+                                temperature=0.0,
+                                top_p=1.0,
+                                repetition_penalty=repetition_penalty,
+                            )
+                            if pred_id == cand_id:
+                                if pred_id in tokenizer.stop_token_ids:
+                                    stats["stopped_by"] = "eos"
+                                    stop_now = True
+                                    break
+                                d_txt, d_stop = _emit_token(pred_id)
+                                if d_txt:
+                                    yield d_txt
+                                accepted += 1
+                                stats["speculative_accepted"] += 1
+                                if d_stop or len(generated) >= max_new_tokens:
+                                    stop_now = True
+                                    break
+                            else:
+                                keep_len = base_seq_len + 1 + accepted
+                                kv_cache.rewind(keep_len)
+                                if len(kv_cache.token_ids) == base_seq_len:
+                                    kv_cache.token_ids.extend(verify_seq[: 1 + accepted])
+                                next_step_logits = batch_logits[:, j : j + 1, :]
+                                break
+                        if stop_now:
+                            break
+                        if next_step_logits is not None:
+                            logits = next_step_logits
+                            continue
+                        if len(kv_cache.token_ids) == base_seq_len:
+                            kv_cache.token_ids.extend(verify_seq)
+                        logits = batch_logits[:, -1:, :]
+                        continue
+
+                step_inp[0, 0] = next_id
+                logits, _ = model(step_inp, kv_cache=kv_cache, last_only=True, dola_alpha=dola_alpha)
+                if len(kv_cache.token_ids) + 1 == kv_cache.seq_len:
+                    kv_cache.token_ids.append(next_id)
+
         if not stats["stopped_by"].startswith("stop:") and len(full_text) > len(decoded_so_far):
             yield full_text[len(decoded_so_far):]
         elapsed = max(1e-6, time.perf_counter() - t0)

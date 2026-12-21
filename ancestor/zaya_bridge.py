@@ -368,6 +368,8 @@ def _runtime_generate(
             temperature=max(0.0, float(temperature)),
             repetition_penalty=1.06,
             top_p=0.90 if float(temperature) > 0.0 else 1.0,
+            dola_alpha=0.25,
+            prompt_lookup=True,
         )
     except Exception:
         spec = None
@@ -818,12 +820,15 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--port", type=int, default=DEFAULT_BRIDGE_PORT, help=f"Bind port (default {DEFAULT_BRIDGE_PORT})")
     parser.add_argument("--int8", action="store_true", help="Enable dynamic INT8 quantization on CPU")
     parser.add_argument("--max-seq-len", type=int, default=4096, help="Context length (default 4096)")
+    parser.add_argument("--threads", type=int, default=0, help="CPU threads (0 = auto-detect physical cores)")
     args = parser.parse_args(argv)
 
     from .father_son import FatherSonRuntime
 
     model_path = Path(args.model).expanduser().resolve()
-    runtime = FatherSonRuntime.from_ike(str(model_path), int8=args.int8, max_seq_len=args.max_seq_len)
+    runtime = FatherSonRuntime.from_ike(
+        str(model_path), int8=args.int8, max_seq_len=args.max_seq_len, threads=args.threads
+    )
     server = create_bridge_server(
         runtime,
         host=args.host,
