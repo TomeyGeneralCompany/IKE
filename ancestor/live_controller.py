@@ -104,12 +104,30 @@ class LiveController(Controller):
         constitution = Constitution(OWNER_THREE_AXIOMS)
         instance = cls(Corpus(temp.name), ContextBuilder(ByteBPE([]), constitution, 2048),
                        LearningLedger((home or Path.home() / ".ike") / "reviews.jsonl"), constitution)
-        instance.home = home or Path.home() / ".ike"
+        instance.home = Path(home) if home else Path.home() / ".ike"
         instance.online = True
+        instance.epistemic_mode = "balanced"
+        from .animis_memory import AnimisMemory
+        instance.memory = AnimisMemory(instance.home / "animis.db")
+        instance.workspace_dir = instance.home / "workspace"
         instance._temp = temp
         instance.snapshot()
         instance.corpus.db.close()
         return instance
+
+    def toolbox(self):
+        from .agent_loop import WorkspaceToolbox
+        def _lib_search(query: str) -> str:
+            hit = self.search(query)
+            if not hit:
+                return ""
+            key, title, sentence = hit
+            return f"{title} [{key}]: {sentence}"
+        return WorkspaceToolbox(
+            getattr(self, "workspace_dir", Path(getattr(self, "home", Path.home() / ".ike")) / "workspace"),
+            memory=getattr(self, "memory", None),
+            library_search_fn=_lib_search,
+        )
 
     def add_manuscript(self, path):
         from .manuscripts import install
@@ -187,6 +205,137 @@ class LiveController(Controller):
             start = time.perf_counter()
             offline = bool(routing.OFFLINE.match(question))
             raw = routing.OFFLINE.sub("", question, count=1)
+            stripped_in = raw.strip()
+
+            # 1. Explicit epistemic mode control (/mode balanced | chat | audit | agent)
+            mode_cmd = re.match(r"^/mode(?:\s+(\w+))?$", stripped_in, re.I)
+            if mode_cmd:
+                chosen = (mode_cmd.group(1) or "").lower()
+                valid = ("balanced", "chat", "audit", "agent")
+                if not chosen:
+                    cur_mode = getattr(self, "epistemic_mode", "balanced")
+                    reply = (
+                        f"Current IKE mode: {cur_mode}. Available modes: "
+                        "balanced (default), chat (fluid open dialogue), "
+                        "audit (strict source/citation verification), "
+                        "agent (multi-step tool execution)."
+                    )
+                elif chosen in valid:
+                    self.epistemic_mode = chosen
+                    reply = f"Switched IKE mode to '{chosen}'."
+                else:
+                    reply = f"Unknown mode '{chosen}'. Choose one of: {', '.join(valid)}."
+                elapsed = max(time.perf_counter() - start, 1e-6)
+                stats.update(
+                    category="control", category_family="control",
+                    category_confidence=1.0, response_strategy="mode_control",
+                    search_count=0, web_lookup=False, review="Mode control",
+                    attempts=0, sources=[], tokens_generated=0,
+                    ttft_ms=round(elapsed * 1000, 2), elapsed_s=elapsed,
+                    tok_per_sec=0.0, stopped_by="controller",
+                )
+                yield reply
+                return
+
+            # 2. Persistent cross-session memory commands (/remember, /forget, /memory)
+            mem_store = getattr(self, "memory", None)
+            if mem_store is not None:
+                from .animis_memory import handle_memory_command
+                mem_hit = handle_memory_command(stripped_in, mem_store)
+                if mem_hit is not None:
+                    reply, mem_mode = mem_hit
+                    elapsed = max(time.perf_counter() - start, 1e-6)
+                    self.ledger.append(dict(
+                        type="CHAT_REVIEW", review=mem_mode, category="memory",
+                        category_family="memory", attempts=0, source_id=None, sources=[],
+                    ))
+                    stats.update(
+                        category="memory", category_family="memory",
+                        category_confidence=1.0, response_strategy="animis_memory",
+                        search_count=0, web_lookup=False, review=mem_mode,
+                        attempts=0, sources=[], tokens_generated=0,
+                        ttft_ms=round(elapsed * 1000, 2), elapsed_s=elapsed,
+                        tok_per_sec=0.0, stopped_by="controller",
+                    )
+                    yield reply
+                    return
+
+            # 3. Direct deterministic sandbox tools (/calc, /run, /files, /read, /write)
+            if stripped_in.startswith(("/calc", "/run", "/files", "/read", "/write")):
+                from .agent_loop import handle_direct_tool_command
+                tool_hit = handle_direct_tool_command(stripped_in, self.toolbox())
+                if tool_hit is not None:
+                    reply, tool_mode, tool_events = tool_hit
+                    elapsed = max(time.perf_counter() - start, 1e-6)
+                    self.ledger.append(dict(
+                        type="CHAT_REVIEW", review=tool_mode, category="agent_tool",
+                        category_family="agent", attempts=0, source_id=None, sources=[],
+                    ))
+                    stats.update(
+                        category="agent_tool", category_family="agent",
+                        category_confidence=1.0, response_strategy="direct_tool",
+                        search_count=0, web_lookup=False, review=tool_mode,
+                        attempts=0, sources=[], tokens_generated=0,
+                        worker_events=tool_events,
+                        ttft_ms=round(elapsed * 1000, 2), elapsed_s=elapsed,
+                        tok_per_sec=0.0, stopped_by="controller",
+                    )
+                    yield reply
+                    return
+
+            # 4. Sandboxed multi-step tool-calling agent loop (/agent <goal>, /task <goal>, or agent mode)
+            agent_cmd = re.match(r"^/(?:agent|task)\s+(.+)$", stripped_in, re.I | re.S)
+            agent_goal = agent_cmd.group(1).strip() if agent_cmd else (
+                stripped_in if getattr(self, "epistemic_mode", "balanced") == "agent" and not stripped_in.startswith("/") else None
+            )
+            if agent_goal and draft is not None:
+                from .agent_loop import AgentRunner
+                agent_tokens = 0
+                agent_attempts = 0
+                def _agent_gen(prompt_text: str) -> str | None:
+                    nonlocal agent_tokens, agent_attempts
+                    if cancelled():
+                        return None
+                    agent_attempts += 1
+                    out = draft(prompt_text)
+                    if out is None:
+                        return None
+                    ans, metrics = out
+                    agent_tokens += metrics.get("tokens_generated", 0)
+                    return ans
+                def _emit_agent_event(ev):
+                    sink = getattr(self, "_worker_event_sink", None)
+                    if sink is not None:
+                        try:
+                            sink(ev)
+                        except Exception:
+                            pass
+                mem_ctx = mem_store.format_prompt_context(agent_goal) if mem_store is not None else ""
+                runner = AgentRunner(self.toolbox(), max_steps=4, on_event=_emit_agent_event)
+                report = runner.run(agent_goal, _agent_gen, cancelled=cancelled, memory_context=mem_ctx)
+                if cancelled():
+                    return
+                answer = report.answer or "I could not finish the task within the step budget."
+                if mem_store is not None:
+                    mem_store.record_task(agent_goal, "completed" if report.answer else "incomplete", answer)
+                    mem_store.record_episode(agent_goal, answer, mode="agent")
+                elapsed = max(time.perf_counter() - start, 1e-6)
+                self.ledger.append(dict(
+                    type="CHAT_REVIEW", review="Agent loop", category="agent_task",
+                    category_family="agent", attempts=agent_attempts, source_id=None, sources=[],
+                ))
+                stats.update(
+                    category="agent_task", category_family="agent",
+                    category_confidence=1.0, response_strategy="agent_loop",
+                    search_count=0, web_lookup=False, review="Agent loop",
+                    attempts=agent_attempts, sources=[], tokens_generated=agent_tokens,
+                    tool_steps=len(report.steps), worker_events=report.events,
+                    ttft_ms=round(elapsed * 1000, 2), elapsed_s=elapsed,
+                    tok_per_sec=round(agent_tokens / elapsed, 2), stopped_by="controller",
+                )
+                yield answer
+                return
+
             cat = categorize(raw, turns)
             direct = turn_plan.direct_request(cat.payload)
             request = question
@@ -542,12 +691,19 @@ class LiveController(Controller):
                     result = "I couldn't locate a matching passage in the local library. Please supply a source or more specific terms."
                     mode = "No local match"
             prompt = question
+            epistemic = getattr(self, "epistemic_mode", "balanced")
             if evidence:
                 key, title, sentence = evidence
                 prompt = f"Copy this exact passage without commentary.\n{sentence}\nQuestion: {question}"
                 mode = "Exact local excerpt"
-            elif number is None and cat.response_plan.prompt_directive:
-                prompt = f"{question}\n{cat.response_plan.prompt_directive}"
+            else:
+                if number is None and cat.response_plan.prompt_directive:
+                    prompt = f"{question}\n{cat.response_plan.prompt_directive}"
+                mem_store = getattr(self, "memory", None)
+                if mem_store is not None and number is None:
+                    mem_ctx = mem_store.format_prompt_context(question)
+                    if mem_ctx:
+                        prompt = f"{mem_ctx}\n\n{prompt}"
             while not result and draft is not None and attempts < 2:
                 if cancelled():
                     return
@@ -560,10 +716,15 @@ class LiveController(Controller):
                 if cancelled():
                     return
                 if not evidence and number is None and cat.category != "coding_technical" and not re.search(r"\b(code|python|javascript|json|sql)\b", question, re.I):
-                    answer = foundations.review_prose(question, answer, metrics)
-                    if not answer:
-                        prompt = question + "\nAnswer directly from the governing premises. Give one complete sentence."
-                        continue
+                    reviewed_answer = foundations.review_prose(question, answer, metrics)
+                    if not reviewed_answer:
+                        if epistemic == "chat" and answer.strip() and not foundations.THEOLOGY.search(question):
+                            answer = answer.strip()
+                        else:
+                            prompt = question + "\nAnswer directly from the governing premises. Give one complete sentence."
+                            continue
+                    else:
+                        answer = reviewed_answer
                 if evidence:
                     if answer.strip('“”"') == sentence:
                         result = f'“{sentence}”\n{title} [{key}]'
@@ -598,6 +759,9 @@ class LiveController(Controller):
                                         category_family=cat.family, attempts=attempts,
                                         source_id=evidence[0] if evidence else None,
                                         sources=[row.key for row in path]))
+                mem_store = getattr(self, "memory", None)
+                if mem_store is not None and result:
+                    mem_store.record_episode(question, result, mode=mode)
             elapsed = max(time.perf_counter() - start, 1e-6)
             stats.update(category=cat.category, category_family=cat.family,
                          category_confidence=cat.confidence, response_strategy=cat.response_plan.strategy,

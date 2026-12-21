@@ -501,6 +501,7 @@ IKE_STUDIO_HTML = r"""<!DOCTYPE html>
         <button class="nav-btn active" data-tab="chat">Chat Studio</button>
         <button class="nav-btn" data-tab="exam">Capability Exam</button>
         <button class="nav-btn" data-tab="library">Library</button>
+        <button class="nav-btn" data-tab="memory">Memory &amp; Tools</button>
         <button class="nav-btn" data-tab="engine">Model &amp; Engine</button>
       </nav>
 
@@ -550,7 +551,7 @@ IKE_STUDIO_HTML = r"""<!DOCTYPE html>
           </details>
 
           <form class="composer" id="chat-form">
-            <textarea id="prompt-input" placeholder="Ask IKE, /research topic, /pdf https://example.com or /archive topic"></textarea>
+            <textarea id="prompt-input" placeholder="Talk with IKE, /agent <task>, /remember <fact>, /memory, /run <python>, /calc <expr>, or /mode chat"></textarea>
             <div class="composer-bar">
               <div class="quick-prompts">
                 <button class="btn btn-ghost quick-btn" type="button" data-prompt="State the three governing imperatives.">Three Imperatives</button>
@@ -616,6 +617,32 @@ IKE_STUDIO_HTML = r"""<!DOCTYPE html>
             <span class="panel-meta">Pure PyTorch + Python Stdlib</span>
           </div>
           <div id="engine-body"></div>
+        </div>
+      </section>
+      <!-- TAB 5: MEMORY & TOOLS -->
+      <section class="tab-pane" id="tab-memory">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Persistent Memory &amp; Agent Workspace</h2>
+            <span class="panel-meta" id="memory-meta">Local SQLite</span>
+          </div>
+          <div style="padding:14px 18px;display:flex;flex-direction:column;gap:14px;">
+            <form id="memory-form" style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input id="memory-input" type="text" placeholder="Save a standing project fact or preference (e.g. Working on LAST STAND Zero Hour)..." style="flex:1;min-width:240px;padding:9px 12px;border:1px solid var(--border);border-radius:6px;font-size:0.9rem;" />
+              <button class="btn btn-primary" type="submit">Remember</button>
+            </form>
+            <div style="font-size:0.84rem;color:var(--muted);">
+              Chat commands: <code>/remember &lt;fact&gt;</code> &middot; <code>/forget &lt;term&gt;</code> &middot; <code>/memory</code> &middot; <code>/agent &lt;goal&gt;</code> &middot; <code>/run &lt;python&gt;</code> &middot; <code>/calc &lt;expr&gt;</code> &middot; <code>/files</code> &middot; <code>/mode chat|balanced|audit|agent</code>
+            </div>
+            <div>
+              <h3 style="margin:0 0 8px 0;font-size:0.95rem;">Standing Owner Notes</h3>
+              <div id="memory-facts-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+            </div>
+            <div>
+              <h3 style="margin:0 0 8px 0;font-size:0.95rem;">Recent Episodic Sessions</h3>
+              <div id="memory-episodes-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+            </div>
+          </div>
         </div>
       </section>
     </div>
@@ -947,6 +974,60 @@ IKE_STUDIO_HTML = r"""<!DOCTYPE html>
     });
 
     loadInfo();
+    async function loadMemory() {
+      try {
+        const res = await fetch("/api/memory");
+        if (!res.ok) return;
+        const data = await res.json();
+        const meta = document.getElementById("memory-meta");
+        if (meta) meta.textContent = `${data.fact_count || 0} notes · ${data.episode_count || 0} episodes`;
+        const fList = document.getElementById("memory-facts-list");
+        if (fList) {
+          fList.innerHTML = (data.facts && data.facts.length)
+            ? data.facts.map((f) =>
+                `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:#fafbfc;">
+                   <div><span class="mono" style="font-size:0.78rem;color:var(--accent);">#${f.id} [${esc(f.category)}]</span> ${esc(f.content)}</div>
+                   <button class="btn btn-ghost mem-del-btn" type="button" data-id="${f.id}" style="padding:3px 8px;font-size:0.78rem;">Forget</button>
+                 </div>`
+              ).join("")
+            : '<div class="empty-state">No standing notes saved yet. Add one above or use /remember in chat.</div>';
+          fList.querySelectorAll(".mem-del-btn").forEach((b) => {
+            b.addEventListener("click", async () => {
+              await fetch("/api/memory?id=" + encodeURIComponent(b.dataset.id), { method: "DELETE" });
+              loadMemory();
+            });
+          });
+        }
+        const eList = document.getElementById("memory-episodes-list");
+        if (eList) {
+          eList.innerHTML = (data.episodes && data.episodes.length)
+            ? data.episodes.slice(0, 10).map((e) =>
+                `<div style="padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:#fff;font-size:0.86rem;">
+                   <div><strong>Q:</strong> ${esc(e.user_summary)}</div>
+                   <div style="color:var(--muted);margin-top:3px;"><strong>A:</strong> ${esc(e.reply_summary)}</div>
+                 </div>`
+              ).join("")
+            : '<div class="empty-state">No episodic summaries recorded yet.</div>';
+        }
+      } catch {}
+    }
+    const memForm = document.getElementById("memory-form");
+    if (memForm) {
+      memForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const inp = document.getElementById("memory-input");
+        const content = (inp.value || "").trim();
+        if (!content) return;
+        await fetch("/api/memory", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content }),
+        });
+        inp.value = "";
+        loadMemory();
+      });
+    }
+    loadMemory();
     loadExams();
   </script>
 </body>
@@ -965,14 +1046,26 @@ class IkeWebState:
         int8: bool = False,
         artifacts_dir: str | Path | None = None,
         constitution: Constitution | None = None,
+        memory=None,
     ):
         self.runtime = runtime
         self.model_label = model_label
         self.int8 = int8
         self.artifacts_dir = Path(artifacts_dir) if artifacts_dir else None
         self.constitution = constitution or Constitution(OWNER_THREE_AXIOMS)
+        self._memory = memory
         self.lock = threading.Lock()
         self.latest_capability: dict | None = None
+
+    def memory_store(self):
+        if self._memory is not None:
+            return self._memory
+        ctrl = getattr(self.runtime, "controller", None) if self.runtime is not None else None
+        if ctrl is not None and getattr(ctrl, "memory", None) is not None:
+            return ctrl.memory
+        from .animis_memory import AnimisMemory
+        self._memory = AnimisMemory(Path.home() / ".ike" / "animis.db")
+        return self._memory
 
     def info_payload(self) -> dict:
         cfg = None
@@ -1091,6 +1184,9 @@ def make_handler(state: IkeWebState):
             if path == "/api/exams":
                 self._send_json(HTTPStatus.OK, state.exams_payload())
                 return
+            if path == "/api/memory":
+                self._send_json(HTTPStatus.OK, state.memory_store().summary_payload())
+                return
             if path == "/health":
                 self._send_json(HTTPStatus.OK, {"ok": True, "model_loaded": state.runtime is not None})
                 return
@@ -1122,7 +1218,7 @@ def make_handler(state: IkeWebState):
                         self._send_json(HTTPStatus.FORBIDDEN, {"error": "Use the local IKE interface"})
                         return
                 req_rail = body.get("rail")
-                rail = req_rail if isinstance(req_rail, str) and req_rail in {"concise", "code", "direct", "deep", "chat"} else None
+                rail = req_rail if isinstance(req_rail, str) and req_rail in {"concise", "code", "direct", "deep", "chat", "writing", "agent"} else None
                 if not prompt:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Prompt cannot be empty"})
                     return
@@ -1197,6 +1293,30 @@ def make_handler(state: IkeWebState):
                         stream.close()
                 return
 
+            if path == "/api/memory":
+                origin = self.headers.get("Origin")
+                if origin and urlparse(origin).netloc != self.headers.get("Host"):
+                    self._send_json(HTTPStatus.FORBIDDEN, {"error": "Use the local IKE interface"})
+                    return
+                try:
+                    length = int(self.headers.get("Content-Length", "0"))
+                except ValueError:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid Content-Length"})
+                    return
+                raw = self.rfile.read(max(0, min(length, 64 * 1024)))
+                try:
+                    body = json.loads(raw.decode("utf-8"))
+                except Exception:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid JSON body"})
+                    return
+                content = str((body or {}).get("content", "")).strip()
+                category = (body or {}).get("category")
+                if not content:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Memory content cannot be empty"})
+                    return
+                fact = state.memory_store().remember(content, category=str(category) if category else None)
+                self._send_json(HTTPStatus.OK, {"ok": True, "fact": fact.to_dict()})
+                return
             if path == "/api/exam/run":
                 if state.runtime is None:
                     self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "No .ike model loaded"})
@@ -1213,6 +1333,20 @@ def make_handler(state: IkeWebState):
                 self._send_json(HTTPStatus.OK, state.exams_payload())
                 return
 
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
+
+        def do_DELETE(self):
+            parsed = urlparse(self.path)
+            if parsed.path == "/api/memory":
+                origin = self.headers.get("Origin")
+                if origin and urlparse(origin).netloc != self.headers.get("Host"):
+                    self._send_json(HTTPStatus.FORBIDDEN, {"error": "Use the local IKE interface"})
+                    return
+                qs = parse_qs(parsed.query)
+                target = (qs.get("id") or qs.get("q") or [""])[0].strip()
+                removed = state.memory_store().forget(target) if target else 0
+                self._send_json(HTTPStatus.OK, {"ok": True, "removed": removed})
+                return
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
 
     return IkeRequestHandler

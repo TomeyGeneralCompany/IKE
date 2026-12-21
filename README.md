@@ -353,3 +353,21 @@ does not by itself certify that its content has been learned.
 The course file is not permission to alter foundational axioms, source
 definitions, or neural architecture. Changes to the course/exam files are
 included in the checkpoint's source identity and block silent resume.
+
+## Silica Animis Runtime (CPU-Friendly Memory, Modes & Sandboxed Tools)
+
+IKE now includes zero-GPU runtime upgrades that expand conversational continuity and real task execution while preserving existing `.ike` v2 weights and immutable constitutional axioms:
+
+- **Persistent cross-session memory (`~/.ike/animis.db`)**:
+  - `/remember <fact>` (or `remember that ...`) saves standing owner/project context across sessions.
+  - `/memory [topic]` recalls saved notes and recent episodic summaries; `/forget <id|term>` removes them.
+  - Relevant standing notes are automatically injected into prompts (`Standing owner notes:`) without touching `constitution.axioms`.
+- **Epistemic modes (`/mode`)**:
+  - `/mode balanced` (default): conversational flow with source grounding.
+  - `/mode chat`: fluid open-ended dialogue and drafting (keeps all axioms intact).
+  - `/mode audit`: strict citation and source-verification discipline.
+  - `/mode agent`: routes turns through the bounded multi-step tool loop.
+- **Sandboxed local tools & multi-step `/agent` loop (jailed to `~/.ike/workspace`)**:
+  - Direct commands: `/calc <expr>`, `/run <python>`, `/files`, `/read <file>`, `/write <file> :: <content>`.
+  - Multi-step tasks: `/agent <goal>` (or `/task <goal>`) lets IKE iteratively call tools (`calc`, `python_run`, `list_files`, `read_file`, `search_files`, `write_note`, `library_search`, `memory_recall`, `memory_save`) with live step events streamed to the UI.
+- **Wider context & rails**: Default context window expanded to `4096` tokens with automatic rolling recap for dropped earlier turns, plus dedicated `writing` and `agent` response rails and a **Memory & Tools** tab in the local Web UI (`/api/memory`).

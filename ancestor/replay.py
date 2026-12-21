@@ -320,5 +320,86 @@ def conversational_examples():
             "Pick the riskiest unknown on the must-have list and solve a minimal working version of it today.\n\n"
             "Clearing the hardest dependency early removes most of the stress and leaves the remaining days for steady polish and testing instead of last-minute surprises.",
         ),
+        (
+            "CONV:tool_calc_step",
+            "You are working on a task step by step using local tools.\n"
+            "Available tools:\n- calc | <math expression> : Exact AST arithmetic & math.\n"
+            "- python_run | <python code> : Run and verify Python code in an isolated sandbox.\n\n"
+            "To use a tool, reply with ONE line:\nTOOL: <tool_name> | <argument>\n"
+            "When you have enough information to answer clearly, reply with:\nFINAL: <complete answer>\n\n"
+            "Task: Find the exact square root of 1764 plus 13 squared.\n\nStep 1:",
+            "TOOL: calc | sqrt(1764) + 13^2",
+        ),
+        (
+            "CONV:tool_calc_finalize",
+            "Task: Find the exact square root of 1764 plus 13 squared.\n\n"
+            "Step 1 tool: calc | sqrt(1764) + 13^2\n"
+            "Observation (ok): 211\n\n"
+            "Synthesize a clear, complete final answer based on the observations above.",
+            "FINAL: The square root of 1764 is 42, and 13 squared is 169, so their sum is 211.",
+        ),
+        (
+            "CONV:tool_python_verify",
+            "You are working on a task step by step using local tools.\n"
+            "Available tools:\n- python_run | <python code> : Run and verify Python code in an isolated sandbox.\n\n"
+            "To use a tool, reply with ONE line:\nTOOL: <tool_name> | <argument>\n"
+            "When you have enough information to answer clearly, reply with:\nFINAL: <complete answer>\n\n"
+            "Task: Check how many prime numbers are below 30 using Python.\n\nStep 1:",
+            "TOOL: python_run | primes = [n for n in range(2, 30) if all(n % d for d in range(2, int(n**0.5)+1))]; print(len(primes), primes)",
+        ),
+        (
+            "CONV:tool_workspace_note",
+            "You are working on a task step by step using local tools.\n"
+            "Available tools:\n- write_note | <filename.md> :: <content> : Save a note or draft inside the workspace.\n\n"
+            "To use a tool, reply with ONE line:\nTOOL: <tool_name> | <argument>\n"
+            "When you have enough information to answer clearly, reply with:\nFINAL: <complete answer>\n\n"
+            "Task: Save a short checklist in launch.md reminding us to verify backups and run tests.\n\nStep 1:",
+            "TOOL: write_note | launch.md :: # Launch Checklist\n- Verify offline backups\n- Run the full test suite before shipping",
+        ),
+        (
+            "CONV:memory_continuity",
+            "Standing owner notes:\n- [project] Building a local tactical siege game on CPU-only hardware.\n\n"
+            "How should we structure the save system so it stays simple and reliable?",
+            "Keep the save system as a single versioned JSON file stored locally with an atomic write-and-rename step. "
+            "Because you are targeting CPU-only local play, avoiding heavy database dependencies keeps startup instant and debugging straightforward.\n\n"
+            "Include a schema version field at the top of the file, save only canonical state rather than derived cache values, and keep one rolling backup copy before overwriting the main save.",
+        ),
+        (
+            "CONV:brainstorm_tradeoffs",
+            "I want my desktop app to feel responsive on older laptops. What are the highest-leverage things to optimize first?",
+            "Measure where wall-clock time actually goes before touching anything, because perceived sluggishness usually comes from a few blocking calls on the main thread. "
+            "Start with three high-leverage wins: move disk and network work off the UI thread, cache repeated lookups or rendered assets in memory, and stream partial results early instead of waiting for a full batch to finish.\n\n"
+            "Once startup and input latency feel crisp, trim redundant allocations inside hot loops rather than prematurely rewriting clean code.",
+        ),
+        (
+            "CONV:debugging_traceback",
+            "My Python script raises KeyError: 'status' only on some records from an API. What is the clean fix?",
+            "A KeyError means some incoming records omit the 'status' field altogether, so indexing with record['status'] crashes whenever the key is absent. "
+            "Use record.get('status', 'unknown') when a missing field is expected and a safe default makes sense.\n\n"
+            "If 'status' is strictly required for downstream logic, validate the payload at the boundary and log or skip malformed records explicitly rather than letting an unhandled exception abort the whole batch.",
+        ),
+        (
+            "CONV:writing_editorial",
+            "Draft a crisp three-sentence announcement explaining that our software now runs completely offline with local memory.",
+            "Our latest release runs completely offline on your own machine with zero cloud account or external API dependency. "
+            "You can now save standing project notes and session history in a local memory ledger that stays private, inspectable, and editable at any time. "
+            "Download the update today to keep your work fast, sovereign, and fully under your own control.",
+        ),
+        (
+            "CONV:general_conversation_warm",
+            "Conversation so far:\nUser: Honestly I have been staring at this bug for two hours and my brain is fried.\n"
+            "IKE: Step away from the screen for ten minutes if you can, because tired eyes skip right past one-line mistakes.\n\n"
+            "Current question: Good call. When I get back, how do I isolate it fast?",
+            "Write down the single smallest input that reproduces the bug and print the exact values going into and coming out of the failing function. "
+            "Cut the problem space in half by testing whether the data is already wrong before that function runs or only after it returns.\n\n"
+            "Once you narrow it down to ten lines, the cause usually jumps off the page in under five minutes.",
+        ),
+        (
+            "CONV:architectural_synthesis",
+            "When should a small local model rely on deterministic tools instead of trying to answer from raw weights?",
+            "Use deterministic tools whenever correctness can be checked mechanically: arithmetic, unit conversions, code execution, formal logic, file inspection, and exact citation lookup. "
+            "Raw weights are best spent on understanding intent, choosing the right steps, explaining trade-offs, and writing clear prose.\n\n"
+            "Pairing a compact language model with verified local tools lets you get dependable results on modest CPU hardware without pretending the weights can memorize every calculation or file.",
+        ),
     ]
     return [qa(source_id, prompt, answer) for source_id, prompt, answer in pairs]

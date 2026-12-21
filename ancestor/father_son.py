@@ -41,10 +41,12 @@ class RailSpec:
 
 DEFAULT_RAILS: dict[str, RailSpec] = {
     "concise": RailSpec(name="concise", max_new_tokens=24, temperature=0.0, repetition_penalty=1.0),
-    "code": RailSpec(name="code", max_new_tokens=180, temperature=0.0, repetition_penalty=1.0),
-    "direct": RailSpec(name="direct", max_new_tokens=280, temperature=0.0, repetition_penalty=1.08),
-    "deep": RailSpec(name="deep", max_new_tokens=480, temperature=0.0, repetition_penalty=1.08),
-    "chat": RailSpec(name="chat", max_new_tokens=360, temperature=0.35, repetition_penalty=1.08, top_p=0.90),
+    "code": RailSpec(name="code", max_new_tokens=240, temperature=0.0, repetition_penalty=1.0),
+    "direct": RailSpec(name="direct", max_new_tokens=320, temperature=0.0, repetition_penalty=1.08),
+    "deep": RailSpec(name="deep", max_new_tokens=520, temperature=0.0, repetition_penalty=1.08),
+    "chat": RailSpec(name="chat", max_new_tokens=480, temperature=0.42, repetition_penalty=1.08, top_p=0.92),
+    "writing": RailSpec(name="writing", max_new_tokens=640, temperature=0.48, repetition_penalty=1.08, top_p=0.92),
+    "agent": RailSpec(name="agent", max_new_tokens=512, temperature=0.20, repetition_penalty=1.06, top_p=0.90),
 }
 
 
@@ -62,7 +64,7 @@ class SonResponse:
 
 
 def conversation_prompt(runtime, question: str, turns, mode=None):
-    """Fit complete exchanges within the model context, reserving the response budget."""
+    """Fit complete exchanges within the model context with rolling recap for older turns."""
     spec = runtime.select_rail(question, mode)
     limit = runtime.max_seq_len - runtime._prefix_tokens
 
@@ -73,12 +75,22 @@ def conversation_prompt(runtime, question: str, turns, mode=None):
         raise ValueError("Question exceeds the model context. Shorten it and try again.")
     prompt = question
     previous = ""
+    included = 0
     for user, reply in reversed(turns):
         previous = f"User: {user}\nIKE: {reply}\n" + previous
         candidate = f"Conversation so far:\n{previous}\nCurrent question: {question}"
         if size(candidate) + spec.max_new_tokens > limit:
             break
         prompt = candidate
+        included += 1
+    dropped = list(turns[:-included]) if included and included < len(turns) else []
+    if dropped:
+        snippets = [u.strip().splitlines()[0][:64] for u, _ in dropped[-4:] if u.strip()]
+        if snippets:
+            recap = "Earlier topics discussed: " + "; ".join(snippets) + "\n"
+            candidate = recap + prompt
+            if size(candidate) + spec.max_new_tokens <= limit:
+                prompt = candidate
     return prompt, spec
 
 
@@ -106,7 +118,7 @@ class FatherSonRuntime:
         tokenizer: FastTokenizer,
         *,
         controller=None,
-        max_seq_len: int = 2048,
+        max_seq_len: int = 4096,
         use_prefix_cache: bool = True,
     ):
         self.model = model
@@ -168,6 +180,13 @@ class FatherSonRuntime:
             return DEFAULT_RAILS["concise"]
         if requested_python_header(instruction) or "write a python" in low or "return only the python code" in low:
             return DEFAULT_RAILS["code"]
+        if "you are working on a task step by step using local tools." in low:
+            return DEFAULT_RAILS["agent"]
+        if not requested_sentences(task_low) and re.match(
+            r"^(?:please\s+)?(?:draft|compose|brainstorm|outline|write\s+(?:a\s+)?(?:letter|essay|story|scene|plan|proposal|speech|chapter|email|post)\b)",
+            task_low,
+        ):
+            return DEFAULT_RAILS["writing"]
         if "continue and develop the argument" in low or (
             not requested_sentences(task_low)
             and re.match(
