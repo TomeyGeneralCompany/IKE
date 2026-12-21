@@ -162,6 +162,16 @@ def validate_json_schema(value: Any, schema: dict[str, Any] | None) -> bool:
     return True
 
 
+def _read_fact_text_key(schema: dict[str, Any] | None) -> str:
+    if isinstance(schema, dict):
+        props = ((((schema.get("properties") or {}).get("facts") or {}).get("items") or {}).get("properties") or {})
+        if "fact" in props:
+            return "fact"
+        if "statement" in props:
+            return "statement"
+    return "fact"
+
+
 def _is_read_facts_schema(schema: dict[str, Any] | None) -> bool:
     if not isinstance(schema, dict):
         return False
@@ -172,14 +182,14 @@ def _is_read_facts_schema(schema: dict[str, Any] | None) -> bool:
     if not isinstance(facts_schema, dict) or facts_schema.get("type") != "array":
         return False
     item_props = (facts_schema.get("items") or {}).get("properties") or {}
-    return "quote" in item_props and "statement" in item_props
+    return "quote" in item_props and ("fact" in item_props or "statement" in item_props)
 
 
 def _extract_source_chunk(user_text: str) -> str:
     """Locate the raw source chunk inside a ZAYA READ-stage user prompt."""
     # Common ZAYA markers: "Source chunk:" / "SOURCE CHUNK" / fenced block / full user_text
     for pat in (
-        r"(?:source\s+chunk|chunk\s+text|source\s+excerpt|excerpt)\s*[:\n]+(.+)$",
+        r"(?:source\s+chunk(?:\s+\d+/\d+)?|chunk\s+text|source\s+excerpt|excerpt)\s*[:\n]+(.+)$",
         r"```(?:text|markdown|html)?\n(.+?)```",
     ):
         m = re.search(pat, user_text, re.I | re.S)
@@ -188,7 +198,13 @@ def _extract_source_chunk(user_text: str) -> str:
     return user_text.strip()
 
 
-def _salient_verbatim_quotes(source_chunk: str, query_hint: str, *, max_facts: int = 3) -> list[dict[str, str]]:
+def _salient_verbatim_quotes(
+    source_chunk: str,
+    query_hint: str,
+    *,
+    max_facts: int = 3,
+    text_key: str = "fact",
+) -> list[dict[str, str]]:
     """Deterministically extract exact verbatim sentences from `source_chunk`."""
     if not source_chunk or len(source_chunk.strip()) < 15:
         return []
@@ -218,7 +234,7 @@ def _salient_verbatim_quotes(source_chunk: str, query_hint: str, *, max_facts: i
     for _, quote in candidates[:max_facts]:
         facts.append({
             "quote": quote,
-            "statement": quote,
+            text_key: quote,
         })
     return facts
 
@@ -251,21 +267,32 @@ def _coerce_value_for_schema(raw_text: str, schema: dict[str, Any]) -> Any:
         return float(m.group(0)) if m else 0.0
     if kind == "array":
         item_schema = schema.get("items") if isinstance(schema.get("items"), dict) else {"type": "string"}
-        # Try JSON list first
+        allowed_enum = item_schema.get("enum") if isinstance(item_schema.get("enum"), list) else None
+        min_items = int(schema.get("minItems") or 0)
+        max_items = schema.get("maxItems")
+        items: list[Any] = []
         try:
             parsed = json.loads(cleaned)
             if isinstance(parsed, list):
-                return parsed
+                items = parsed
         except ValueError:
             pass
-        if item_schema.get("type") == "string":
+        if not items and allowed_enum:
+            items = [opt for opt in allowed_enum if str(opt) in cleaned]
+        elif not items and item_schema.get("type") == "string":
             items = [re.sub(r"^[-*\d.)\s]+", "", ln).strip() for ln in cleaned.splitlines() if ln.strip()]
             items = [it for it in items if it]
-            max_items = schema.get("maxItems")
-            if isinstance(max_items, int):
-                items = items[:max_items]
-            return items
-        return []
+        if allowed_enum is not None:
+            items = [it for it in items if it in allowed_enum]
+            if len(items) < min_items:
+                for opt in allowed_enum:
+                    if opt not in items:
+                        items.append(opt)
+                    if len(items) >= min_items:
+                        break
+        if isinstance(max_items, int):
+            items = items[:max_items]
+        return items
     if kind == "object":
         obj = extract_json_object(cleaned)
         return obj if isinstance(obj, dict) else {}
@@ -410,17 +437,18 @@ def generate_structured_json(
             if isinstance(f_max, int) and f_max > 0:
                 max_facts = f_max
 
+        text_key = _read_fact_text_key(schema)
         verified_facts: list[dict[str, str]] = []
         if isinstance(parsed, dict) and isinstance(parsed.get("facts"), list):
             for item in parsed["facts"]:
                 if not isinstance(item, dict):
                     continue
                 q = str(item.get("quote") or "").strip()
-                s = str(item.get("statement") or "").strip()
+                s = str(item.get(text_key) or item.get("fact") or item.get("statement") or "").strip()
                 if q and q in source_chunk and s:
-                    verified_facts.append({"quote": q, "statement": s})
+                    verified_facts.append({"quote": q, text_key: s})
                 elif q and q in user and s:
-                    verified_facts.append({"quote": q, "statement": s})
+                    verified_facts.append({"quote": q, text_key: s})
                 if len(verified_facts) >= max_facts:
                     break
 
@@ -433,7 +461,9 @@ def generate_structured_json(
         if parsed is None or not validate_json_schema(parsed, schema) or (
             isinstance(parsed.get("facts"), list) and len(parsed["facts"]) > 0 and not verified_facts
         ):
-            fallback_facts = _salient_verbatim_quotes(source_chunk, system, max_facts=min(max_facts, 3))
+            fallback_facts = _salient_verbatim_quotes(
+                source_chunk, system, max_facts=min(max_facts, 3), text_key=text_key
+            )
             candidate = {"facts": fallback_facts}
             if validate_json_schema(candidate, schema):
                 return candidate, total_tokens
