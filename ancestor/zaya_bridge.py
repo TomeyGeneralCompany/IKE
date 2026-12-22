@@ -628,6 +628,11 @@ def handle_ollama_chat(
     fmt = payload.get("format")
 
     system, user = messages_to_system_and_user(messages)
+    sym_brain = getattr(runtime, "symbolic_brain", None)
+    if sym_brain is not None and "read stage:" not in system.lower() and "read stage:" not in user.lower():
+        sym_ctx = sym_brain.format_prompt_grounding(user) if user else ""
+        if sym_ctx:
+            system = f"{sym_ctx}\n\n{system}".strip()
     if fmt == "json" or isinstance(fmt, dict):
         obj, eval_count = generate_structured_json(
             runtime,
@@ -831,6 +836,9 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--threads", type=int, default=0, help="CPU threads (0 = auto-detect physical cores)")
     parser.add_argument("--control-vector", default=None, help="Optional GGUF control vector path (.gguf backend)")
     parser.add_argument("--control-scale", type=float, default=1.0, help="Control vector strength multiplier")
+    parser.add_argument("--knn-store", default=None, help="Optional .iknn Hopfield/kNN token datastore path")
+    parser.add_argument("--knn-lambda", type=float, default=0.35, help="kNN-LM blending weight (default 0.35)")
+    parser.add_argument("--knowledge-db", default=None, help="Optional SQLite SymbolicBrain knowledge graph path")
     args = parser.parse_args(argv)
 
     model_path = Path(args.model).expanduser().resolve()
@@ -847,10 +855,18 @@ def main(argv: list[str] | None = None) -> None:
     else:
         from .father_son import FatherSonRuntime
         runtime = FatherSonRuntime.from_ike(
-            str(model_path), int8=args.int8, max_seq_len=args.max_seq_len, threads=args.threads
+            str(model_path),
+            int8=args.int8,
+            max_seq_len=args.max_seq_len,
+            threads=args.threads,
+            knn_store_path=args.knn_store,
+            knn_lambda=args.knn_lambda,
         )
         engine_note = f"ike/int8={args.int8}"
 
+    if args.knowledge_db:
+        from .neuro_symbolic import SymbolicBrain
+        runtime.symbolic_brain = SymbolicBrain(Path(args.knowledge_db).expanduser().resolve())
     server = create_bridge_server(
         runtime,
         host=args.host,

@@ -122,12 +122,16 @@ class FatherSonRuntime:
         controller=None,
         max_seq_len: int = 4096,
         use_prefix_cache: bool = True,
+        knn_store=None,
+        knn_lambda: float = 0.35,
     ):
         self.model = model
         self.tokenizer = tokenizer
         self.controller = controller
         self.max_seq_len = int(max_seq_len)
         self.use_prefix_cache = bool(use_prefix_cache)
+        self.knn_store = knn_store
+        self.knn_lambda = float(knn_lambda)
         self._kv_cache: StaticKVCache = model.make_kv_cache(max_seq_len=self.max_seq_len)
         self._prefix_tokens: int = 0
         self.instruction_prefix = INSTRUCTION_PREFIX
@@ -159,6 +163,8 @@ class FatherSonRuntime:
         threads: int = 0,
         use_prefix_cache: bool = True,
         with_controller: bool = False,
+        knn_store_path: str | Path | None = None,
+        knn_lambda: float = 0.35,
     ) -> "FatherSonRuntime":
         """Load a sovereign `.ike` binary with physical-core CPU thread pinning."""
         from .training import configure_cpu_threads, resolve_device
@@ -171,9 +177,17 @@ class FatherSonRuntime:
         model, tokenizer = load_sovereign_lm(str(model_path), device=device)
         if int8 and device.type == "cpu":
             model = quantize_int8_cpu(model, inplace=True)
+        knn_store = None
+        if knn_store_path:
+            kp = Path(knn_store_path).expanduser().resolve()
+            if kp.is_file():
+                from .knn_memory import HopfieldKNNDatastore
+                knn_store = HopfieldKNNDatastore.load(kp)
         if with_controller:
             rt = cls.live(model, tokenizer)
             rt.max_seq_len = int(max_seq_len)
+            rt.knn_store = knn_store
+            rt.knn_lambda = float(knn_lambda)
             return rt
         return cls(
             model,
@@ -181,6 +195,8 @@ class FatherSonRuntime:
             controller=None,
             max_seq_len=int(max_seq_len),
             use_prefix_cache=use_prefix_cache,
+            knn_store=knn_store,
+            knn_lambda=knn_lambda,
         )
 
     def warm_prefix_cache(self) -> int:
@@ -409,6 +425,8 @@ class FatherSonRuntime:
             stop_strings=spec.stop_strings,
             dola_alpha=getattr(spec, "dola_alpha", 0.0),
             prompt_lookup=getattr(spec, "prompt_lookup", False),
+            knn_store=getattr(self, "knn_store", None),
+            knn_lambda=getattr(self, "knn_lambda", 0.35),
         )
         stats["kv_reused_tokens"] = reused
         if not header:

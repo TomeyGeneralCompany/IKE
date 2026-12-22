@@ -460,6 +460,8 @@ class SovereignLM(nn.Module):
             x = x[:, -1:, :]
 
         x = self.model.norm(x)
+        if labels is None:
+            self._last_hidden = x[:, -1:, :].detach()
         logits = self._project_logits(x)
 
         if use_dola and early_hidden is not None:
@@ -1575,6 +1577,8 @@ def stream_generate(
     dola_alpha: float = 0.0,
     prompt_lookup: bool = False,
     lookup_window: int = 4,
+    knn_store=None,
+    knn_lambda: float = 0.35,
 ) -> tuple[Iterator[str], dict]:
     """Native zero-allocation token streaming with optional DoLa contrast & lossless Prompt-Lookup decoding."""
     device = model.model.embed_tokens.weight.device
@@ -1585,6 +1589,7 @@ def stream_generate(
         "tok_per_sec": 0.0,
         "stopped_by": "max_tokens",
         "speculative_accepted": 0,
+        "knn_hits": 0,
     }
 
     def _iter() -> Iterator[str]:
@@ -1631,13 +1636,17 @@ def stream_generate(
             decoded_so_far = stable
             return (delta or None), False
 
-        use_pld = bool(prompt_lookup and temperature <= 0.0 and lookup_window >= 2)
+        use_pld = bool(prompt_lookup and temperature <= 0.0 and lookup_window >= 2 and knn_store is None)
         with torch.inference_mode():
             inp = torch.tensor([prompt_ids], dtype=torch.long, device=device)
             logits, _ = model(inp, kv_cache=kv_cache, last_only=True, dola_alpha=dola_alpha)
             if len(kv_cache.token_ids) + len(prompt_ids) == kv_cache.seq_len:
                 kv_cache.token_ids.extend(prompt_ids)
             while len(generated) < max_new_tokens:
+                if knn_store is not None and getattr(model, "_last_hidden", None) is not None and knn_lambda > 0.0:
+                    logits, _knn_hit = knn_store.blend_torch_logits(logits, model._last_hidden, lam=knn_lambda)
+                    if _knn_hit:
+                        stats["knn_hits"] += 1
                 _mask_protocol(logits)
                 next_id = _sample_next_token(
                     logits,

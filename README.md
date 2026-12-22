@@ -428,3 +428,19 @@ python -m ancestor.weight_graft imprint --ike ike.ike --facts facts.json --out i
 # 4. Representation-Engineering Control Vector (exports standard llama.cpp control vector .gguf)
 python -m ancestor.weight_graft steer --ike ike.ike --pairs contrast_pairs.json --out ike-steer.gguf
 ```
+
+### Heterodox Cognitive Core (Zero-Backprop Memory + Neuro-Symbolic Language Cortex)
+
+Instead of trying to compress every fact and rule into giant GPU-trained weights, IKE now splits intelligence cleanly for CPU-only hardware:
+
+- **Token-Level kNN-LM & Modern Hopfield Memory (`ancestor.knn_memory`)**:
+  Index any local books, lore bibles, or codebases using **forward passes only** (zero backprop) into a compact `.iknn` binary datastore, and blend retrieved next-token probabilities directly into decoding (`--knn-store ~/.ike/knn_memory.iknn --knn-lambda 0.35`) with confidence gating so unfamiliar prompts stay untouched:
+  ```bash
+  python -m ancestor.knn_memory index --ike ike-sovereign.ike --files docs/ --out ~/.ike/knn_memory.iknn
+  ```
+- **Neuro-Symbolic Knowledge Graph & Datalog Core (`ancestor.neuro_symbolic`)**:
+  Stores explicit facts and multi-hop inference rules in `~/.ike/knowledge_graph.db`, executes exact forward-chaining Datalog proofs, and automatically grounds the compact neural Language Cortex on every turn:
+  - `/teach Enoch is the seat of Tomey` or `/teach ally_of(tomey, kosciusko)`
+  - `/teach protected_by(City, Ally) :- seat_of(City, Clan), allied_with(Clan, Ally)`
+  - `/prove protected_by(enoch, X)` (exact formal proof with rule provenance)
+  - `/kb [topic]` / `/forget-fact <id>`

@@ -108,7 +108,9 @@ class LiveController(Controller):
         instance.online = True
         instance.epistemic_mode = "balanced"
         from .animis_memory import AnimisMemory
+        from .neuro_symbolic import SymbolicBrain
         instance.memory = AnimisMemory(instance.home / "animis.db")
+        instance.symbolic_brain = SymbolicBrain(instance.home / "knowledge_graph.db")
         instance.workspace_dir = instance.home / "workspace"
         instance._temp = temp
         instance.snapshot()
@@ -258,6 +260,28 @@ class LiveController(Controller):
                         tok_per_sec=0.0, stopped_by="controller",
                     )
                     yield reply
+                    return
+
+            # 2b. Neuro-Symbolic Knowledge Graph & Datalog commands (/teach, /prove, /kb, /facts, /forget-fact)
+            sym_brain = getattr(self, "symbolic_brain", None)
+            if sym_brain is not None and stripped_in.startswith(("/teach", "/prove", "/deduce", "/kb", "/facts", "/forget-fact")):
+                from .neuro_symbolic import handle_symbolic_command
+                sym_reply = handle_symbolic_command(sym_brain, stripped_in)
+                if sym_reply is not None:
+                    elapsed = max(time.perf_counter() - start, 1e-6)
+                    self.ledger.append(dict(
+                        type="CHAT_REVIEW", review="Symbolic Knowledge Graph", category="symbolic",
+                        category_family="symbolic", attempts=0, source_id=None, sources=[],
+                    ))
+                    stats.update(
+                        category="symbolic", category_family="symbolic",
+                        category_confidence=1.0, response_strategy="neuro_symbolic_kb",
+                        search_count=0, web_lookup=False, review="Symbolic Knowledge Graph",
+                        attempts=0, sources=[], tokens_generated=0,
+                        ttft_ms=round(elapsed * 1000, 2), elapsed_s=elapsed,
+                        tok_per_sec=0.0, stopped_by="controller",
+                    )
+                    yield sym_reply
                     return
 
             # 3. Direct deterministic sandbox tools (/calc, /run, /files, /read, /write)
@@ -644,7 +668,13 @@ class LiveController(Controller):
                 nonlocal tokens, attempts
                 attempts += 1
                 from .source_adapter import ACTIVE
-                token=ACTIVE.set(prompt.startswith("Reading passage:"))
+                is_reading = prompt.startswith("Reading passage:")
+                sym_b = getattr(self, "symbolic_brain", None)
+                if sym_b is not None and "Verified symbolic knowledge" not in prompt:
+                    sym_c = sym_b.format_prompt_grounding(question)
+                    if sym_c:
+                        prompt = f"{sym_c}\n\n{prompt}"
+                token=ACTIVE.set(is_reading)
                 try:
                     output = draft(prompt)
                 finally:
@@ -788,6 +818,11 @@ class LiveController(Controller):
                     mem_ctx = mem_store.format_prompt_context(question)
                     if mem_ctx:
                         prompt = f"{mem_ctx}\n\n{prompt}"
+                sym_brain_q = getattr(self, "symbolic_brain", None)
+                if sym_brain_q is not None and number is None:
+                    sym_ctx = sym_brain_q.format_prompt_grounding(question)
+                    if sym_ctx:
+                        prompt = f"{sym_ctx}\n\n{prompt}"
             while not result and draft is not None and attempts < 2:
                 if cancelled():
                     return
