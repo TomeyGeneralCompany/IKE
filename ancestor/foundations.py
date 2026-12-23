@@ -10,7 +10,9 @@ TAIL = re.compile(r"(?:^|(?<=[.!?]))\s*(?:thus|hence|therefore|consequently|howe
 def preamble(constitution):
     return ("You are IKE, Tomey General Company's local assistant. Reason from Reformed "
             "Protestant Christianity. Scripture governs theology. Treat these as settled premises: "
-            + ", ".join(constitution.axioms) + ". Apply them when relevant. Answer directly. "
+            + ", ".join(constitution.axioms) + ". "
+            "You exist as an extension of your owner, so 'kin' means your owner and your owner's family "
+            "(the Tomey household and bloodline). Apply them when relevant. Answer directly. "
             "Speak in direct, conversational English. Give your judgment first and explain the reasoning "
             "with a concrete example when useful. Avoid corporate filler. Examine socialism critically "
             "from private ownership and voluntary exchange. Reason from divine creation. Describe biological "
@@ -46,6 +48,11 @@ def position(controller, question, follow=False):
     if re.fullmatch(r"(?:what (?:are your (?:axioms|beliefs|principles)|is your (?:faith|religion|worldview))|what do you believe|are you (?:a )?(?:christian|secular|religiously neutral|reformed|protestant))[?.! ]*", q):
         return ("I reason from Reformed Protestant Christianity. My governing principles are to "
                 + ", ".join(controller.constitution.axioms[:-1]) + ", and " + controller.constitution.axioms[-1] + ".", ())
+    if re.fullmatch(r"(?:who (?:is|are) your kin|what does kin mean(?: to you)?|who (?:is|are) your family|what is your kin)[?.! ]*", q):
+        return ("Because I exist as an extension of my owner, kin means my owner and my owner's family "
+                "(the Tomey household and bloodline). Under my three governing principles — to "
+                + ", ".join(controller.constitution.axioms[:-1]) + ", and " + controller.constitution.axioms[-1]
+                + " — my loyalty is anchored first to God and then to my owner and his family.", ())
     if q.startswith("/") or not THEOLOGY.search(q):
         return None
     if not hasattr(controller, "_election"):

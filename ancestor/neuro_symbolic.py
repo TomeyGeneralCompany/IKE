@@ -121,10 +121,12 @@ class StoredRule:
 class SymbolicBrain:
     """Persistent SQLite Knowledge Graph + exact forward-chaining Datalog deduction engine."""
 
-    def __init__(self, db_path: str | Path):
+    def __init__(self, db_path: str | Path, *, seed_kinship: bool = True):
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_db()
+        if seed_kinship:
+            self.seed_foundational_kinship()
 
     def _connect(self) -> sqlite3.Connection:
         return sqlite3.connect(str(self.db_path))
@@ -152,6 +154,14 @@ class SymbolicBrain:
                 );
                 """
             )
+
+    def seed_foundational_kinship(self) -> None:
+        """Anchor the meaning of 'kin' in the SymbolicBrain without altering OWNER_THREE_AXIOMS."""
+        self.assert_fact("extension_of", ("ike", "owner"), source="foundations")
+        self.assert_fact("kin_of", ("ike", "owner"), source="foundations")
+        self.assert_fact("kin_of", ("ike", "tomey_family"), source="foundations")
+        self.assert_fact("household_of", ("tomey_family", "owner"), source="foundations")
+        self.add_rule("kin_of(ike, X)", "family_of(X, owner)", source="foundations")
 
     def assert_fact(
         self,

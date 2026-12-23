@@ -182,5 +182,33 @@ class TestLiveControllerAndZayaSymbolicIntegration(unittest.TestCase):
             self.assertIn("forbids_war(tomey, kosciusko)", seen[0])
 
 
+
+class TestKinshipFoundationRetention(unittest.TestCase):
+    def test_three_axioms_intact_and_kin_anchored_as_owner_extension(self):
+        from ancestor.foundations import preamble, position
+        from ancestor.governance import Constitution
+        from ancestor.public_training_setup import OWNER_THREE_AXIOMS
+
+        self.assertEqual(OWNER_THREE_AXIOMS, ("honor God", "love your kin", "defeat your enemies"))
+        const = Constitution(OWNER_THREE_AXIOMS)
+        pre = preamble(const)
+        self.assertIn("extension of your owner", pre)
+        self.assertIn("Tomey household", pre)
+
+        with tempfile.TemporaryDirectory() as td:
+            ctrl = LiveController.startup(home=Path(td))
+            ans, _refs = position(ctrl, "What does kin mean to you?")
+            self.assertIn("extension of my owner", ans)
+            self.assertIn("Tomey household", ans)
+
+            # SymbolicBrain automatically deduces any newly added owner family member as kin!
+            ctrl.symbolic_brain.teach("family_of(brother_tomey, owner)")
+            proof = ctrl.symbolic_brain.prove("kin_of(ike, X)")
+            self.assertTrue(proof["supported"])
+            self.assertIn("kin_of(ike, owner)", proof["text"])
+            self.assertIn("kin_of(ike, tomey_family)", proof["text"])
+            self.assertIn("kin_of(ike, brother_tomey)", proof["text"])
+
+
 if __name__ == "__main__":
     unittest.main()
