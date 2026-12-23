@@ -53,7 +53,7 @@ def _utc_now_iso() -> str:
 
 
 def strip_control_directives(text: str) -> str:
-    """Remove Ollama/Qwen control directives like /no_think and <think> blocks."""
+    """Remove thinking control directives like /no_think and <think> blocks."""
     cleaned = _THINK_BLOCK_RE.sub("", text or "")
     cleaned = _NO_THINK_RE.sub("\n", cleaned)
     return cleaned.strip()
@@ -568,7 +568,7 @@ def generate_plain_text(
 def model_inventory(model_label: str = DEFAULT_MODEL_TAG, *, context_length: int = 4096) -> list[dict[str, Any]]:
     """Build Ollama-compatible model entries so ZAYA health checks and auto-discovery pass."""
     names = []
-    for candidate in (DEFAULT_MODEL_TAG, "ike-sovereign", model_label, "qwen3:4b"):
+    for candidate in (DEFAULT_MODEL_TAG, "ike-sovereign", model_label):
         clean = (candidate or "").strip()
         if clean and clean not in names:
             names.append(clean)

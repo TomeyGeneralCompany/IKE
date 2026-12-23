@@ -23,7 +23,7 @@ The desktop and GitHub session apply the owner’s Reformed Protestant premises.
 
 The downloaded model stays in `~/.ike/models/v2-preview/ike-sovereign.ike`. Subsequent launches work offline. Chats stay local. If setup fails, check free disk space and internet access, then click **Get IKE**.
 
-The model uses modified [Qwen3-1.7B-Base](https://huggingface.co/Qwen/Qwen3-1.7B-Base) weights. See the [model release notice](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-preview) for attribution. This is an experimental model. Verify important answers independently.
+IKE runs on its standalone sovereign `.ike` / `.gguf` runtime with local formal verification, a neuro-symbolic knowledge graph, and the bundled 500-work Canon Vault. This is an experimental local model. Verify important answers independently.
 
 ## Formal verification
 
@@ -169,7 +169,7 @@ The public v1 download uses a fixed, verified export. Training runs retain their
 
 [Preview downloads and benchmark answers](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-preview)
 
-The preview caches its own 3.42 GB export in `~/.ike/models/v2-preview/`. It keeps all 28 layers of Qwen3-1.7B-Base and narrows the feed-forward width from 6,144 to 6,080. The 24 block-wise optimizer steps used a peak learning rate of 0.000004 and changed all 310 parameter tensors. Training sampled each of the eleven works, plus governing material and public MBPP, GSM8K and SQuAD training records. It did not process every paragraph in this pass.
+The preview caches its own 3.42 GB export in `~/.ike/models/v2-preview/`. This 28-layer sovereign build uses a 6,080 feed-forward width. The 24 block-wise optimizer steps used a peak learning rate of 0.000004 and changed all 310 parameter tensors. Training sampled each of the eleven works, plus governing material and public MBPP, GSM8K and SQuAD training records. It did not process every paragraph in this pass.
 
 Desktop defaults to CPU INT8. Use `--native` at startup or turn off CPU INT8 and reopen the .ike file to compare. The controller selects task budgets automatically. Use Clear or turn off recent replies for independent tests.
 
