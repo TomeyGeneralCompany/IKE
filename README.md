@@ -444,3 +444,29 @@ Instead of trying to compress every fact and rule into giant GPU-trained weights
   - `/teach protected_by(City, Ally) :- seat_of(City, Clan), allied_with(Clan, Ally)`
   - `/prove protected_by(enoch, X)` (exact formal proof with rule provenance)
   - `/kb [topic]` / `/forget-fact <id>`
+
+### 500-Work Categorized Canon Vault (`ancestor.canon_vault`)
+
+IKE bundles a curated 500-work public-domain / free-text catalog (`ancestor/canon_corpus_500.json` — 100 works each across **Economics**, **Theology**, **Philosophy**, **Mathematics**, and **Physics**) backed by a local SQLite FTS5 BM25 passage engine (`~/.ike/canon_vault.db`) and a polite, resumable multi-source fetcher (Project Gutenberg, Archive.org metadata + automatic open-text fallback, MIT Classics `.mb.txt`, CCEL, Mises EPUB/PDF, arXiv HTML5/PDF, OpenStax, MIT OCW).
+
+IKE's three owner axioms (`honor God`, `love your kin`, `defeat your enemies`) and anchored Tomey household kinship rules remain inviolable at Tier 1; the 500-Work Canon Vault grounds answers automatically in `LiveController` and `zaya_bridge` (`--vault-db ~/.ike/canon_vault.db`) and can be forward-pass indexed straight into a `.iknn` Hopfield/kNN token datastore on CPU:
+
+```bash
+# Check catalog & download progress across all 5 categories
+python -m ancestor.canon_vault stats
+
+# Resumably download & index by category (or --category all) on CPU
+python -m ancestor.canon_vault fetch --category Theology --limit 25 --workers 4
+python -m ancestor.canon_vault fetch --category all --workers 4
+
+# Search indexed passages (or search offline catalog metadata)
+python -m ancestor.canon_vault search "subjective theory of value" --category Economics
+
+# Import any local TXT / MD / HTML / EPUB / PDF copy into a canonical work slot
+python -m ancestor.canon_vault import --id CANON-ECON-001 --file /path/to/menger.epub
+
+# Optional: feed downloaded books into IKE's zero-training Hopfield/kNN token memory
+python -m ancestor.canon_vault build-knn --ike ike-sovereign.ike --out ~/.ike/knn_memory.iknn
+```
+
+Inside IKE chat, use `/vault-stats`, `/vault-catalog [category|query]`, `/vault <query>`, and `/vault-fetch <category|CANON-ID> [limit]`. (Optional PDF text extraction uses system `pdftotext` or `pip install pypdf`; EPUB, TXT, HTML, Gutenberg, and Archive.org texts work with pure Python stdlib.)

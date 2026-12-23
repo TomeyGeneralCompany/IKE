@@ -1,0 +1,4502 @@
+[
+  {
+    "id": "CANON-ECON-001",
+    "category": "Economics",
+    "index": 1,
+    "title": "Principles of Economics",
+    "author": "Carl Menger",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/principles-economics"
+  },
+  {
+    "id": "CANON-ECON-002",
+    "category": "Economics",
+    "index": 2,
+    "title": "Investigations into the Method / Collected Works (German)",
+    "author": "Carl Menger",
+    "format": "PDF",
+    "url": "https://mises.org/library/book/collected-works-carl-menger-german-four-volumes"
+  },
+  {
+    "id": "CANON-ECON-003",
+    "category": "Economics",
+    "index": 3,
+    "title": "Grundsätze der Volkswirtschaftslehre (OLL Ed.)",
+    "author": "Carl Menger",
+    "format": "HTML / PDF",
+    "url": "https://oll.libertyfund.org/titles/menger-grundsatze-der-volkswirtschaftslehre"
+  },
+  {
+    "id": "CANON-ECON-004",
+    "category": "Economics",
+    "index": 4,
+    "title": "Capital and Interest (Vol. 1: History and Critique)",
+    "author": "Eugen von Böhm-Bawerk",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/capital-and-interest"
+  },
+  {
+    "id": "CANON-ECON-005",
+    "category": "Economics",
+    "index": 5,
+    "title": "The Positive Theory of Capital",
+    "author": "Eugen von Böhm-Bawerk",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/positive-theory-capital"
+  },
+  {
+    "id": "CANON-ECON-006",
+    "category": "Economics",
+    "index": 6,
+    "title": "The Positive Theory of Capital (OLL Ed.)",
+    "author": "Eugen von Böhm-Bawerk",
+    "format": "HTML / PDF / EPUB",
+    "url": "https://oll.libertyfund.org/titles/smart-the-positive-theory-of-capital"
+  },
+  {
+    "id": "CANON-ECON-007",
+    "category": "Economics",
+    "index": 7,
+    "title": "Capital and Interest (Econlib Ed.)",
+    "author": "Eugen von Böhm-Bawerk",
+    "format": "HTML",
+    "url": "https://www.econlib.org/library/BohmBawerk/bbCI22.html"
+  },
+  {
+    "id": "CANON-ECON-008",
+    "category": "Economics",
+    "index": 8,
+    "title": "Karl Marx and the Close of His System",
+    "author": "Eugen von Böhm-Bawerk",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/karl-marx-and-close-his-system"
+  },
+  {
+    "id": "CANON-ECON-009",
+    "category": "Economics",
+    "index": 9,
+    "title": "Recent Literature on Interest",
+    "author": "Eugen von Böhm-Bawerk",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/recent-literature-interest"
+  },
+  {
+    "id": "CANON-ECON-010",
+    "category": "Economics",
+    "index": 10,
+    "title": "Human Action: A Treatise on Economics",
+    "author": "Ludwig von Mises",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/human-action"
+  },
+  {
+    "id": "CANON-ECON-011",
+    "category": "Economics",
+    "index": 11,
+    "title": "Human Action Vol. 1 (Liberty Fund Ed.)",
+    "author": "Ludwig von Mises",
+    "format": "HTML / PDF",
+    "url": "https://oll.libertyfund.org/titles/greaves-human-action-a-treatise-on-economics-vol-1-lf-ed"
+  },
+  {
+    "id": "CANON-ECON-012",
+    "category": "Economics",
+    "index": 12,
+    "title": "Socialism: An Economic and Sociological Analysis",
+    "author": "Ludwig von Mises",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/socialism-economic-and-sociological-analysis"
+  },
+  {
+    "id": "CANON-ECON-013",
+    "category": "Economics",
+    "index": 13,
+    "title": "The Theory of Money and Credit",
+    "author": "Ludwig von Mises",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/theory-money-and-credit"
+  },
+  {
+    "id": "CANON-ECON-014",
+    "category": "Economics",
+    "index": 14,
+    "title": "Economic Calculation in the Socialist Commonwealth",
+    "author": "Ludwig von Mises",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/economic-calculation-socialist-commonwealth"
+  },
+  {
+    "id": "CANON-ECON-015",
+    "category": "Economics",
+    "index": 15,
+    "title": "Liberalism: In the Classical Tradition",
+    "author": "Ludwig von Mises",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/liberalism-classical-tradition"
+  },
+  {
+    "id": "CANON-ECON-016",
+    "category": "Economics",
+    "index": 16,
+    "title": "Bureaucracy",
+    "author": "Ludwig von Mises",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/bureaucracy"
+  },
+  {
+    "id": "CANON-ECON-017",
+    "category": "Economics",
+    "index": 17,
+    "title": "Omnipotent Government",
+    "author": "Ludwig von Mises",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/omnipotent-government-rise-total-state-and-total-war"
+  },
+  {
+    "id": "CANON-ECON-018",
+    "category": "Economics",
+    "index": 18,
+    "title": "Theory and History",
+    "author": "Ludwig von Mises",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/theory-and-history-interpretation-social-and-economic-evolution"
+  },
+  {
+    "id": "CANON-ECON-019",
+    "category": "Economics",
+    "index": 19,
+    "title": "Epistemological Problems of Economics",
+    "author": "Ludwig von Mises",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/epistemological-problems-economics"
+  },
+  {
+    "id": "CANON-ECON-020",
+    "category": "Economics",
+    "index": 20,
+    "title": "The Ultimate Foundation of Economic Science",
+    "author": "Ludwig von Mises",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/ultimate-foundation-economic-science"
+  },
+  {
+    "id": "CANON-ECON-021",
+    "category": "Economics",
+    "index": 21,
+    "title": "Planning for Freedom",
+    "author": "Ludwig von Mises",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/planning-freedom-and-twelve-other-essays-and-addresses"
+  },
+  {
+    "id": "CANON-ECON-022",
+    "category": "Economics",
+    "index": 22,
+    "title": "The Anti-Capitalistic Mentality",
+    "author": "Ludwig von Mises",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/anti-capitalistic-mentality"
+  },
+  {
+    "id": "CANON-ECON-023",
+    "category": "Economics",
+    "index": 23,
+    "title": "Critique of Interventionism",
+    "author": "Ludwig von Mises",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/critique-interventionism"
+  },
+  {
+    "id": "CANON-ECON-024",
+    "category": "Economics",
+    "index": 24,
+    "title": "Nation, State, and Economy",
+    "author": "Ludwig von Mises",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/nation-state-and-economy"
+  },
+  {
+    "id": "CANON-ECON-025",
+    "category": "Economics",
+    "index": 25,
+    "title": "Two Essays by Ludwig von Mises",
+    "author": "Ludwig von Mises",
+    "format": "PDF / HTML",
+    "url": "https://mises.org/library/book/two-essays-ludwig-von-mises"
+  },
+  {
+    "id": "CANON-ECON-026",
+    "category": "Economics",
+    "index": 26,
+    "title": "Mises A to Z",
+    "author": "Ludwig von Mises",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/mises-z"
+  },
+  {
+    "id": "CANON-ECON-027",
+    "category": "Economics",
+    "index": 27,
+    "title": "Planned Chaos",
+    "author": "Ludwig von Mises",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/planned-chaos"
+  },
+  {
+    "id": "CANON-ECON-028",
+    "category": "Economics",
+    "index": 28,
+    "title": "The Free Market and Its Enemies",
+    "author": "Ludwig von Mises",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/free-market-and-its-enemies-pseudo-science-socialism-and-inflation"
+  },
+  {
+    "id": "CANON-ECON-029",
+    "category": "Economics",
+    "index": 29,
+    "title": "Economic Policy: Thoughts for Today and Tomorrow",
+    "author": "Ludwig von Mises",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/economic-policy-thoughts-today-and-tomorrow"
+  },
+  {
+    "id": "CANON-ECON-030",
+    "category": "Economics",
+    "index": 30,
+    "title": "Selected Writings of Ludwig von Mises (3 vols.)",
+    "author": "Ludwig von Mises",
+    "format": "HTML / PDF",
+    "url": "https://oll.libertyfund.org/titles/mises-selected-writings-of-ludwig-von-mises-3-vols"
+  },
+  {
+    "id": "CANON-ECON-031",
+    "category": "Economics",
+    "index": 31,
+    "title": "Individualism and Economic Order",
+    "author": "Friedrich A. Hayek",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/individualism-and-economic-order"
+  },
+  {
+    "id": "CANON-ECON-032",
+    "category": "Economics",
+    "index": 32,
+    "title": "Monetary Theory and the Trade Cycle",
+    "author": "Friedrich A. Hayek",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/monetary-theory-and-trade-cycle"
+  },
+  {
+    "id": "CANON-ECON-033",
+    "category": "Economics",
+    "index": 33,
+    "title": "The Pure Theory of Capital",
+    "author": "Friedrich A. Hayek",
+    "format": "PDF",
+    "url": "https://mises.org/library/book/pure-theory-capital"
+  },
+  {
+    "id": "CANON-ECON-034",
+    "category": "Economics",
+    "index": 34,
+    "title": "Hayek for the 21st Century: Essays in Political Economy",
+    "author": "Friedrich A. Hayek",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/hayek-21st-century-essays-political-economy"
+  },
+  {
+    "id": "CANON-ECON-035",
+    "category": "Economics",
+    "index": 35,
+    "title": "Man, Economy, and State with Power and Market",
+    "author": "Murray N. Rothbard",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/man-economy-and-state-power-and-market"
+  },
+  {
+    "id": "CANON-ECON-036",
+    "category": "Economics",
+    "index": 36,
+    "title": "America's Great Depression",
+    "author": "Murray N. Rothbard",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/americas-great-depression"
+  },
+  {
+    "id": "CANON-ECON-037",
+    "category": "Economics",
+    "index": 37,
+    "title": "What Has Government Done to Our Money?",
+    "author": "Murray N. Rothbard",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/what-has-government-done-our-money"
+  },
+  {
+    "id": "CANON-ECON-038",
+    "category": "Economics",
+    "index": 38,
+    "title": "The Mystery of Banking",
+    "author": "Murray N. Rothbard",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/mystery-banking"
+  },
+  {
+    "id": "CANON-ECON-039",
+    "category": "Economics",
+    "index": 39,
+    "title": "For a New Liberty: The Libertarian Manifesto",
+    "author": "Murray N. Rothbard",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/new-liberty-libertarian-manifesto"
+  },
+  {
+    "id": "CANON-ECON-040",
+    "category": "Economics",
+    "index": 40,
+    "title": "The Ethics of Liberty",
+    "author": "Murray N. Rothbard",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/ethics-liberty"
+  },
+  {
+    "id": "CANON-ECON-041",
+    "category": "Economics",
+    "index": 41,
+    "title": "Conceived in Liberty (Vol. 1)",
+    "author": "Murray N. Rothbard",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/conceived-liberty"
+  },
+  {
+    "id": "CANON-ECON-042",
+    "category": "Economics",
+    "index": 42,
+    "title": "An Austrian Perspective on the History of Economic Thought",
+    "author": "Murray N. Rothbard",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/austrian-perspective-history-economic-thought"
+  },
+  {
+    "id": "CANON-ECON-043",
+    "category": "Economics",
+    "index": 43,
+    "title": "Economic Controversies",
+    "author": "Murray N. Rothbard",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/economic-controversies"
+  },
+  {
+    "id": "CANON-ECON-044",
+    "category": "Economics",
+    "index": 44,
+    "title": "The Panic of 1819",
+    "author": "Murray N. Rothbard",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/panic-1819-reactions-and-policies"
+  },
+  {
+    "id": "CANON-ECON-045",
+    "category": "Economics",
+    "index": 45,
+    "title": "A History of Money and Banking in the United States",
+    "author": "Murray N. Rothbard",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/history-money-and-banking-united-states-colonial-era-world-war-ii"
+  },
+  {
+    "id": "CANON-ECON-046",
+    "category": "Economics",
+    "index": 46,
+    "title": "Anatomy of the State",
+    "author": "Murray N. Rothbard",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/anatomy-state"
+  },
+  {
+    "id": "CANON-ECON-047",
+    "category": "Economics",
+    "index": 47,
+    "title": "Origins of the Federal Reserve",
+    "author": "Murray N. Rothbard",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/origins-federal-reserve"
+  },
+  {
+    "id": "CANON-ECON-048",
+    "category": "Economics",
+    "index": 48,
+    "title": "Education: Free and Compulsory",
+    "author": "Murray N. Rothbard",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/education-free-and-compulsory"
+  },
+  {
+    "id": "CANON-ECON-049",
+    "category": "Economics",
+    "index": 49,
+    "title": "Wall Street, Banks, and American Foreign Policy / War Collectivism",
+    "author": "Murray N. Rothbard",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/war-collectivism"
+  },
+  {
+    "id": "CANON-ECON-050",
+    "category": "Economics",
+    "index": 50,
+    "title": "Economics in One Lesson",
+    "author": "Henry Hazlitt",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/economics-one-lesson"
+  },
+  {
+    "id": "CANON-ECON-051",
+    "category": "Economics",
+    "index": 51,
+    "title": "The Failure of the 'New Economics'",
+    "author": "Henry Hazlitt",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/failure-new-economics"
+  },
+  {
+    "id": "CANON-ECON-052",
+    "category": "Economics",
+    "index": 52,
+    "title": "From Bretton Woods to World Inflation",
+    "author": "Henry Hazlitt",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/bretton-woods-world-inflation-study-causes-and-consequences"
+  },
+  {
+    "id": "CANON-ECON-053",
+    "category": "Economics",
+    "index": 53,
+    "title": "The Free Man's Library",
+    "author": "Henry Hazlitt",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/free-mans-library"
+  },
+  {
+    "id": "CANON-ECON-054",
+    "category": "Economics",
+    "index": 54,
+    "title": "What You Should Know About Inflation",
+    "author": "Henry Hazlitt",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/what-you-should-know-about-inflation"
+  },
+  {
+    "id": "CANON-ECON-055",
+    "category": "Economics",
+    "index": 55,
+    "title": "Capital and Its Structure",
+    "author": "Ludwig M. Lachmann",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/capital-and-its-structure"
+  },
+  {
+    "id": "CANON-ECON-056",
+    "category": "Economics",
+    "index": 56,
+    "title": "Money, Bank Credit, and Economic Cycles",
+    "author": "Jesús Huerta de Soto",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/money-bank-credit-and-economic-cycles"
+  },
+  {
+    "id": "CANON-ECON-057",
+    "category": "Economics",
+    "index": 57,
+    "title": "The Methodology of the Austrian School Economists",
+    "author": "Lawrence H. White",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/methodology-austrian-school-economists"
+  },
+  {
+    "id": "CANON-ECON-058",
+    "category": "Economics",
+    "index": 58,
+    "title": "Lessons for the Young Economist",
+    "author": "Robert P. Murphy",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/lessons-young-economist"
+  },
+  {
+    "id": "CANON-ECON-059",
+    "category": "Economics",
+    "index": 59,
+    "title": "Study Guide to Human Action",
+    "author": "Robert P. Murphy",
+    "format": "PDF",
+    "url": "https://mises.org/library/book/study-guide-human-action-treatise-economics"
+  },
+  {
+    "id": "CANON-ECON-060",
+    "category": "Economics",
+    "index": 60,
+    "title": "Study Guide to The Theory of Money and Credit",
+    "author": "Robert P. Murphy",
+    "format": "PDF",
+    "url": "https://mises.org/library/book/study-guide-theory-money-and-credit"
+  },
+  {
+    "id": "CANON-ECON-061",
+    "category": "Economics",
+    "index": 61,
+    "title": "15 Great Austrian Economists",
+    "author": "Randall G. Holcombe (ed.)",
+    "format": "PDF / HTML",
+    "url": "https://mises.org/library/book/great-austrian-economists"
+  },
+  {
+    "id": "CANON-ECON-062",
+    "category": "Economics",
+    "index": 62,
+    "title": "Risk, Uncertainty, and Profit",
+    "author": "Frank H. Knight",
+    "format": "HTML / PDF / EPUB",
+    "url": "https://oll.libertyfund.org/titles/knight-risk-uncertainty-and-profit"
+  },
+  {
+    "id": "CANON-ECON-063",
+    "category": "Economics",
+    "index": 63,
+    "title": "The Calculus of Consent",
+    "author": "James M. Buchanan & Gordon Tullock",
+    "format": "HTML / PDF / EPUB",
+    "url": "https://oll.libertyfund.org/titles/buchanan-the-calculus-of-consent-logical-foundations-of-constitutional-democracy"
+  },
+  {
+    "id": "CANON-ECON-064",
+    "category": "Economics",
+    "index": 64,
+    "title": "The Collected Works of James M. Buchanan (20 vols.)",
+    "author": "James M. Buchanan",
+    "format": "HTML / PDF",
+    "url": "https://oll.libertyfund.org/titles/tollison-the-collected-works-of-james-m-buchanan-in-20-vols"
+  },
+  {
+    "id": "CANON-ECON-065",
+    "category": "Economics",
+    "index": 65,
+    "title": "The Limits of Liberty (CW Buchanan Vol. 7)",
+    "author": "James M. Buchanan",
+    "format": "HTML / PDF",
+    "url": "https://oll.libertyfund.org/titles/kliemt-the-collected-works-of-james-m-buchanan-vol-7-the-limits-of-liberty"
+  },
+  {
+    "id": "CANON-ECON-066",
+    "category": "Economics",
+    "index": 66,
+    "title": "Labor Economics From a Free Market Perspective",
+    "author": "Walter Block",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/labor-economics-free-market-perspective"
+  },
+  {
+    "id": "CANON-ECON-067",
+    "category": "Economics",
+    "index": 67,
+    "title": "Differing Worldviews in Higher Education",
+    "author": "Walter Block",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/differing-worldviews-higher-education"
+  },
+  {
+    "id": "CANON-ECON-068",
+    "category": "Economics",
+    "index": 68,
+    "title": "Building Blocks for Liberty",
+    "author": "Walter Block",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/building-blocks-liberty"
+  },
+  {
+    "id": "CANON-ECON-069",
+    "category": "Economics",
+    "index": 69,
+    "title": "The Privatization of Roads and Highways",
+    "author": "Walter Block",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/privatization-roads-and-highways"
+  },
+  {
+    "id": "CANON-ECON-070",
+    "category": "Economics",
+    "index": 70,
+    "title": "From Aristocracy to Monarchy to Democracy",
+    "author": "Hans-Hermann Hoppe",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/aristocracy-monarchy-democracy"
+  },
+  {
+    "id": "CANON-ECON-071",
+    "category": "Economics",
+    "index": 71,
+    "title": "Economic Science and the Austrian Method",
+    "author": "Hans-Hermann Hoppe",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/economic-science-and-austrian-method"
+  },
+  {
+    "id": "CANON-ECON-072",
+    "category": "Economics",
+    "index": 72,
+    "title": "The Private Production of Defense",
+    "author": "Hans-Hermann Hoppe",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/private-production-defense"
+  },
+  {
+    "id": "CANON-ECON-073",
+    "category": "Economics",
+    "index": 73,
+    "title": "The Great Fiction",
+    "author": "Hans-Hermann Hoppe",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/great-fiction"
+  },
+  {
+    "id": "CANON-ECON-074",
+    "category": "Economics",
+    "index": 74,
+    "title": "Money: Sound and Unsound",
+    "author": "Joseph T. Salerno",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/money-sound-and-unsound"
+  },
+  {
+    "id": "CANON-ECON-075",
+    "category": "Economics",
+    "index": 75,
+    "title": "The Next Generation of Austrian Economics (Salerno Honor)",
+    "author": "Per L. Bylund & David Howden (eds.)",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/next-generation-austrian-economics-essays-honor-joseph-t-salerno"
+  },
+  {
+    "id": "CANON-ECON-076",
+    "category": "Economics",
+    "index": 76,
+    "title": "The Church and the Market",
+    "author": "Thomas E. Woods Jr.",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/church-and-market"
+  },
+  {
+    "id": "CANON-ECON-077",
+    "category": "Economics",
+    "index": 77,
+    "title": "The Ethics of Money Production",
+    "author": "Jörg Guido Hülsmann",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/ethics-money-production"
+  },
+  {
+    "id": "CANON-ECON-078",
+    "category": "Economics",
+    "index": 78,
+    "title": "Speaking of Liberty",
+    "author": "Llewellyn H. Rockwell Jr.",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/speaking-liberty"
+  },
+  {
+    "id": "CANON-ECON-079",
+    "category": "Economics",
+    "index": 79,
+    "title": "Why Austrian Economics Matters",
+    "author": "Llewellyn H. Rockwell Jr.",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/why-austrian-economics-matters"
+  },
+  {
+    "id": "CANON-ECON-080",
+    "category": "Economics",
+    "index": 80,
+    "title": "How Capitalism Saved America",
+    "author": "Thomas J. DiLorenzo",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/how-capitalism-saved-america"
+  },
+  {
+    "id": "CANON-ECON-081",
+    "category": "Economics",
+    "index": 81,
+    "title": "The Real Lincoln",
+    "author": "Thomas J. DiLorenzo",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/real-lincoln"
+  },
+  {
+    "id": "CANON-ECON-082",
+    "category": "Economics",
+    "index": 82,
+    "title": "The Skyscraper Curse",
+    "author": "Mark Thornton",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/skyscraper-curse-and-how-austrian-economists-predicted-every-major-economic-crisis-last-century"
+  },
+  {
+    "id": "CANON-ECON-083",
+    "category": "Economics",
+    "index": 83,
+    "title": "The Bastiat Collection",
+    "author": "Frédéric Bastiat",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/bastiat-collection"
+  },
+  {
+    "id": "CANON-ECON-084",
+    "category": "Economics",
+    "index": 84,
+    "title": "The Law",
+    "author": "Frédéric Bastiat",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/law"
+  },
+  {
+    "id": "CANON-ECON-085",
+    "category": "Economics",
+    "index": 85,
+    "title": "The Collected Works of Frédéric Bastiat (6 vols.)",
+    "author": "Frédéric Bastiat",
+    "format": "HTML / PDF",
+    "url": "https://oll.libertyfund.org/titles/hart-the-collected-works-of-frederic-bastiat-in-6-vols"
+  },
+  {
+    "id": "CANON-ECON-086",
+    "category": "Economics",
+    "index": 86,
+    "title": "Frédéric Bastiat: A Man Alone",
+    "author": "George Charles Roche III",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/frederic-bastiat-man-alone"
+  },
+  {
+    "id": "CANON-ECON-087",
+    "category": "Economics",
+    "index": 87,
+    "title": "Market Theory and the Price System",
+    "author": "Israel M. Kirzner",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/market-theory-and-price-system"
+  },
+  {
+    "id": "CANON-ECON-088",
+    "category": "Economics",
+    "index": 88,
+    "title": "The Economic Point of View",
+    "author": "Israel M. Kirzner",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/economic-point-view-essay-history-economic-thought"
+  },
+  {
+    "id": "CANON-ECON-089",
+    "category": "Economics",
+    "index": 89,
+    "title": "Austrian Macroeconomics: A Diagrammatical Exposition",
+    "author": "Roger W. Garrison",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/austrian-macroeconomics-diagrammatical-exposition"
+  },
+  {
+    "id": "CANON-ECON-090",
+    "category": "Economics",
+    "index": 90,
+    "title": "The Essential Rothbard",
+    "author": "David Gordon",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/essential-rothbard"
+  },
+  {
+    "id": "CANON-ECON-091",
+    "category": "Economics",
+    "index": 91,
+    "title": "An Introduction to Austrian Economics",
+    "author": "Thomas C. Taylor",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/introduction-austrian-economics"
+  },
+  {
+    "id": "CANON-ECON-092",
+    "category": "Economics",
+    "index": 92,
+    "title": "Austrian Economics: A Primer",
+    "author": "Eamonn Butler",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/austrian-economics-primer"
+  },
+  {
+    "id": "CANON-ECON-093",
+    "category": "Economics",
+    "index": 93,
+    "title": "Free Market Economics: A Basic Reader",
+    "author": "Bettina Bien Greaves (ed.)",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/free-market-economics-basic-reader"
+  },
+  {
+    "id": "CANON-ECON-094",
+    "category": "Economics",
+    "index": 94,
+    "title": "Understanding the Dollar Crisis",
+    "author": "Percy L. Greaves Jr.",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/understanding-dollar-crisis"
+  },
+  {
+    "id": "CANON-ECON-095",
+    "category": "Economics",
+    "index": 95,
+    "title": "Gold and the Gold Standard",
+    "author": "Edwin W. Kemmerer",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/gold-and-gold-standard"
+  },
+  {
+    "id": "CANON-ECON-096",
+    "category": "Economics",
+    "index": 96,
+    "title": "Business-Cycle Theory in the United States 1860-1900",
+    "author": "Paul Barnett",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/business-cycle-theory-united-states-1860-1900"
+  },
+  {
+    "id": "CANON-ECON-097",
+    "category": "Economics",
+    "index": 97,
+    "title": "Praxeology and Understanding",
+    "author": "George A. Selgin",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/praxeology-and-understanding-analysis-controversy-austrian-economics"
+  },
+  {
+    "id": "CANON-ECON-098",
+    "category": "Economics",
+    "index": 98,
+    "title": "Antitrust and Monopoly",
+    "author": "Dominick T. Armentano",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/antitrust-and-monopoly"
+  },
+  {
+    "id": "CANON-ECON-099",
+    "category": "Economics",
+    "index": 99,
+    "title": "The Roots of Capitalism",
+    "author": "John Chamberlain",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/roots-capitalism"
+  },
+  {
+    "id": "CANON-ECON-100",
+    "category": "Economics",
+    "index": 100,
+    "title": "Capitalism: A Treatise on Economics",
+    "author": "George Reisman",
+    "format": "PDF / EPUB / HTML",
+    "url": "https://mises.org/library/book/capitalism-treatise-economics"
+  },
+  {
+    "id": "CANON-THEO-001",
+    "category": "Theology",
+    "index": 1,
+    "title": "Institutes of the Christian Religion",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/c/calvin/institutes/cache/institutes.pdf"
+  },
+  {
+    "id": "CANON-THEO-002",
+    "category": "Theology",
+    "index": 2,
+    "title": "Calvin's Commentaries (Series Index)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://ccel.org/ccel/c/calvin/calcom/cache/calcom.pdf"
+  },
+  {
+    "id": "CANON-THEO-003",
+    "category": "Theology",
+    "index": 3,
+    "title": "Commentary on Genesis, Vol. 1 (calcom01)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/c/calvin/calcom01/cache/calcom01.pdf"
+  },
+  {
+    "id": "CANON-THEO-004",
+    "category": "Theology",
+    "index": 4,
+    "title": "Commentary on Genesis, Vol. 2 (calcom02)",
+    "author": "John Calvin",
+    "format": "HTML / PDF / EPUB",
+    "url": "https://www.ccel.org/ccel/calvin/calcom02.html"
+  },
+  {
+    "id": "CANON-THEO-005",
+    "category": "Theology",
+    "index": 5,
+    "title": "Harmony of the Law, Vol. 1 (calcom03)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/c/calvin/calcom03/cache/calcom03.pdf"
+  },
+  {
+    "id": "CANON-THEO-006",
+    "category": "Theology",
+    "index": 6,
+    "title": "Harmony of the Law, Vol. 2 (calcom04)",
+    "author": "John Calvin",
+    "format": "HTML / PDF / EPUB",
+    "url": "https://www.ccel.org/ccel/calvin/calcom04.html"
+  },
+  {
+    "id": "CANON-THEO-007",
+    "category": "Theology",
+    "index": 7,
+    "title": "Harmony of the Law, Vol. 3 (calcom05)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/c/calvin/calcom05/cache/calcom05.pdf"
+  },
+  {
+    "id": "CANON-THEO-008",
+    "category": "Theology",
+    "index": 8,
+    "title": "Harmony of the Law, Vol. 4 (calcom06)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://ccel.org/ccel/c/calvin/calcom06/cache/calcom06.pdf"
+  },
+  {
+    "id": "CANON-THEO-009",
+    "category": "Theology",
+    "index": 9,
+    "title": "Commentary on Psalms, Vol. 1 (calcom08)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/c/calvin/calcom08/cache/calcom08.pdf"
+  },
+  {
+    "id": "CANON-THEO-010",
+    "category": "Theology",
+    "index": 10,
+    "title": "Commentary on Psalms, Vol. 2 (calcom09)",
+    "author": "John Calvin",
+    "format": "HTML / PDF / EPUB",
+    "url": "https://www.ccel.org/ccel/calvin/calcom09.html"
+  },
+  {
+    "id": "CANON-THEO-011",
+    "category": "Theology",
+    "index": 11,
+    "title": "Commentary on Psalms, Vol. 3 (calcom10)",
+    "author": "John Calvin",
+    "format": "HTML / PDF / EPUB",
+    "url": "https://ccel.org/ccel/calvin/calcom10"
+  },
+  {
+    "id": "CANON-THEO-012",
+    "category": "Theology",
+    "index": 12,
+    "title": "Commentary on Psalms, Vol. 4 (calcom11)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/c/calvin/calcom11/cache/calcom11.pdf"
+  },
+  {
+    "id": "CANON-THEO-013",
+    "category": "Theology",
+    "index": 13,
+    "title": "Commentary on Psalms, Vol. 5 (calcom12)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/c/calvin/calcom12/cache/calcom12.pdf"
+  },
+  {
+    "id": "CANON-THEO-014",
+    "category": "Theology",
+    "index": 14,
+    "title": "Commentary on Isaiah, Vol. 1 (calcom13)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/c/calvin/calcom13/cache/calcom13.pdf"
+  },
+  {
+    "id": "CANON-THEO-015",
+    "category": "Theology",
+    "index": 15,
+    "title": "Commentary on Isaiah, Vol. 2 (calcom14)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/c/calvin/calcom14/cache/calcom14.pdf"
+  },
+  {
+    "id": "CANON-THEO-016",
+    "category": "Theology",
+    "index": 16,
+    "title": "Commentary on Isaiah, Vol. 3 (calcom15)",
+    "author": "John Calvin",
+    "format": "HTML / PDF / EPUB",
+    "url": "https://www.ccel.org/ccel/calvin/calcom15.html"
+  },
+  {
+    "id": "CANON-THEO-017",
+    "category": "Theology",
+    "index": 17,
+    "title": "Commentary on Isaiah, Vol. 4 (calcom16)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://ccel.org/ccel/c/calvin/calcom16/cache/calcom16.pdf"
+  },
+  {
+    "id": "CANON-THEO-018",
+    "category": "Theology",
+    "index": 18,
+    "title": "Commentary on Jeremiah, Vol. 1 (calcom17)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://ccel.org/ccel/c/calvin/calcom17/cache/calcom17.pdf"
+  },
+  {
+    "id": "CANON-THEO-019",
+    "category": "Theology",
+    "index": 19,
+    "title": "Commentary on Jeremiah, Vol. 2 (calcom18)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://ccel.org/ccel/c/calvin/calcom18/cache/calcom18.pdf"
+  },
+  {
+    "id": "CANON-THEO-020",
+    "category": "Theology",
+    "index": 20,
+    "title": "Commentary on Ezekiel, Vol. 1 (calcom22)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/c/calvin/calcom22/cache/calcom22.pdf"
+  },
+  {
+    "id": "CANON-THEO-021",
+    "category": "Theology",
+    "index": 21,
+    "title": "Commentary on Ezekiel, Vol. 2 (calcom23)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/c/calvin/calcom23/cache/calcom23.pdf"
+  },
+  {
+    "id": "CANON-THEO-022",
+    "category": "Theology",
+    "index": 22,
+    "title": "Commentary on Daniel, Vol. 1 (calcom24)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/c/calvin/calcom24/cache/calcom24.pdf"
+  },
+  {
+    "id": "CANON-THEO-023",
+    "category": "Theology",
+    "index": 23,
+    "title": "Commentary on Daniel, Vol. 2 (calcom25)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://ccel.org/ccel/c/calvin/calcom25/cache/calcom25.pdf"
+  },
+  {
+    "id": "CANON-THEO-024",
+    "category": "Theology",
+    "index": 24,
+    "title": "Commentary on Joel, Amos, and Obadiah (calcom27)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/c/calvin/calcom27/cache/calcom27.pdf"
+  },
+  {
+    "id": "CANON-THEO-025",
+    "category": "Theology",
+    "index": 25,
+    "title": "Commentary on Jonah, Micah, and Nahum (calcom28)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/c/calvin/calcom28/cache/calcom28.pdf"
+  },
+  {
+    "id": "CANON-THEO-026",
+    "category": "Theology",
+    "index": 26,
+    "title": "Commentary on Habakkuk, Zephaniah, and Haggai (calcom29)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/c/calvin/calcom29/cache/calcom29.pdf"
+  },
+  {
+    "id": "CANON-THEO-027",
+    "category": "Theology",
+    "index": 27,
+    "title": "Commentary on Zechariah and Malachi (calcom30)",
+    "author": "John Calvin",
+    "format": "HTML / PDF / EPUB",
+    "url": "https://www.ccel.org/ccel/calvin/calcom30.html"
+  },
+  {
+    "id": "CANON-THEO-028",
+    "category": "Theology",
+    "index": 28,
+    "title": "Harmony of the Evangelists, Vol. 1 (calcom31)",
+    "author": "John Calvin",
+    "format": "HTML",
+    "url": "https://ccel.org/ccel/calvin/calcom31/calcom31.i.html"
+  },
+  {
+    "id": "CANON-THEO-029",
+    "category": "Theology",
+    "index": 29,
+    "title": "Commentary on the Synoptic Gospels, Vol. 2 (calcom32)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://ccel.org/ccel/c/calvin/calcom32/cache/calcom32.pdf"
+  },
+  {
+    "id": "CANON-THEO-030",
+    "category": "Theology",
+    "index": 30,
+    "title": "Commentary on the Synoptic Gospels, Vol. 3 (calcom33)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://ccel.org/ccel/c/calvin/calcom33/cache/calcom33.pdf"
+  },
+  {
+    "id": "CANON-THEO-031",
+    "category": "Theology",
+    "index": 31,
+    "title": "Commentary on the Gospel of John (calcom34)",
+    "author": "John Calvin",
+    "format": "HTML / PDF / EPUB",
+    "url": "https://ccel.org/ccel/calvin/calcom34"
+  },
+  {
+    "id": "CANON-THEO-032",
+    "category": "Theology",
+    "index": 32,
+    "title": "Commentary on Acts, Vol. 1 (calcom36)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://ccel.org/ccel/c/calvin/calcom36/cache/calcom36.pdf"
+  },
+  {
+    "id": "CANON-THEO-033",
+    "category": "Theology",
+    "index": 33,
+    "title": "Commentary on Acts, Vol. 2 (calcom37)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://ccel.org/ccel/c/calvin/calcom37/cache/calcom37.pdf"
+  },
+  {
+    "id": "CANON-THEO-034",
+    "category": "Theology",
+    "index": 34,
+    "title": "Commentary on Romans (calcom38)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/c/calvin/calcom38/cache/calcom38.pdf"
+  },
+  {
+    "id": "CANON-THEO-035",
+    "category": "Theology",
+    "index": 35,
+    "title": "Commentary on Corinthians, Vol. 1 (calcom39)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/c/calvin/calcom39/cache/calcom39.pdf"
+  },
+  {
+    "id": "CANON-THEO-036",
+    "category": "Theology",
+    "index": 36,
+    "title": "Commentary on Corinthians, Vol. 2 (calcom40)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/c/calvin/calcom40/cache/calcom40.pdf"
+  },
+  {
+    "id": "CANON-THEO-037",
+    "category": "Theology",
+    "index": 37,
+    "title": "Commentary on Galatians & Ephesians (calcom41)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://ccel.org/ccel/c/calvin/calcom41/cache/calcom41.pdf"
+  },
+  {
+    "id": "CANON-THEO-038",
+    "category": "Theology",
+    "index": 38,
+    "title": "Commentary on Philippians, Colossians & Thessalonians (calcom42)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://ccel.org/ccel/c/calvin/calcom42/cache/calcom42.pdf"
+  },
+  {
+    "id": "CANON-THEO-039",
+    "category": "Theology",
+    "index": 39,
+    "title": "Commentary on Timothy, Titus & Philemon (calcom43)",
+    "author": "John Calvin",
+    "format": "HTML / PDF / EPUB",
+    "url": "https://www.ccel.org/ccel/calvin/calcom43.html"
+  },
+  {
+    "id": "CANON-THEO-040",
+    "category": "Theology",
+    "index": 40,
+    "title": "Commentary on Hebrews (calcom44)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://ccel.org/ccel/c/calvin/calcom44/cache/calcom44.pdf"
+  },
+  {
+    "id": "CANON-THEO-041",
+    "category": "Theology",
+    "index": 41,
+    "title": "Commentary on the Catholic Epistles (calcom45)",
+    "author": "John Calvin",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/c/calvin/calcom45/cache/calcom45.pdf"
+  },
+  {
+    "id": "CANON-THEO-042",
+    "category": "Theology",
+    "index": 42,
+    "title": "The Bondage of the Will",
+    "author": "Martin Luther",
+    "format": "PDF",
+    "url": "https://ccel.org/ccel/l/luther/bondage/cache/bondage.pdf"
+  },
+  {
+    "id": "CANON-THEO-043",
+    "category": "Theology",
+    "index": 43,
+    "title": "First Principles of the Reformation (incl. 95 Theses)",
+    "author": "Martin Luther",
+    "format": "PDF",
+    "url": "https://ccel.org/ccel/l/luther/first_prin/cache/first_prin.pdf"
+  },
+  {
+    "id": "CANON-THEO-044",
+    "category": "Theology",
+    "index": 44,
+    "title": "The Small Catechism",
+    "author": "Martin Luther",
+    "format": "HTML",
+    "url": "https://www.ccel.org/ccel/luther/smallcat.html"
+  },
+  {
+    "id": "CANON-THEO-045",
+    "category": "Theology",
+    "index": 45,
+    "title": "The Large Catechism",
+    "author": "Martin Luther",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/l/luther/largecatechism/cache/largecatechism.pdf"
+  },
+  {
+    "id": "CANON-THEO-046",
+    "category": "Theology",
+    "index": 46,
+    "title": "Commentary on Galatians",
+    "author": "Martin Luther",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/l/luther/galatians/cache/galatians.pdf"
+  },
+  {
+    "id": "CANON-THEO-047",
+    "category": "Theology",
+    "index": 47,
+    "title": "The Smalcald Articles",
+    "author": "Martin Luther",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/l/luther/smalcald/cache/smalcald.pdf"
+  },
+  {
+    "id": "CANON-THEO-048",
+    "category": "Theology",
+    "index": 48,
+    "title": "Treatise on Good Works",
+    "author": "Martin Luther",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/l/luther/good_works/cache/good_works.pdf"
+  },
+  {
+    "id": "CANON-THEO-049",
+    "category": "Theology",
+    "index": 49,
+    "title": "Sermons of Martin Luther",
+    "author": "Martin Luther",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/l/luther/sermons/cache/sermons.pdf"
+  },
+  {
+    "id": "CANON-THEO-050",
+    "category": "Theology",
+    "index": 50,
+    "title": "Apology of the Augsburg Confession",
+    "author": "Philip Melanchthon",
+    "format": "HTML",
+    "url": "https://www.ccel.org/ccel/melanchthon/apology.html"
+  },
+  {
+    "id": "CANON-THEO-051",
+    "category": "Theology",
+    "index": 51,
+    "title": "Of the Laws of Ecclesiastical Polity",
+    "author": "Richard Hooker",
+    "format": "HTML / PDF",
+    "url": "https://oll.libertyfund.org/titles/keble-the-works-of-that-learned-and-judicious-divine-mr-richard-hooker"
+  },
+  {
+    "id": "CANON-THEO-052",
+    "category": "Theology",
+    "index": 52,
+    "title": "Hooker: Reform Works Vol. 1",
+    "author": "Richard Hooker",
+    "format": "HTML",
+    "url": "https://www.ccel.org/ccel/hooker/reform1.html"
+  },
+  {
+    "id": "CANON-THEO-053",
+    "category": "Theology",
+    "index": 53,
+    "title": "Hooker: Reform Works Vol. 3",
+    "author": "Richard Hooker",
+    "format": "HTML",
+    "url": "https://www.ccel.org/ccel/hooker/reform3.html"
+  },
+  {
+    "id": "CANON-THEO-054",
+    "category": "Theology",
+    "index": 54,
+    "title": "The First Blast of the Trumpet",
+    "author": "John Knox",
+    "format": "PDF",
+    "url": "https://ccel.org/ccel/k/knox/blast/cache/blast.pdf"
+  },
+  {
+    "id": "CANON-THEO-055",
+    "category": "Theology",
+    "index": 55,
+    "title": "A Declaration of Prayer",
+    "author": "John Knox",
+    "format": "HTML",
+    "url": "https://ccel.org/ccel/knox/prayer/prayer.iii.html"
+  },
+  {
+    "id": "CANON-THEO-056",
+    "category": "Theology",
+    "index": 56,
+    "title": "The Death of Death in the Death of Christ",
+    "author": "John Owen",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/o/owen/deathofdeath/cache/deathofdeath.pdf"
+  },
+  {
+    "id": "CANON-THEO-057",
+    "category": "Theology",
+    "index": 57,
+    "title": "The Mortification of Sin",
+    "author": "John Owen",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/o/owen/mort/cache/mort.pdf"
+  },
+  {
+    "id": "CANON-THEO-058",
+    "category": "Theology",
+    "index": 58,
+    "title": "Of Communion with God (Triune God)",
+    "author": "John Owen",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/o/owen/communion/cache/communion.pdf"
+  },
+  {
+    "id": "CANON-THEO-059",
+    "category": "Theology",
+    "index": 59,
+    "title": "The Doctrine of Justification by Faith",
+    "author": "John Owen",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/o/owen/just/cache/just.pdf"
+  },
+  {
+    "id": "CANON-THEO-060",
+    "category": "Theology",
+    "index": 60,
+    "title": "Pneumatologia (Discourse on the Holy Spirit)",
+    "author": "John Owen",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/o/owen/pneum/cache/pneum.pdf"
+  },
+  {
+    "id": "CANON-THEO-061",
+    "category": "Theology",
+    "index": 61,
+    "title": "The Sermons of John Owen",
+    "author": "John Owen",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/o/owen/sermons/cache/sermons.pdf"
+  },
+  {
+    "id": "CANON-THEO-062",
+    "category": "Theology",
+    "index": 62,
+    "title": "The Reformed Pastor",
+    "author": "Richard Baxter",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/b/baxter/pastor/cache/pastor.pdf"
+  },
+  {
+    "id": "CANON-THEO-063",
+    "category": "Theology",
+    "index": 63,
+    "title": "A Call to the Unconverted to Turn and Live",
+    "author": "Richard Baxter",
+    "format": "PDF",
+    "url": "https://ccel.org/ccel/b/baxter/unconverted/cache/unconverted.pdf"
+  },
+  {
+    "id": "CANON-THEO-064",
+    "category": "Theology",
+    "index": 64,
+    "title": "The Saints' Everlasting Rest",
+    "author": "Richard Baxter",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/b/baxter/saints_rest/cache/saints_rest.pdf"
+  },
+  {
+    "id": "CANON-THEO-065",
+    "category": "Theology",
+    "index": 65,
+    "title": "The Fountain of Life / Mystery of Providence",
+    "author": "John Flavel",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/f/flavel/fountain/cache/fountain.pdf"
+  },
+  {
+    "id": "CANON-THEO-066",
+    "category": "Theology",
+    "index": 66,
+    "title": "The Saint Indeed (Keeping the Heart)",
+    "author": "John Flavel",
+    "format": "PDF",
+    "url": "https://ccel.org/ccel/f/flavel/saintindeed/cache/saintindeed.pdf"
+  },
+  {
+    "id": "CANON-THEO-067",
+    "category": "Theology",
+    "index": 67,
+    "title": "The Method of Grace in the Gospel Redemption",
+    "author": "John Flavel",
+    "format": "PDF",
+    "url": "https://ccel.org/ccel/f/flavel/grace/cache/grace.pdf"
+  },
+  {
+    "id": "CANON-THEO-068",
+    "category": "Theology",
+    "index": 68,
+    "title": "The Necessity of Regeneration",
+    "author": "Stephen Charnock",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/c/charnock/nec_regen/cache/nec_regen.pdf"
+  },
+  {
+    "id": "CANON-THEO-069",
+    "category": "Theology",
+    "index": 69,
+    "title": "Discourse of God's Being the Author of Reconciliation",
+    "author": "Stephen Charnock",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/c/charnock/reconcil/cache/reconcil.pdf"
+  },
+  {
+    "id": "CANON-THEO-070",
+    "category": "Theology",
+    "index": 70,
+    "title": "The Complete Works of Thomas Manton, Vol. I",
+    "author": "Thomas Manton",
+    "format": "PDF",
+    "url": "https://ccel.org/ccel/m/manton/manton01/cache/manton01.pdf"
+  },
+  {
+    "id": "CANON-THEO-071",
+    "category": "Theology",
+    "index": 71,
+    "title": "The Complete Works of Thomas Manton, Vol. II",
+    "author": "Thomas Manton",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/m/manton/manton02/cache/manton02.pdf"
+  },
+  {
+    "id": "CANON-THEO-072",
+    "category": "Theology",
+    "index": 72,
+    "title": "The Ten Commandments",
+    "author": "Thomas Watson",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/w/watson/commandments/cache/commandments.pdf"
+  },
+  {
+    "id": "CANON-THEO-073",
+    "category": "Theology",
+    "index": 73,
+    "title": "A Body of Divinity",
+    "author": "Thomas Watson",
+    "format": "PDF",
+    "url": "https://ccel.org/ccel/w/watson/divinity/cache/divinity.pdf"
+  },
+  {
+    "id": "CANON-THEO-074",
+    "category": "Theology",
+    "index": 74,
+    "title": "The Beatitudes",
+    "author": "Thomas Watson",
+    "format": "HTML",
+    "url": "https://ccel.org/ccel/watson/beatitudes/beatitudes"
+  },
+  {
+    "id": "CANON-THEO-075",
+    "category": "Theology",
+    "index": 75,
+    "title": "The Holy War",
+    "author": "John Bunyan",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/b/bunyan/holy_war/cache/holy_war.pdf"
+  },
+  {
+    "id": "CANON-THEO-076",
+    "category": "Theology",
+    "index": 76,
+    "title": "The Life and Death of Mr. Badman",
+    "author": "John Bunyan",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/b/bunyan/badman/cache/badman.pdf"
+  },
+  {
+    "id": "CANON-THEO-077",
+    "category": "Theology",
+    "index": 77,
+    "title": "Commentary on the Whole Bible (Volume Index)",
+    "author": "Matthew Henry",
+    "format": "HTML / PDF / EPUB",
+    "url": "https://www.ccel.org/ccel/henry/mhc.html"
+  },
+  {
+    "id": "CANON-THEO-078",
+    "category": "Theology",
+    "index": 78,
+    "title": "Commentary on the Whole Bible, Vol. 1 (Genesis-Deut.)",
+    "author": "Matthew Henry",
+    "format": "HTML",
+    "url": "https://www.ccel.org/ccel/henry/mhc1.html"
+  },
+  {
+    "id": "CANON-THEO-079",
+    "category": "Theology",
+    "index": 79,
+    "title": "Freedom of the Will",
+    "author": "Jonathan Edwards",
+    "format": "HTML",
+    "url": "https://ccel.org/ccel/edwards/will.all.html"
+  },
+  {
+    "id": "CANON-THEO-080",
+    "category": "Theology",
+    "index": 80,
+    "title": "Religious Affections",
+    "author": "Jonathan Edwards",
+    "format": "PDF",
+    "url": "https://ccel.org/ccel/e/edwards/affections/cache/affections.pdf"
+  },
+  {
+    "id": "CANON-THEO-081",
+    "category": "Theology",
+    "index": 81,
+    "title": "Works of Jonathan Edwards, Vol. 1 (Original Sin)",
+    "author": "Jonathan Edwards",
+    "format": "PDF",
+    "url": "https://ccel.org/ccel/e/edwards/works1/cache/works1.pdf"
+  },
+  {
+    "id": "CANON-THEO-082",
+    "category": "Theology",
+    "index": 82,
+    "title": "Works of Jonathan Edwards, Vol. 2 (End of Creation)",
+    "author": "Jonathan Edwards",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/e/edwards/works2/cache/works2.pdf"
+  },
+  {
+    "id": "CANON-THEO-083",
+    "category": "Theology",
+    "index": 83,
+    "title": "History of the Work of Redemption",
+    "author": "Jonathan Edwards",
+    "format": "HTML",
+    "url": "https://ccel.org/ccel/edwards/works1.xii.iii.html"
+  },
+  {
+    "id": "CANON-THEO-084",
+    "category": "Theology",
+    "index": 84,
+    "title": "Sermons of Jonathan Edwards",
+    "author": "Jonathan Edwards",
+    "format": "PDF",
+    "url": "https://ccel.org/ccel/e/edwards/sermons/cache/sermons.pdf"
+  },
+  {
+    "id": "CANON-THEO-085",
+    "category": "Theology",
+    "index": 85,
+    "title": "Systematic Theology, Vol. 1",
+    "author": "Charles Hodge",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/h/hodge/theology1/cache/theology1.pdf"
+  },
+  {
+    "id": "CANON-THEO-086",
+    "category": "Theology",
+    "index": 86,
+    "title": "Systematic Theology, Vol. 2",
+    "author": "Charles Hodge",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/h/hodge/theology2/cache/theology2.pdf"
+  },
+  {
+    "id": "CANON-THEO-087",
+    "category": "Theology",
+    "index": 87,
+    "title": "Systematic Theology, Vol. 3",
+    "author": "Charles Hodge",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/h/hodge/theology3/cache/theology3.pdf"
+  },
+  {
+    "id": "CANON-THEO-088",
+    "category": "Theology",
+    "index": 88,
+    "title": "Systematic Theology, Vol. 4 (Index)",
+    "author": "Charles Hodge",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/h/hodge/theology4/cache/theology4.pdf"
+  },
+  {
+    "id": "CANON-THEO-089",
+    "category": "Theology",
+    "index": 89,
+    "title": "Lectures on Calvinism",
+    "author": "Abraham Kuyper",
+    "format": "HTML / PDF / EPUB",
+    "url": "https://ccel.org/ccel/kuyper/lecture"
+  },
+  {
+    "id": "CANON-THEO-090",
+    "category": "Theology",
+    "index": 90,
+    "title": "To Be Near Unto God",
+    "author": "Abraham Kuyper",
+    "format": "HTML",
+    "url": "https://ccel.org/ccel/kuyper/near/near"
+  },
+  {
+    "id": "CANON-THEO-091",
+    "category": "Theology",
+    "index": 91,
+    "title": "The Philosophy of Revelation (Stone Lectures)",
+    "author": "Herman Bavinck",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/b/bavinck/revelation/cache/revelation.pdf"
+  },
+  {
+    "id": "CANON-THEO-092",
+    "category": "Theology",
+    "index": 92,
+    "title": "Systematic Theology",
+    "author": "Louis Berkhof",
+    "format": "HTML",
+    "url": "https://ccel.org/ccel/berkhof/systematictheology/systematictheology.ix.html"
+  },
+  {
+    "id": "CANON-THEO-093",
+    "category": "Theology",
+    "index": 93,
+    "title": "Creeds of Christendom, Vol. I",
+    "author": "Philip Schaff",
+    "format": "PDF",
+    "url": "https://ccel.org/ccel/s/schaff/creeds1/cache/creeds1.pdf"
+  },
+  {
+    "id": "CANON-THEO-094",
+    "category": "Theology",
+    "index": 94,
+    "title": "Creeds of Christendom, Vol. II",
+    "author": "Philip Schaff",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/s/schaff/creeds2/cache/creeds2.pdf"
+  },
+  {
+    "id": "CANON-THEO-095",
+    "category": "Theology",
+    "index": 95,
+    "title": "New Schaff-Herzog Encyclopedia, Vol. II",
+    "author": "Philip Schaff",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/s/schaff/encyc02/cache/encyc02.pdf"
+  },
+  {
+    "id": "CANON-THEO-096",
+    "category": "Theology",
+    "index": 96,
+    "title": "New Schaff-Herzog Encyclopedia, Vol. XIII (Index)",
+    "author": "Philip Schaff",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/s/schaff/encyc13a/cache/encyc13a.pdf"
+  },
+  {
+    "id": "CANON-THEO-097",
+    "category": "Theology",
+    "index": 97,
+    "title": "Holiness: Its Nature, Hindrances, Difficulties, and Roots",
+    "author": "J.C. Ryle",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/r/ryle/holiness/cache/holiness.pdf"
+  },
+  {
+    "id": "CANON-THEO-098",
+    "category": "Theology",
+    "index": 98,
+    "title": "The Upper Room",
+    "author": "J.C. Ryle",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/r/ryle/upper_room/cache/upper_room.pdf"
+  },
+  {
+    "id": "CANON-THEO-099",
+    "category": "Theology",
+    "index": 99,
+    "title": "Spurgeon's Sermons, Vol. 01 (1855)",
+    "author": "Charles H. Spurgeon",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/s/spurgeon/sermons01/cache/sermons01.pdf"
+  },
+  {
+    "id": "CANON-THEO-100",
+    "category": "Theology",
+    "index": 100,
+    "title": "Spurgeon's Sermons, Vol. 02 (1856)",
+    "author": "Charles H. Spurgeon",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/s/spurgeon/sermons02/cache/sermons02.pdf"
+  },
+  {
+    "id": "CANON-PHIL-001",
+    "category": "Philosophy",
+    "index": 1,
+    "title": "The Cambridge Platonists (Anthology)",
+    "author": "E.T. Campagnac (ed.)",
+    "format": "Archive.org PDF / Text",
+    "url": "https://archive.org/details/cambridgeplatoni00camp"
+  },
+  {
+    "id": "CANON-PHIL-002",
+    "category": "Philosophy",
+    "index": 2,
+    "title": "Select Discourses",
+    "author": "John Smith (Cambridge Platonist)",
+    "format": "Archive.org PDF / Text",
+    "url": "https://archive.org/details/selectdiscourses00smit"
+  },
+  {
+    "id": "CANON-PHIL-003",
+    "category": "Philosophy",
+    "index": 3,
+    "title": "The True Intellectual System of the Universe",
+    "author": "Ralph Cudworth",
+    "format": "Archive.org PDF / Text",
+    "url": "https://archive.org/details/trueintellectual00cudw"
+  },
+  {
+    "id": "CANON-PHIL-004",
+    "category": "Philosophy",
+    "index": 4,
+    "title": "True Intellectual System + Eternal and Immutable Morality",
+    "author": "Ralph Cudworth",
+    "format": "Archive.org PDF / Text",
+    "url": "https://archive.org/details/trueintellectual01cudwuoft"
+  },
+  {
+    "id": "CANON-PHIL-005",
+    "category": "Philosophy",
+    "index": 5,
+    "title": "Divine Dialogues",
+    "author": "Henry More",
+    "format": "Archive.org PDF / Text",
+    "url": "https://archive.org/details/moredivinedialogues"
+  },
+  {
+    "id": "CANON-PHIL-006",
+    "category": "Philosophy",
+    "index": 6,
+    "title": "A Collection of Several Philosophical Writings (incl. Immortality of the Soul)",
+    "author": "Henry More",
+    "format": "Archive.org PDF / Text",
+    "url": "https://archive.org/details/collectionofseve00more"
+  },
+  {
+    "id": "CANON-PHIL-007",
+    "category": "Philosophy",
+    "index": 7,
+    "title": "Philosophical Writings of Henry More (Antidote Against Atheism / Enchiridion)",
+    "author": "Henry More",
+    "format": "PDF",
+    "url": "https://ia601502.us.archive.org/16/items/in.ernet.dli.2015.506447/2015.506447.philosophical-writings_text.pdf"
+  },
+  {
+    "id": "CANON-PHIL-008",
+    "category": "Philosophy",
+    "index": 8,
+    "title": "An Elegant and Learned Discourse of the Light of Nature",
+    "author": "Nathaniel Culverwell",
+    "format": "HTML / PDF",
+    "url": "https://oll.libertyfund.org/titles/greene-an-elegant-and-learned-discourse-of-the-light-of-nature"
+  },
+  {
+    "id": "CANON-PHIL-009",
+    "category": "Philosophy",
+    "index": 9,
+    "title": "The Works of the Learned Benjamin Whichcote, Vol. 3",
+    "author": "Benjamin Whichcote",
+    "format": "Archive.org PDF / Text",
+    "url": "https://archive.org/details/bim_eighteenth-century_the-works-of-the-learned_whichcote-benjamin_1751_3"
+  },
+  {
+    "id": "CANON-PHIL-010",
+    "category": "Philosophy",
+    "index": 10,
+    "title": "Rational Theology and Christian Philosophy, Vol. 2",
+    "author": "John Tulloch",
+    "format": "Archive.org Audio",
+    "url": "https://archive.org/details/rational_theology_volume_2_2002_librivox"
+  },
+  {
+    "id": "CANON-PHIL-011",
+    "category": "Philosophy",
+    "index": 11,
+    "title": "Sphaera Civitatis (1588, Oxford Aristotelian)",
+    "author": "John Case",
+    "format": "Archive.org PDF / Text",
+    "url": "https://archive.org/details/sphaeracivitatis00case"
+  },
+  {
+    "id": "CANON-PHIL-012",
+    "category": "Philosophy",
+    "index": 12,
+    "title": "Logicae Artis Compendium (Works Vol. 6, Oxford)",
+    "author": "Robert Sanderson",
+    "format": "Archive.org Text",
+    "url": "https://archive.org/stream/worksrobertsand06sanduoft/worksrobertsand06sanduoft_djvu.txt"
+  },
+  {
+    "id": "CANON-PHIL-013",
+    "category": "Philosophy",
+    "index": 13,
+    "title": "Sopra lo amore (Commentary on Plato's Symposium)",
+    "author": "Marsilio Ficino",
+    "format": "Archive.org PDF / Text",
+    "url": "https://archive.org/details/McGillLibrary-rbsc_marsilio-ficino_PA4279S8F51544-16012"
+  },
+  {
+    "id": "CANON-PHIL-014",
+    "category": "Philosophy",
+    "index": 14,
+    "title": "On the Dignity of Man",
+    "author": "Giovanni Pico della Mirandola",
+    "format": "Archive.org",
+    "url": "https://archive.org/details/picodellamirando0000giov"
+  },
+  {
+    "id": "CANON-PHIL-015",
+    "category": "Philosophy",
+    "index": 15,
+    "title": "Introduction to the Philosophy and Writings of Plato",
+    "author": "Thomas Taylor",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/10214"
+  },
+  {
+    "id": "CANON-PHIL-016",
+    "category": "Philosophy",
+    "index": 16,
+    "title": "Select Works of Porphyry (trans. Thomas Taylor)",
+    "author": "Porphyry",
+    "format": "Archive.org PDF / Text",
+    "url": "https://archive.org/details/b28747197"
+  },
+  {
+    "id": "CANON-PHIL-017",
+    "category": "Philosophy",
+    "index": 17,
+    "title": "On Aristotle Categories",
+    "author": "Porphyry",
+    "format": "Archive.org PDF / Text",
+    "url": "https://archive.org/details/porphyry-on-aristotle-categories"
+  },
+  {
+    "id": "CANON-PHIL-018",
+    "category": "Philosophy",
+    "index": 18,
+    "title": "On the Mysteries (De Mysteriis, trans. Taylor)",
+    "author": "Iamblichus",
+    "format": "Archive.org PDF / Text",
+    "url": "https://archive.org/details/b24884170"
+  },
+  {
+    "id": "CANON-PHIL-019",
+    "category": "Philosophy",
+    "index": 19,
+    "title": "De Mysteriis (Greek-English)",
+    "author": "Iamblichus",
+    "format": "Archive.org PDF / Text",
+    "url": "https://archive.org/details/dillon-clark-de-mysteriis-gr-en-2003"
+  },
+  {
+    "id": "CANON-PHIL-020",
+    "category": "Philosophy",
+    "index": 20,
+    "title": "Life of Pythagoras (trans. Thomas Taylor)",
+    "author": "Iamblichus",
+    "format": "Archive.org PDF / Text",
+    "url": "https://archive.org/details/Taylor1818IamblichusLifeOfPythagoras"
+  },
+  {
+    "id": "CANON-PHIL-021",
+    "category": "Philosophy",
+    "index": 21,
+    "title": "The Enneads (trans. Stephen MacKenna)",
+    "author": "Plotinus",
+    "format": "Archive.org PDF / Text",
+    "url": "https://archive.org/details/plotinustheennea033190mbp"
+  },
+  {
+    "id": "CANON-PHIL-022",
+    "category": "Philosophy",
+    "index": 22,
+    "title": "The Enneads, Vol. 1 (trans. MacKenna, 1917)",
+    "author": "Plotinus",
+    "format": "Archive.org PDF / Text",
+    "url": "https://archive.org/details/theenneads01plot"
+  },
+  {
+    "id": "CANON-PHIL-023",
+    "category": "Philosophy",
+    "index": 23,
+    "title": "Select Works of Plotinus (trans. Thomas Taylor)",
+    "author": "Plotinus",
+    "format": "Archive.org PDF / Text",
+    "url": "https://archive.org/details/selectworksofplo00plotuoft"
+  },
+  {
+    "id": "CANON-PHIL-024",
+    "category": "Philosophy",
+    "index": 24,
+    "title": "The Enneads (trans. Kenneth Guthrie, Audio)",
+    "author": "Plotinus",
+    "format": "Archive.org Audio",
+    "url": "https://archive.org/details/enneads_-plotinus_1806_librivox"
+  },
+  {
+    "id": "CANON-PHIL-025",
+    "category": "Philosophy",
+    "index": 25,
+    "title": "Elements of Theology (Dodds Revised Text)",
+    "author": "Proclus",
+    "format": "Archive.org PDF / Text",
+    "url": "https://archive.org/details/dodds-elements-of-theology-en-1963"
+  },
+  {
+    "id": "CANON-PHIL-026",
+    "category": "Philosophy",
+    "index": 26,
+    "title": "Elements of Theology (trans. Taylor, Audio)",
+    "author": "Proclus",
+    "format": "Archive.org Audio",
+    "url": "https://archive.org/details/elements_of_theology_1905_librivox"
+  },
+  {
+    "id": "CANON-PHIL-027",
+    "category": "Philosophy",
+    "index": 27,
+    "title": "Platonic Theology",
+    "author": "Proclus",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/77393"
+  },
+  {
+    "id": "CANON-PHIL-028",
+    "category": "Philosophy",
+    "index": 28,
+    "title": "Commentaries on the Timaeus of Plato (trans. Taylor)",
+    "author": "Proclus",
+    "format": "Archive.org PDF / Text",
+    "url": "https://archive.org/details/proclusontimaeus01procuoft"
+  },
+  {
+    "id": "CANON-PHIL-029",
+    "category": "Philosophy",
+    "index": 29,
+    "title": "Commentaries on Book I of Euclid's Elements (trans. Taylor)",
+    "author": "Proclus",
+    "format": "Archive.org PDF / Text",
+    "url": "https://archive.org/details/taylor-philosophical-and-mathematical-commentaries...-t.-1-en-1792"
+  },
+  {
+    "id": "CANON-PHIL-030",
+    "category": "Philosophy",
+    "index": 30,
+    "title": "On Aristotle Physics 1.3-4",
+    "author": "Simplicius of Cilicia",
+    "format": "Archive.org",
+    "url": "https://archive.org/details/simpliciusonaris0000simp"
+  },
+  {
+    "id": "CANON-PHIL-031",
+    "category": "Philosophy",
+    "index": 31,
+    "title": "On Aristotle's Categories 1-4",
+    "author": "Simplicius of Cilicia",
+    "format": "Archive.org",
+    "url": "https://archive.org/details/onaristotlescate00simp"
+  },
+  {
+    "id": "CANON-PHIL-032",
+    "category": "Philosophy",
+    "index": 32,
+    "title": "On Aristotle's Metaphysics 1",
+    "author": "Alexander of Aphrodisias",
+    "format": "Archive.org PDF / Text",
+    "url": "https://archive.org/details/alexander-of-aphrodisias-on-aristotles-metaphysics-1"
+  },
+  {
+    "id": "CANON-PHIL-033",
+    "category": "Philosophy",
+    "index": 33,
+    "title": "On Aristotle's Categories",
+    "author": "Ammonius Hermiae",
+    "format": "Archive.org",
+    "url": "https://archive.org/details/onaristotlescate0000ammo"
+  },
+  {
+    "id": "CANON-PHIL-034",
+    "category": "Philosophy",
+    "index": 34,
+    "title": "On the Gods and the World",
+    "author": "Sallustius",
+    "format": "Archive.org",
+    "url": "https://archive.org/details/sallustongodswor0000sall"
+  },
+  {
+    "id": "CANON-PHIL-035",
+    "category": "Philosophy",
+    "index": 35,
+    "title": "Problems and Solutions Concerning First Principles",
+    "author": "Damascius",
+    "format": "Archive.org PDF / Text",
+    "url": "https://archive.org/details/damascius-problems-and-solutions-concerning-first-principles-aar-religions-in-tr"
+  },
+  {
+    "id": "CANON-PHIL-036",
+    "category": "Philosophy",
+    "index": 36,
+    "title": "The Consolation of Philosophy",
+    "author": "Boethius",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/14328"
+  },
+  {
+    "id": "CANON-PHIL-037",
+    "category": "Philosophy",
+    "index": 37,
+    "title": "On the Divine Names",
+    "author": "Pseudo-Dionysius",
+    "format": "PDF",
+    "url": "https://www.ccel.org/ccel/r/rolt/dionysius/cache/dionysius.pdf"
+  },
+  {
+    "id": "CANON-PHIL-038",
+    "category": "Philosophy",
+    "index": 38,
+    "title": "Republic (Gutenberg Ed.)",
+    "author": "Plato",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/1497"
+  },
+  {
+    "id": "CANON-PHIL-039",
+    "category": "Philosophy",
+    "index": 39,
+    "title": "Apology (Gutenberg Ed.)",
+    "author": "Plato",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/1656"
+  },
+  {
+    "id": "CANON-PHIL-040",
+    "category": "Philosophy",
+    "index": 40,
+    "title": "Symposium (Gutenberg Ed.)",
+    "author": "Plato",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/1600"
+  },
+  {
+    "id": "CANON-PHIL-041",
+    "category": "Philosophy",
+    "index": 41,
+    "title": "Phaedrus (Gutenberg Ed.)",
+    "author": "Plato",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/1636"
+  },
+  {
+    "id": "CANON-PHIL-042",
+    "category": "Philosophy",
+    "index": 42,
+    "title": "Phaedo (Gutenberg Ed.)",
+    "author": "Plato",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/1658"
+  },
+  {
+    "id": "CANON-PHIL-043",
+    "category": "Philosophy",
+    "index": 43,
+    "title": "Laws (Gutenberg Ed.)",
+    "author": "Plato",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/1750"
+  },
+  {
+    "id": "CANON-PHIL-044",
+    "category": "Philosophy",
+    "index": 44,
+    "title": "Laws (Ancient Greek, Gutenberg)",
+    "author": "Plato",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/36284"
+  },
+  {
+    "id": "CANON-PHIL-045",
+    "category": "Philosophy",
+    "index": 45,
+    "title": "Gorgias (Gutenberg Ed.)",
+    "author": "Plato",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/1672"
+  },
+  {
+    "id": "CANON-PHIL-046",
+    "category": "Philosophy",
+    "index": 46,
+    "title": "Theaetetus (Gutenberg Ed.)",
+    "author": "Plato",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/1726"
+  },
+  {
+    "id": "CANON-PHIL-047",
+    "category": "Philosophy",
+    "index": 47,
+    "title": "Meno (Gutenberg Ed.)",
+    "author": "Plato",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/1643"
+  },
+  {
+    "id": "CANON-PHIL-048",
+    "category": "Philosophy",
+    "index": 48,
+    "title": "Euthyphro (Gutenberg Ed.)",
+    "author": "Plato",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/1642"
+  },
+  {
+    "id": "CANON-PHIL-049",
+    "category": "Philosophy",
+    "index": 49,
+    "title": "Crito (Gutenberg Ed.)",
+    "author": "Plato",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/1657"
+  },
+  {
+    "id": "CANON-PHIL-050",
+    "category": "Philosophy",
+    "index": 50,
+    "title": "Protagoras (Gutenberg Ed.)",
+    "author": "Plato",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/1591"
+  },
+  {
+    "id": "CANON-PHIL-051",
+    "category": "Philosophy",
+    "index": 51,
+    "title": "Critias (Gutenberg Ed.)",
+    "author": "Plato",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/1571"
+  },
+  {
+    "id": "CANON-PHIL-052",
+    "category": "Philosophy",
+    "index": 52,
+    "title": "Sophist (Gutenberg Ed.)",
+    "author": "Plato",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/1735"
+  },
+  {
+    "id": "CANON-PHIL-053",
+    "category": "Philosophy",
+    "index": 53,
+    "title": "Sophist (Ancient Greek, Gutenberg)",
+    "author": "Plato",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/34951"
+  },
+  {
+    "id": "CANON-PHIL-054",
+    "category": "Philosophy",
+    "index": 54,
+    "title": "Cratylus (Gutenberg Ed.)",
+    "author": "Plato",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/1616"
+  },
+  {
+    "id": "CANON-PHIL-055",
+    "category": "Philosophy",
+    "index": 55,
+    "title": "Cratylus (Ancient Greek, Gutenberg)",
+    "author": "Plato",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/34879"
+  },
+  {
+    "id": "CANON-PHIL-056",
+    "category": "Philosophy",
+    "index": 56,
+    "title": "Parmenides (Gutenberg Ed.)",
+    "author": "Plato",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/1687"
+  },
+  {
+    "id": "CANON-PHIL-057",
+    "category": "Philosophy",
+    "index": 57,
+    "title": "Statesman (Gutenberg Ed.)",
+    "author": "Plato",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/1738"
+  },
+  {
+    "id": "CANON-PHIL-058",
+    "category": "Philosophy",
+    "index": 58,
+    "title": "Laches (Gutenberg Ed.)",
+    "author": "Plato",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/1584"
+  },
+  {
+    "id": "CANON-PHIL-059",
+    "category": "Philosophy",
+    "index": 59,
+    "title": "Charmides (Gutenberg Ed.)",
+    "author": "Plato",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/1580"
+  },
+  {
+    "id": "CANON-PHIL-060",
+    "category": "Philosophy",
+    "index": 60,
+    "title": "Philebus (Gutenberg Ed.)",
+    "author": "Plato",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/1744"
+  },
+  {
+    "id": "CANON-PHIL-061",
+    "category": "Philosophy",
+    "index": 61,
+    "title": "Timaeus (Gutenberg Ed.)",
+    "author": "Plato",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/1572"
+  },
+  {
+    "id": "CANON-PHIL-062",
+    "category": "Philosophy",
+    "index": 62,
+    "title": "Nicomachean Ethics (Gutenberg Ed.)",
+    "author": "Aristotle",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/8438"
+  },
+  {
+    "id": "CANON-PHIL-063",
+    "category": "Philosophy",
+    "index": 63,
+    "title": "Politics (Gutenberg Ed.)",
+    "author": "Aristotle",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/6762"
+  },
+  {
+    "id": "CANON-PHIL-064",
+    "category": "Philosophy",
+    "index": 64,
+    "title": "Apology",
+    "author": "Plato",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Plato/apology.html"
+  },
+  {
+    "id": "CANON-PHIL-065",
+    "category": "Philosophy",
+    "index": 65,
+    "title": "Crito",
+    "author": "Plato",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Plato/crito.html"
+  },
+  {
+    "id": "CANON-PHIL-066",
+    "category": "Philosophy",
+    "index": 66,
+    "title": "Phaedo",
+    "author": "Plato",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Plato/phaedo.html"
+  },
+  {
+    "id": "CANON-PHIL-067",
+    "category": "Philosophy",
+    "index": 67,
+    "title": "Symposium",
+    "author": "Plato",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Plato/symposium.html"
+  },
+  {
+    "id": "CANON-PHIL-068",
+    "category": "Philosophy",
+    "index": 68,
+    "title": "Phaedrus",
+    "author": "Plato",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Plato/phaedrus.html"
+  },
+  {
+    "id": "CANON-PHIL-069",
+    "category": "Philosophy",
+    "index": 69,
+    "title": "Meno",
+    "author": "Plato",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Plato/meno.html"
+  },
+  {
+    "id": "CANON-PHIL-070",
+    "category": "Philosophy",
+    "index": 70,
+    "title": "Gorgias",
+    "author": "Plato",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Plato/gorgias.html"
+  },
+  {
+    "id": "CANON-PHIL-071",
+    "category": "Philosophy",
+    "index": 71,
+    "title": "Protagoras",
+    "author": "Plato",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Plato/protagoras.html"
+  },
+  {
+    "id": "CANON-PHIL-072",
+    "category": "Philosophy",
+    "index": 72,
+    "title": "Theaetetus",
+    "author": "Plato",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Plato/theatu.html"
+  },
+  {
+    "id": "CANON-PHIL-073",
+    "category": "Philosophy",
+    "index": 73,
+    "title": "Sophist",
+    "author": "Plato",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Plato/sophist.html"
+  },
+  {
+    "id": "CANON-PHIL-074",
+    "category": "Philosophy",
+    "index": 74,
+    "title": "Statesman",
+    "author": "Plato",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Plato/stateman.html"
+  },
+  {
+    "id": "CANON-PHIL-075",
+    "category": "Philosophy",
+    "index": 75,
+    "title": "Parmenides",
+    "author": "Plato",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Plato/parmenides.html"
+  },
+  {
+    "id": "CANON-PHIL-076",
+    "category": "Philosophy",
+    "index": 76,
+    "title": "Philebus",
+    "author": "Plato",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Plato/philebus.html"
+  },
+  {
+    "id": "CANON-PHIL-077",
+    "category": "Philosophy",
+    "index": 77,
+    "title": "Timaeus",
+    "author": "Plato",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Plato/timaeus.html"
+  },
+  {
+    "id": "CANON-PHIL-078",
+    "category": "Philosophy",
+    "index": 78,
+    "title": "Critias",
+    "author": "Plato",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Plato/critias.html"
+  },
+  {
+    "id": "CANON-PHIL-079",
+    "category": "Philosophy",
+    "index": 79,
+    "title": "Laws",
+    "author": "Plato",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Plato/laws.html"
+  },
+  {
+    "id": "CANON-PHIL-080",
+    "category": "Philosophy",
+    "index": 80,
+    "title": "Euthyphro",
+    "author": "Plato",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Plato/euthyfro.html"
+  },
+  {
+    "id": "CANON-PHIL-081",
+    "category": "Philosophy",
+    "index": 81,
+    "title": "Cratylus",
+    "author": "Plato",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Plato/cratylus.html"
+  },
+  {
+    "id": "CANON-PHIL-082",
+    "category": "Philosophy",
+    "index": 82,
+    "title": "Laches",
+    "author": "Plato",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Plato/laches.html"
+  },
+  {
+    "id": "CANON-PHIL-083",
+    "category": "Philosophy",
+    "index": 83,
+    "title": "Charmides",
+    "author": "Plato",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Plato/charmides.html"
+  },
+  {
+    "id": "CANON-PHIL-084",
+    "category": "Philosophy",
+    "index": 84,
+    "title": "Ion",
+    "author": "Plato",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Plato/ion.html"
+  },
+  {
+    "id": "CANON-PHIL-085",
+    "category": "Philosophy",
+    "index": 85,
+    "title": "Lysis",
+    "author": "Plato",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Plato/lysis.html"
+  },
+  {
+    "id": "CANON-PHIL-086",
+    "category": "Philosophy",
+    "index": 86,
+    "title": "Euthydemus",
+    "author": "Plato",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Plato/euthydemus.html"
+  },
+  {
+    "id": "CANON-PHIL-087",
+    "category": "Philosophy",
+    "index": 87,
+    "title": "Politics",
+    "author": "Aristotle",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Aristotle/politics.1.one.html"
+  },
+  {
+    "id": "CANON-PHIL-088",
+    "category": "Philosophy",
+    "index": 88,
+    "title": "Metaphysics",
+    "author": "Aristotle",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Aristotle/metaphysics.1.i.html"
+  },
+  {
+    "id": "CANON-PHIL-089",
+    "category": "Philosophy",
+    "index": 89,
+    "title": "Physics",
+    "author": "Aristotle",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Aristotle/physics.html"
+  },
+  {
+    "id": "CANON-PHIL-090",
+    "category": "Philosophy",
+    "index": 90,
+    "title": "Categories",
+    "author": "Aristotle",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Aristotle/categories.1.1.html"
+  },
+  {
+    "id": "CANON-PHIL-091",
+    "category": "Philosophy",
+    "index": 91,
+    "title": "De Interpretatione",
+    "author": "Aristotle",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Aristotle/interpretation.html"
+  },
+  {
+    "id": "CANON-PHIL-092",
+    "category": "Philosophy",
+    "index": 92,
+    "title": "Prior Analytics",
+    "author": "Aristotle",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Aristotle/prior.html"
+  },
+  {
+    "id": "CANON-PHIL-093",
+    "category": "Philosophy",
+    "index": 93,
+    "title": "Posterior Analytics",
+    "author": "Aristotle",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Aristotle/posterior.html"
+  },
+  {
+    "id": "CANON-PHIL-094",
+    "category": "Philosophy",
+    "index": 94,
+    "title": "Topics",
+    "author": "Aristotle",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Aristotle/topics.html"
+  },
+  {
+    "id": "CANON-PHIL-095",
+    "category": "Philosophy",
+    "index": 95,
+    "title": "Rhetoric",
+    "author": "Aristotle",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Aristotle/rhetoric.html"
+  },
+  {
+    "id": "CANON-PHIL-096",
+    "category": "Philosophy",
+    "index": 96,
+    "title": "Poetics",
+    "author": "Aristotle",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Aristotle/poetics.html"
+  },
+  {
+    "id": "CANON-PHIL-097",
+    "category": "Philosophy",
+    "index": 97,
+    "title": "On the Heavens (De Caelo)",
+    "author": "Aristotle",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Aristotle/heavens.html"
+  },
+  {
+    "id": "CANON-PHIL-098",
+    "category": "Philosophy",
+    "index": 98,
+    "title": "Meteorology",
+    "author": "Aristotle",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Aristotle/meteorology.html"
+  },
+  {
+    "id": "CANON-PHIL-099",
+    "category": "Philosophy",
+    "index": 99,
+    "title": "The Enneads (Ennead V)",
+    "author": "Plotinus",
+    "format": "HTML",
+    "url": "https://classics.mit.edu/Plotinus/enneads.5.fifth.html"
+  },
+  {
+    "id": "CANON-PHIL-100",
+    "category": "Philosophy",
+    "index": 100,
+    "title": "The Elements of Theology",
+    "author": "Proclus",
+    "format": "Archive.org PDF / Text",
+    "url": "https://archive.org/details/thomastaylor/page/n805"
+  },
+  {
+    "id": "CANON-MATH-001",
+    "category": "Mathematics",
+    "index": 1,
+    "title": "Elements",
+    "author": "Euclid",
+    "format": "PDF",
+    "url": "https://www.gutenberg.org/files/21076/21076-pdf.pdf"
+  },
+  {
+    "id": "CANON-MATH-002",
+    "category": "Mathematics",
+    "index": 2,
+    "title": "The Works of Archimedes",
+    "author": "Archimedes",
+    "format": "Archive.org PDF / Text",
+    "url": "https://archive.org/details/worksofarchimede00arch"
+  },
+  {
+    "id": "CANON-MATH-003",
+    "category": "Mathematics",
+    "index": 3,
+    "title": "The Foundations of Geometry",
+    "author": "David Hilbert",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/17384"
+  },
+  {
+    "id": "CANON-MATH-004",
+    "category": "Mathematics",
+    "index": 4,
+    "title": "Contributions to the Founding of the Theory of Transfinite Numbers",
+    "author": "Georg Cantor",
+    "format": "Archive.org PDF / Text",
+    "url": "https://archive.org/details/contributionstot003626mbp"
+  },
+  {
+    "id": "CANON-MATH-005",
+    "category": "Mathematics",
+    "index": 5,
+    "title": "The Mathematical Analysis of Logic",
+    "author": "George Boole",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/36884"
+  },
+  {
+    "id": "CANON-MATH-006",
+    "category": "Mathematics",
+    "index": 6,
+    "title": "An Investigation of the Laws of Thought",
+    "author": "George Boole",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/15114"
+  },
+  {
+    "id": "CANON-MATH-007",
+    "category": "Mathematics",
+    "index": 7,
+    "title": "Essays on the Theory of Numbers",
+    "author": "Richard Dedekind",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/21016"
+  },
+  {
+    "id": "CANON-MATH-008",
+    "category": "Mathematics",
+    "index": 8,
+    "title": "A Philosophical Essay on Probabilities",
+    "author": "Pierre-Simon Laplace",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/58881"
+  },
+  {
+    "id": "CANON-MATH-009",
+    "category": "Mathematics",
+    "index": 9,
+    "title": "Theory of Groups of Finite Order",
+    "author": "William Burnside",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/40395"
+  },
+  {
+    "id": "CANON-MATH-010",
+    "category": "Mathematics",
+    "index": 10,
+    "title": "The Integration of Functions of a Single Variable",
+    "author": "G.H. Hardy",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/38993"
+  },
+  {
+    "id": "CANON-MATH-011",
+    "category": "Mathematics",
+    "index": 11,
+    "title": "Orders of Infinity",
+    "author": "G.H. Hardy",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/38079"
+  },
+  {
+    "id": "CANON-MATH-012",
+    "category": "Mathematics",
+    "index": 12,
+    "title": "Principia Mathematica, Vol. 1",
+    "author": "A.N. Whitehead & Bertrand Russell",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/78050"
+  },
+  {
+    "id": "CANON-MATH-013",
+    "category": "Mathematics",
+    "index": 13,
+    "title": "Principia Mathematica, Vol. 2",
+    "author": "A.N. Whitehead & Bertrand Russell",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/78255"
+  },
+  {
+    "id": "CANON-MATH-014",
+    "category": "Mathematics",
+    "index": 14,
+    "title": "Introduction to Mathematical Philosophy",
+    "author": "Bertrand Russell",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/41654"
+  },
+  {
+    "id": "CANON-MATH-015",
+    "category": "Mathematics",
+    "index": 15,
+    "title": "An Introduction to Mathematics",
+    "author": "Alfred North Whitehead",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/41568"
+  },
+  {
+    "id": "CANON-MATH-016",
+    "category": "Mathematics",
+    "index": 16,
+    "title": "The Concept of Nature",
+    "author": "Alfred North Whitehead",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/18835"
+  },
+  {
+    "id": "CANON-MATH-017",
+    "category": "Mathematics",
+    "index": 17,
+    "title": "The Evanston Colloquium: Lectures on Mathematics",
+    "author": "Felix Klein",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/36154"
+  },
+  {
+    "id": "CANON-MATH-018",
+    "category": "Mathematics",
+    "index": 18,
+    "title": "The Foundations of Science",
+    "author": "Henri Poincaré",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/39713"
+  },
+  {
+    "id": "CANON-MATH-019",
+    "category": "Mathematics",
+    "index": 19,
+    "title": "Science and Hypothesis",
+    "author": "Henri Poincaré",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/37157"
+  },
+  {
+    "id": "CANON-MATH-020",
+    "category": "Mathematics",
+    "index": 20,
+    "title": "Calculus Made Easy",
+    "author": "Silvanus P. Thompson",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/33283"
+  },
+  {
+    "id": "CANON-MATH-021",
+    "category": "Mathematics",
+    "index": 21,
+    "title": "Elementary Illustrations of the Differential and Integral Calculus",
+    "author": "Augustus De Morgan",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/39041"
+  },
+  {
+    "id": "CANON-MATH-022",
+    "category": "Mathematics",
+    "index": 22,
+    "title": "Elements of Arithmetic",
+    "author": "Augustus De Morgan",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/68662"
+  },
+  {
+    "id": "CANON-MATH-023",
+    "category": "Mathematics",
+    "index": 23,
+    "title": "First Notions of Logic",
+    "author": "Augustus De Morgan",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/67017"
+  },
+  {
+    "id": "CANON-MATH-024",
+    "category": "Mathematics",
+    "index": 24,
+    "title": "On the Study and Difficulties of Mathematics",
+    "author": "Augustus De Morgan",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/39088"
+  },
+  {
+    "id": "CANON-MATH-025",
+    "category": "Mathematics",
+    "index": 25,
+    "title": "A Budget of Paradoxes, Vol. 1",
+    "author": "Augustus De Morgan",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/23100"
+  },
+  {
+    "id": "CANON-MATH-026",
+    "category": "Mathematics",
+    "index": 26,
+    "title": "Introduction to Infinitesimal Analysis",
+    "author": "Oswald Veblen & N.J. Lennes",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/18741"
+  },
+  {
+    "id": "CANON-MATH-027",
+    "category": "Mathematics",
+    "index": 27,
+    "title": "Mathematical Recreations and Essays",
+    "author": "W.W. Rouse Ball",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/26839"
+  },
+  {
+    "id": "CANON-MATH-028",
+    "category": "Mathematics",
+    "index": 28,
+    "title": "A Short Account of the History of Mathematics",
+    "author": "W.W. Rouse Ball",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/31246"
+  },
+  {
+    "id": "CANON-MATH-029",
+    "category": "Mathematics",
+    "index": 29,
+    "title": "Flatland: A Romance of Many Dimensions",
+    "author": "Edwin A. Abbott",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/201"
+  },
+  {
+    "id": "CANON-MATH-030",
+    "category": "Mathematics",
+    "index": 30,
+    "title": "Lectures on Ten British Mathematicians",
+    "author": "Alexander Macfarlane",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/9942"
+  },
+  {
+    "id": "CANON-MATH-031",
+    "category": "Mathematics",
+    "index": 31,
+    "title": "On the Theory of the Infinite in Modern Thought",
+    "author": "Eleanor F. Jourdain",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/74732"
+  },
+  {
+    "id": "CANON-MATH-032",
+    "category": "Mathematics",
+    "index": 32,
+    "title": "Book of Proof",
+    "author": "Richard Hammack",
+    "format": "PDF",
+    "url": "https://richardhammack.github.io/BookOfProof/Main.pdf"
+  },
+  {
+    "id": "CANON-MATH-033",
+    "category": "Mathematics",
+    "index": 33,
+    "title": "Linear Algebra Done Right",
+    "author": "Sheldon Axler",
+    "format": "PDF / Web",
+    "url": "https://linear.axler.net"
+  },
+  {
+    "id": "CANON-MATH-034",
+    "category": "Mathematics",
+    "index": 34,
+    "title": "Algebraic Topology",
+    "author": "Allen Hatcher",
+    "format": "PDF / Web",
+    "url": "https://pi.math.cornell.edu/~hatcher/AT/ATpage.html"
+  },
+  {
+    "id": "CANON-MATH-035",
+    "category": "Mathematics",
+    "index": 35,
+    "title": "Graph Theory",
+    "author": "Reinhard Diestel",
+    "format": "PDF",
+    "url": "https://www.prip.tuwien.ac.at/staffpages/yll/docs/graph_theory_book_diestel.pdf"
+  },
+  {
+    "id": "CANON-MATH-036",
+    "category": "Mathematics",
+    "index": 36,
+    "title": "Probability: Theory and Examples",
+    "author": "Rick Durrett",
+    "format": "PDF",
+    "url": "https://sites.math.duke.edu/~rtd/PTE/PTE5_011119.pdf"
+  },
+  {
+    "id": "CANON-MATH-037",
+    "category": "Mathematics",
+    "index": 37,
+    "title": "Convex Optimization",
+    "author": "Stephen Boyd & Lieven Vandenberghe",
+    "format": "PDF",
+    "url": "https://web.stanford.edu/~boyd/cvxbook/bv_cvxbook.pdf"
+  },
+  {
+    "id": "CANON-MATH-038",
+    "category": "Mathematics",
+    "index": 38,
+    "title": "Calculus Volume 1",
+    "author": "OpenStax",
+    "format": "OpenStax PDF / Web",
+    "url": "https://openstax.org/details/books/calculus-volume-1"
+  },
+  {
+    "id": "CANON-MATH-039",
+    "category": "Mathematics",
+    "index": 39,
+    "title": "Calculus Volume 2",
+    "author": "OpenStax",
+    "format": "OpenStax PDF / Web",
+    "url": "https://openstax.org/details/books/calculus-volume-2"
+  },
+  {
+    "id": "CANON-MATH-040",
+    "category": "Mathematics",
+    "index": 40,
+    "title": "Algebra and Trigonometry 2e",
+    "author": "OpenStax",
+    "format": "OpenStax PDF / Web",
+    "url": "https://openstax.org/details/books/algebra-and-trigonometry-2e"
+  },
+  {
+    "id": "CANON-MATH-041",
+    "category": "Mathematics",
+    "index": 41,
+    "title": "College Algebra 2e",
+    "author": "OpenStax",
+    "format": "OpenStax PDF / Web",
+    "url": "https://openstax.org/details/books/college-algebra-2e"
+  },
+  {
+    "id": "CANON-MATH-042",
+    "category": "Mathematics",
+    "index": 42,
+    "title": "Introductory Statistics 2e",
+    "author": "OpenStax",
+    "format": "OpenStax PDF / Web",
+    "url": "https://openstax.org/details/books/introductory-statistics-2e"
+  },
+  {
+    "id": "CANON-MATH-043",
+    "category": "Mathematics",
+    "index": 43,
+    "title": "Linear Algebra",
+    "author": "Jim Hefferon",
+    "format": "PDF",
+    "url": "https://home.fau.edu/wmcgove1/web/Courses/MAS2103/Hefferon.pdf"
+  },
+  {
+    "id": "CANON-MATH-044",
+    "category": "Mathematics",
+    "index": 44,
+    "title": "Abstract Algebra: Theory and Applications",
+    "author": "Thomas W. Judson",
+    "format": "HTML / PDF",
+    "url": "https://judsonbooks.org/abstract-algebra-theory-and-applications/"
+  },
+  {
+    "id": "CANON-MATH-045",
+    "category": "Mathematics",
+    "index": 45,
+    "title": "Introduction to Real Analysis",
+    "author": "William F. Trench",
+    "format": "PDF",
+    "url": "https://web.williams.edu/Mathematics/sjmiller/public_html/372Fa15/handouts/TRENCH_REAL_ANALYSIS.pdf"
+  },
+  {
+    "id": "CANON-MATH-046",
+    "category": "Mathematics",
+    "index": 46,
+    "title": "Basic Analysis I: Introduction to Real Analysis",
+    "author": "Jiří Lebl",
+    "format": "PDF",
+    "url": "https://www.jirka.org/ra/realanal.pdf"
+  },
+  {
+    "id": "CANON-MATH-047",
+    "category": "Mathematics",
+    "index": 47,
+    "title": "Discrete Mathematics: An Open Introduction",
+    "author": "Oscar Levin",
+    "format": "HTML / PDF",
+    "url": "https://discrete.openmathbooks.org/"
+  },
+  {
+    "id": "CANON-MATH-048",
+    "category": "Mathematics",
+    "index": 48,
+    "title": "Calculus (Community Calculus)",
+    "author": "David Guichard",
+    "format": "OTL PDF / HTML",
+    "url": "https://open.umn.edu/opentextbooks/textbooks/415"
+  },
+  {
+    "id": "CANON-MATH-049",
+    "category": "Mathematics",
+    "index": 49,
+    "title": "Precalculus",
+    "author": "Carl Stitz & Jeff Zeager",
+    "format": "PDF",
+    "url": "https://stitz-zeager.com/szprecalculus07042013.pdf"
+  },
+  {
+    "id": "CANON-MATH-050",
+    "category": "Mathematics",
+    "index": 50,
+    "title": "A First Course in Linear Algebra",
+    "author": "Robert A. Beezer",
+    "format": "OTL PDF / HTML",
+    "url": "https://open.umn.edu/opentextbooks/textbooks/5"
+  },
+  {
+    "id": "CANON-MATH-051",
+    "category": "Mathematics",
+    "index": 51,
+    "title": "Calculus One",
+    "author": "Jim Fowler",
+    "format": "OTL PDF / HTML",
+    "url": "https://open.umn.edu/opentextbooks/textbooks/220"
+  },
+  {
+    "id": "CANON-MATH-052",
+    "category": "Mathematics",
+    "index": 52,
+    "title": "Linear Algebra (2016)",
+    "author": "Open Textbook Library",
+    "format": "OTL PDF / HTML",
+    "url": "https://open.umn.edu/opentextbooks/textbooks/linear-algebra-2016"
+  },
+  {
+    "id": "CANON-MATH-053",
+    "category": "Mathematics",
+    "index": 53,
+    "title": "Notes on Diffy Qs: Differential Equations for Engineers",
+    "author": "Jiří Lebl",
+    "format": "OTL PDF / HTML",
+    "url": "https://open.umn.edu/opentextbooks/textbooks/notes-on-diffy-qs-differential-equations-for-engineers"
+  },
+  {
+    "id": "CANON-MATH-054",
+    "category": "Mathematics",
+    "index": 54,
+    "title": "An Introduction to the Theory of Numbers",
+    "author": "Open Textbook Library",
+    "format": "OTL PDF / HTML",
+    "url": "https://open.umn.edu/opentextbooks/textbooks/an-introduction-to-the-theory-of-numbers"
+  },
+  {
+    "id": "CANON-MATH-055",
+    "category": "Mathematics",
+    "index": 55,
+    "title": "Introduction to Probability (2nd ed.)",
+    "author": "Charles M. Grinstead & J. Laurie Snell",
+    "format": "OTL PDF / HTML",
+    "url": "https://open.umn.edu/opentextbooks/textbooks/introduction-to-probability"
+  },
+  {
+    "id": "CANON-MATH-056",
+    "category": "Mathematics",
+    "index": 56,
+    "title": "18.01SC Single Variable Calculus",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/"
+  },
+  {
+    "id": "CANON-MATH-057",
+    "category": "Mathematics",
+    "index": 57,
+    "title": "18.02SC Multivariable Calculus",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/"
+  },
+  {
+    "id": "CANON-MATH-058",
+    "category": "Mathematics",
+    "index": 58,
+    "title": "18.03SC Differential Equations",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/"
+  },
+  {
+    "id": "CANON-MATH-059",
+    "category": "Mathematics",
+    "index": 59,
+    "title": "18.05 Introduction to Probability and Statistics",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/"
+  },
+  {
+    "id": "CANON-MATH-060",
+    "category": "Mathematics",
+    "index": 60,
+    "title": "18.06SC Linear Algebra",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/"
+  },
+  {
+    "id": "CANON-MATH-061",
+    "category": "Mathematics",
+    "index": 61,
+    "title": "18.100A Real Analysis",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/"
+  },
+  {
+    "id": "CANON-MATH-062",
+    "category": "Mathematics",
+    "index": 62,
+    "title": "18.100B Real Analysis (Spring 2025)",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-100b-real-analysis-spring-2025/"
+  },
+  {
+    "id": "CANON-MATH-063",
+    "category": "Mathematics",
+    "index": 63,
+    "title": "18.100C Real Analysis",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-100c-real-analysis-fall-2012/"
+  },
+  {
+    "id": "CANON-MATH-064",
+    "category": "Mathematics",
+    "index": 64,
+    "title": "18.102 Introduction to Functional Analysis",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-102-introduction-to-functional-analysis-spring-2021/"
+  },
+  {
+    "id": "CANON-MATH-065",
+    "category": "Mathematics",
+    "index": 65,
+    "title": "18.103 Fourier Analysis",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-103-fourier-analysis-fall-2013/"
+  },
+  {
+    "id": "CANON-MATH-066",
+    "category": "Mathematics",
+    "index": 66,
+    "title": "18.112 Functions of a Complex Variable",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-112-functions-of-a-complex-variable-fall-2008/"
+  },
+  {
+    "id": "CANON-MATH-067",
+    "category": "Mathematics",
+    "index": 67,
+    "title": "18.152 Introduction to Partial Differential Equations",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-152-introduction-to-partial-differential-equations-fall-2011/"
+  },
+  {
+    "id": "CANON-MATH-068",
+    "category": "Mathematics",
+    "index": 68,
+    "title": "18.155 Differential Analysis",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-155-differential-analysis-fall-2004/"
+  },
+  {
+    "id": "CANON-MATH-069",
+    "category": "Mathematics",
+    "index": 69,
+    "title": "18.212 Algebraic Combinatorics",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-212-algebraic-combinatorics-spring-2019/"
+  },
+  {
+    "id": "CANON-MATH-070",
+    "category": "Mathematics",
+    "index": 70,
+    "title": "18.226 Probabilistic Methods in Combinatorics",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-226-probabilistic-methods-in-combinatorics-fall-2022/"
+  },
+  {
+    "id": "CANON-MATH-071",
+    "category": "Mathematics",
+    "index": 71,
+    "title": "18.303 Linear Partial Differential Equations",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-303-linear-partial-differential-equations-analysis-and-numerics-fall-2014/"
+  },
+  {
+    "id": "CANON-MATH-072",
+    "category": "Mathematics",
+    "index": 72,
+    "title": "18.330 Introduction to Numerical Analysis",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-330-introduction-to-numerical-analysis-spring-2012/"
+  },
+  {
+    "id": "CANON-MATH-073",
+    "category": "Mathematics",
+    "index": 73,
+    "title": "18.335J Introduction to Numerical Methods",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-335j-introduction-to-numerical-methods-spring-2019/"
+  },
+  {
+    "id": "CANON-MATH-074",
+    "category": "Mathematics",
+    "index": 74,
+    "title": "18.404J Theory of Computation",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-404j-theory-of-computation-fall-2020/"
+  },
+  {
+    "id": "CANON-MATH-075",
+    "category": "Mathematics",
+    "index": 75,
+    "title": "18.440 Probability and Random Variables",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-440-probability-and-random-variables-spring-2014/"
+  },
+  {
+    "id": "CANON-MATH-076",
+    "category": "Mathematics",
+    "index": 76,
+    "title": "18.443 Statistics for Applications (Lecture Notes)",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-443-statistics-for-applications-spring-2015/pages/lecture-notes/"
+  },
+  {
+    "id": "CANON-MATH-077",
+    "category": "Mathematics",
+    "index": 77,
+    "title": "18.600 Probability and Random Variables (Fall 2019)",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-600-probability-and-random-variables-fall-2019/"
+  },
+  {
+    "id": "CANON-MATH-078",
+    "category": "Mathematics",
+    "index": 78,
+    "title": "18.650 Statistics for Applications (Fall 2016)",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-650-statistics-for-applications-fall-2016/"
+  },
+  {
+    "id": "CANON-MATH-079",
+    "category": "Mathematics",
+    "index": 79,
+    "title": "18.655 Mathematical Statistics",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-655-mathematical-statistics-spring-2016/"
+  },
+  {
+    "id": "CANON-MATH-080",
+    "category": "Mathematics",
+    "index": 80,
+    "title": "18.701 Algebra I",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-701-algebra-i-fall-2010/"
+  },
+  {
+    "id": "CANON-MATH-081",
+    "category": "Mathematics",
+    "index": 81,
+    "title": "18.702 Algebra II",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-702-algebra-ii-spring-2011/"
+  },
+  {
+    "id": "CANON-MATH-082",
+    "category": "Mathematics",
+    "index": 82,
+    "title": "18.703 Modern Algebra",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-703-modern-algebra-spring-2013/"
+  },
+  {
+    "id": "CANON-MATH-083",
+    "category": "Mathematics",
+    "index": 83,
+    "title": "18.725 Algebraic Geometry",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-725-algebraic-geometry-fall-2015/"
+  },
+  {
+    "id": "CANON-MATH-084",
+    "category": "Mathematics",
+    "index": 84,
+    "title": "18.745 Lie Groups and Lie Algebras I",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-745-lie-groups-and-lie-algebras-i-fall-2020/"
+  },
+  {
+    "id": "CANON-MATH-085",
+    "category": "Mathematics",
+    "index": 85,
+    "title": "18.781 Theory of Numbers",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-781-theory-of-numbers-spring-2012/"
+  },
+  {
+    "id": "CANON-MATH-086",
+    "category": "Mathematics",
+    "index": 86,
+    "title": "18.785 Number Theory I",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-785-number-theory-i-fall-2021/"
+  },
+  {
+    "id": "CANON-MATH-087",
+    "category": "Mathematics",
+    "index": 87,
+    "title": "18.901 Introduction to Topology",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-901-introduction-to-topology-fall-2004/"
+  },
+  {
+    "id": "CANON-MATH-088",
+    "category": "Mathematics",
+    "index": 88,
+    "title": "18.904 Seminar in Topology",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-904-seminar-in-topology-spring-2011/"
+  },
+  {
+    "id": "CANON-MATH-089",
+    "category": "Mathematics",
+    "index": 89,
+    "title": "18.950 Differential Geometry",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-950-differential-geometry-fall-2008/"
+  },
+  {
+    "id": "CANON-MATH-090",
+    "category": "Mathematics",
+    "index": 90,
+    "title": "18.965 Geometry of Manifolds",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-965-geometry-of-manifolds-fall-2004/"
+  },
+  {
+    "id": "CANON-MATH-091",
+    "category": "Mathematics",
+    "index": 91,
+    "title": "18.S096 Topics in Mathematics with Applications in Finance",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/18-s096-topics-in-mathematics-with-applications-in-finance-fall-2013/pages/lecture-notes/"
+  },
+  {
+    "id": "CANON-MATH-092",
+    "category": "Mathematics",
+    "index": 92,
+    "title": "Differential Forms",
+    "author": "Lorenzo Sadun",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/1604.07862"
+  },
+  {
+    "id": "CANON-MATH-093",
+    "category": "Mathematics",
+    "index": 93,
+    "title": "Lecture Notes on Randomized Linear Algebra",
+    "author": "Michael W. Mahoney",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/1608.04481"
+  },
+  {
+    "id": "CANON-MATH-094",
+    "category": "Mathematics",
+    "index": 94,
+    "title": "Functional Analysis and Operator Theory",
+    "author": "Nicola Arcozzi",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/2505.05526"
+  },
+  {
+    "id": "CANON-MATH-095",
+    "category": "Mathematics",
+    "index": 95,
+    "title": "Time-Frequency Analysis",
+    "author": "Markus Faulhuber",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/2204.01596"
+  },
+  {
+    "id": "CANON-MATH-096",
+    "category": "Mathematics",
+    "index": 96,
+    "title": "Principles of Probability",
+    "author": "Jason Swanson",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/2504.21522"
+  },
+  {
+    "id": "CANON-MATH-097",
+    "category": "Mathematics",
+    "index": 97,
+    "title": "Notes on Category Theory",
+    "author": "Paolo Perrone",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/1912.10642"
+  },
+  {
+    "id": "CANON-MATH-098",
+    "category": "Mathematics",
+    "index": 98,
+    "title": "A Brief Introduction to Spectral Graph Theory",
+    "author": "Bogdan Nica",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/1609.08072"
+  },
+  {
+    "id": "CANON-MATH-099",
+    "category": "Mathematics",
+    "index": 99,
+    "title": "Real Algebraic Geometry, Positivity and Convexity",
+    "author": "Markus Schweighofer",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/2205.04211"
+  },
+  {
+    "id": "CANON-MATH-100",
+    "category": "Mathematics",
+    "index": 100,
+    "title": "Topics in Algebraic Geometry",
+    "author": "Caucher Birkar",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/1104.5035"
+  },
+  {
+    "id": "CANON-PHYS-001",
+    "category": "Physics",
+    "index": 1,
+    "title": "The Principles of Quantum Mechanics (1st Ed.)",
+    "author": "P.A.M. Dirac",
+    "format": "PDF",
+    "url": "https://dn720002.ca.archive.org/0/items/principlesquantummechanics1stdirac1930/PAMDIRAC1ST1930.pdf"
+  },
+  {
+    "id": "CANON-PHYS-002",
+    "category": "Physics",
+    "index": 2,
+    "title": "The Physical Principles of the Quantum Theory",
+    "author": "Werner Heisenberg",
+    "format": "Archive.org PDF / Text",
+    "url": "https://archive.org/details/in.ernet.dli.2015.166273"
+  },
+  {
+    "id": "CANON-PHYS-003",
+    "category": "Physics",
+    "index": 3,
+    "title": "The Feynman Lectures on Physics (Vols. I-III)",
+    "author": "R.P. Feynman, R.B. Leighton, M. Sands",
+    "format": "HTML",
+    "url": "https://www.feynmanlectures.caltech.edu"
+  },
+  {
+    "id": "CANON-PHYS-004",
+    "category": "Physics",
+    "index": 4,
+    "title": "Quantum Computation Lecture Notes (Chs. 1-6)",
+    "author": "John Preskill",
+    "format": "PDF",
+    "url": "https://www.lorentz.leidenuniv.nl/quantumcomputers/literature/preskill_1_to_6.pdf"
+  },
+  {
+    "id": "CANON-PHYS-005",
+    "category": "Physics",
+    "index": 5,
+    "title": "Quantum Field Theory (Draft Textbook)",
+    "author": "Mark Srednicki",
+    "format": "PDF",
+    "url": "https://web.physics.ucsb.edu/~mark/ms-qft-DRAFT.pdf"
+  },
+  {
+    "id": "CANON-PHYS-006",
+    "category": "Physics",
+    "index": 6,
+    "title": "Fields (885-page QFT Textbook)",
+    "author": "Warren Siegel",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/hep-th/9912205"
+  },
+  {
+    "id": "CANON-PHYS-007",
+    "category": "Physics",
+    "index": 7,
+    "title": "Quantum Mechanics (Cambridge Lecture Notes)",
+    "author": "David Tong",
+    "format": "PDF",
+    "url": "http://www.damtp.cam.ac.uk/user/tong/qm/qm.pdf"
+  },
+  {
+    "id": "CANON-PHYS-008",
+    "category": "Physics",
+    "index": 8,
+    "title": "Quantum Field Theory (Cambridge Lecture Notes)",
+    "author": "David Tong",
+    "format": "PDF / HTML",
+    "url": "http://www.damtp.cam.ac.uk/user/tong/qft.htm"
+  },
+  {
+    "id": "CANON-PHYS-009",
+    "category": "Physics",
+    "index": 9,
+    "title": "Particles in a Magnetic Field (Cambridge Lecture Notes)",
+    "author": "David Tong",
+    "format": "PDF",
+    "url": "https://www.damtp.cam.ac.uk/user/tong/aqm/justsix.pdf"
+  },
+  {
+    "id": "CANON-PHYS-010",
+    "category": "Physics",
+    "index": 10,
+    "title": "Classical Dynamics (Cambridge Lecture Notes)",
+    "author": "David Tong",
+    "format": "PDF / HTML",
+    "url": "https://www.damtp.cam.ac.uk/user/tong/dynamics.htm"
+  },
+  {
+    "id": "CANON-PHYS-011",
+    "category": "Physics",
+    "index": 11,
+    "title": "Statistical Physics (Cambridge Lecture Notes)",
+    "author": "David Tong",
+    "format": "PDF",
+    "url": "http://www.damtp.cam.ac.uk/user/tong/statphys/sp.pdf"
+  },
+  {
+    "id": "CANON-PHYS-012",
+    "category": "Physics",
+    "index": 12,
+    "title": "Electromagnetism (Cambridge Lecture Notes)",
+    "author": "David Tong",
+    "format": "PDF",
+    "url": "https://www.damtp.cam.ac.uk/user/tong/em/em.pdf"
+  },
+  {
+    "id": "CANON-PHYS-013",
+    "category": "Physics",
+    "index": 13,
+    "title": "TASI Lectures on Solitons",
+    "author": "David Tong",
+    "format": "PDF / HTML",
+    "url": "http://www.damtp.cam.ac.uk/user/tong/soliton.html"
+  },
+  {
+    "id": "CANON-PHYS-014",
+    "category": "Physics",
+    "index": 14,
+    "title": "Lecture Notes on General Relativity",
+    "author": "Sean M. Carroll",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/gr-qc/9712019"
+  },
+  {
+    "id": "CANON-PHYS-015",
+    "category": "Physics",
+    "index": 15,
+    "title": "Philosophiæ Naturalis Principia Mathematica",
+    "author": "Isaac Newton",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/76404"
+  },
+  {
+    "id": "CANON-PHYS-016",
+    "category": "Physics",
+    "index": 16,
+    "title": "Opticks",
+    "author": "Isaac Newton",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/33504"
+  },
+  {
+    "id": "CANON-PHYS-017",
+    "category": "Physics",
+    "index": 17,
+    "title": "A Treatise on Electricity and Magnetism",
+    "author": "James Clerk Maxwell",
+    "format": "Archive.org PDF / Text",
+    "url": "https://archive.org/details/electricandmagne01maxwrich"
+  },
+  {
+    "id": "CANON-PHYS-018",
+    "category": "Physics",
+    "index": 18,
+    "title": "An Elementary Treatise on Electricity",
+    "author": "James Clerk Maxwell",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/69914"
+  },
+  {
+    "id": "CANON-PHYS-019",
+    "category": "Physics",
+    "index": 19,
+    "title": "Lectures on Gas Theory",
+    "author": "Ludwig Boltzmann",
+    "format": "Archive.org Text",
+    "url": "https://archive.org/stream/lectures-on-gas-theory-ludwig-boltzmann/Lectures%20on%20Gas%20Theory%20-%20Ludwig%20Boltzmann_djvu.txt"
+  },
+  {
+    "id": "CANON-PHYS-020",
+    "category": "Physics",
+    "index": 20,
+    "title": "Relativity: The Special and General Theory",
+    "author": "Albert Einstein",
+    "format": "HTML",
+    "url": "https://www.gutenberg.org/files/5001/5001-h/5001-h.htm"
+  },
+  {
+    "id": "CANON-PHYS-021",
+    "category": "Physics",
+    "index": 21,
+    "title": "Sidelights on Relativity",
+    "author": "Albert Einstein",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/7333"
+  },
+  {
+    "id": "CANON-PHYS-022",
+    "category": "Physics",
+    "index": 22,
+    "title": "The Meaning of Relativity",
+    "author": "Albert Einstein",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/36276"
+  },
+  {
+    "id": "CANON-PHYS-023",
+    "category": "Physics",
+    "index": 23,
+    "title": "The Principle of Relativity",
+    "author": "Albert Einstein",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/66944"
+  },
+  {
+    "id": "CANON-PHYS-024",
+    "category": "Physics",
+    "index": 24,
+    "title": "The Origin and Development of the Quantum Theory",
+    "author": "Max Planck",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/33663"
+  },
+  {
+    "id": "CANON-PHYS-025",
+    "category": "Physics",
+    "index": 25,
+    "title": "The Theory of Heat Radiation",
+    "author": "Max Planck",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/40030"
+  },
+  {
+    "id": "CANON-PHYS-026",
+    "category": "Physics",
+    "index": 26,
+    "title": "On the Quantum Theory of Radiation and Structure of the Atom",
+    "author": "Niels Bohr",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/73087"
+  },
+  {
+    "id": "CANON-PHYS-027",
+    "category": "Physics",
+    "index": 27,
+    "title": "On the Constitution of Atoms and Molecules",
+    "author": "Niels Bohr",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/72787"
+  },
+  {
+    "id": "CANON-PHYS-028",
+    "category": "Physics",
+    "index": 28,
+    "title": "Space-Time-Matter",
+    "author": "Hermann Weyl",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/43006"
+  },
+  {
+    "id": "CANON-PHYS-029",
+    "category": "Physics",
+    "index": 29,
+    "title": "Experimental Researches in Electricity, Vol. 1",
+    "author": "Michael Faraday",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/14986"
+  },
+  {
+    "id": "CANON-PHYS-030",
+    "category": "Physics",
+    "index": 30,
+    "title": "On the Various Forces of Nature",
+    "author": "Michael Faraday",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/52293"
+  },
+  {
+    "id": "CANON-PHYS-031",
+    "category": "Physics",
+    "index": 31,
+    "title": "Popular Lectures on Scientific Subjects (Second Series)",
+    "author": "Hermann von Helmholtz",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/77725"
+  },
+  {
+    "id": "CANON-PHYS-032",
+    "category": "Physics",
+    "index": 32,
+    "title": "The Einstein Theory of Relativity: A Concise Statement",
+    "author": "Hendrik A. Lorentz",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/11335"
+  },
+  {
+    "id": "CANON-PHYS-033",
+    "category": "Physics",
+    "index": 33,
+    "title": "Signalling Across Space Without Wires (Work of Hertz)",
+    "author": "Sir Oliver Lodge",
+    "format": "EPUB / HTML / TXT",
+    "url": "https://www.gutenberg.org/ebooks/69253"
+  },
+  {
+    "id": "CANON-PHYS-034",
+    "category": "Physics",
+    "index": 34,
+    "title": "University / College Physics",
+    "author": "OpenStax",
+    "format": "OpenStax PDF / Web",
+    "url": "https://openstax.org/details/books/physics"
+  },
+  {
+    "id": "CANON-PHYS-035",
+    "category": "Physics",
+    "index": 35,
+    "title": "8.01SC Classical Mechanics",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-01sc-classical-mechanics-fall-2016/"
+  },
+  {
+    "id": "CANON-PHYS-036",
+    "category": "Physics",
+    "index": 36,
+    "title": "8.02 Electricity and Magnetism (Spring 2007)",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-02-physics-ii-electricity-and-magnetism-spring-2007/"
+  },
+  {
+    "id": "CANON-PHYS-037",
+    "category": "Physics",
+    "index": 37,
+    "title": "8.02 Electricity and Magnetism (Spring 2019)",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-02-physics-ii-electricity-and-magnetism-spring-2019/"
+  },
+  {
+    "id": "CANON-PHYS-038",
+    "category": "Physics",
+    "index": 38,
+    "title": "8.033 Introduction to Relativity and Spacetime Physics",
+    "author": "MIT OpenCourseWare",
+    "format": "PDF",
+    "url": "https://ocw.mit.edu/courses/8-033-introduction-to-relativity-and-spacetime-physics-fall-2024/mit8_033_f24_lec_full.pdf"
+  },
+  {
+    "id": "CANON-PHYS-039",
+    "category": "Physics",
+    "index": 39,
+    "title": "8.03SC Vibrations and Waves",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-03sc-physics-iii-vibrations-and-waves-fall-2016/"
+  },
+  {
+    "id": "CANON-PHYS-040",
+    "category": "Physics",
+    "index": 40,
+    "title": "8.04 Quantum Physics I (Spring 2016)",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-04-quantum-physics-i-spring-2016/"
+  },
+  {
+    "id": "CANON-PHYS-041",
+    "category": "Physics",
+    "index": 41,
+    "title": "8.04 Quantum Physics I (Spring 2013)",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-04-quantum-physics-i-spring-2013/"
+  },
+  {
+    "id": "CANON-PHYS-042",
+    "category": "Physics",
+    "index": 42,
+    "title": "8.044 Statistical Physics I",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-044-statistical-physics-i-spring-2013/"
+  },
+  {
+    "id": "CANON-PHYS-043",
+    "category": "Physics",
+    "index": 43,
+    "title": "RES.8-010 Introduction to Statistical Physics",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/res-8-010-introduction-to-statistical-physics-summer-2018/pages/syllabus/"
+  },
+  {
+    "id": "CANON-PHYS-044",
+    "category": "Physics",
+    "index": 44,
+    "title": "8.05 Quantum Physics II",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-05-quantum-physics-ii-fall-2013/"
+  },
+  {
+    "id": "CANON-PHYS-045",
+    "category": "Physics",
+    "index": 45,
+    "title": "8.06 Quantum Physics III",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-06-quantum-physics-iii-spring-2016/"
+  },
+  {
+    "id": "CANON-PHYS-046",
+    "category": "Physics",
+    "index": 46,
+    "title": "8.07 Electromagnetism II",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-07-electromagnetism-ii-fall-2012/"
+  },
+  {
+    "id": "CANON-PHYS-047",
+    "category": "Physics",
+    "index": 47,
+    "title": "8.08 Statistical Physics II",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-08-statistical-physics-ii-spring-2005/"
+  },
+  {
+    "id": "CANON-PHYS-048",
+    "category": "Physics",
+    "index": 48,
+    "title": "8.09 Classical Mechanics III",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-09-classical-mechanics-iii-fall-2014/"
+  },
+  {
+    "id": "CANON-PHYS-049",
+    "category": "Physics",
+    "index": 49,
+    "title": "8.13-14 Experimental Physics I & II",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-13-14-experimental-physics-i-ii-junior-lab-fall-2016-spring-2017/"
+  },
+  {
+    "id": "CANON-PHYS-050",
+    "category": "Physics",
+    "index": 50,
+    "title": "8.20 Introduction to Special Relativity",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-20-introduction-to-special-relativity-january-iap-2021/"
+  },
+  {
+    "id": "CANON-PHYS-051",
+    "category": "Physics",
+    "index": 51,
+    "title": "8.223 Classical Mechanics II",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-223-classical-mechanics-ii-january-iap-2017/"
+  },
+  {
+    "id": "CANON-PHYS-052",
+    "category": "Physics",
+    "index": 52,
+    "title": "8.224 Exploring Black Holes: GR & Astrophysics",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-224-exploring-black-holes-general-relativity-astrophysics-spring-2003/"
+  },
+  {
+    "id": "CANON-PHYS-053",
+    "category": "Physics",
+    "index": 53,
+    "title": "8.311 Electromagnetic Theory",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-311-electromagnetic-theory-spring-2004/"
+  },
+  {
+    "id": "CANON-PHYS-054",
+    "category": "Physics",
+    "index": 54,
+    "title": "8.321 Quantum Theory I",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-321-quantum-theory-i-fall-2017/"
+  },
+  {
+    "id": "CANON-PHYS-055",
+    "category": "Physics",
+    "index": 55,
+    "title": "8.322 Quantum Theory II",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-322-quantum-theory-ii-spring-2003/"
+  },
+  {
+    "id": "CANON-PHYS-056",
+    "category": "Physics",
+    "index": 56,
+    "title": "8.323 Relativistic Quantum Field Theory I",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-323-relativistic-quantum-field-theory-i-spring-2023/"
+  },
+  {
+    "id": "CANON-PHYS-057",
+    "category": "Physics",
+    "index": 57,
+    "title": "8.324 Relativistic Quantum Field Theory II",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-324-relativistic-quantum-field-theory-ii-fall-2010/"
+  },
+  {
+    "id": "CANON-PHYS-058",
+    "category": "Physics",
+    "index": 58,
+    "title": "8.325 Relativistic Quantum Field Theory III (2007)",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-325-relativistic-quantum-field-theory-iii-spring-2007/"
+  },
+  {
+    "id": "CANON-PHYS-059",
+    "category": "Physics",
+    "index": 59,
+    "title": "8.325 Relativistic Quantum Field Theory III (2003)",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-325-relativistic-quantum-field-theory-iii-spring-2003/"
+  },
+  {
+    "id": "CANON-PHYS-060",
+    "category": "Physics",
+    "index": 60,
+    "title": "8.333 Statistical Mechanics I",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-333-statistical-mechanics-i-statistical-mechanics-of-particles-fall-2013/"
+  },
+  {
+    "id": "CANON-PHYS-061",
+    "category": "Physics",
+    "index": 61,
+    "title": "8.334 Statistical Mechanics II",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-334-statistical-mechanics-ii-statistical-physics-of-fields-spring-2014/"
+  },
+  {
+    "id": "CANON-PHYS-062",
+    "category": "Physics",
+    "index": 62,
+    "title": "8.370x Quantum Information Science I",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-370x-quantum-information-science-i-spring-2018/"
+  },
+  {
+    "id": "CANON-PHYS-063",
+    "category": "Physics",
+    "index": 63,
+    "title": "8.371x Quantum Information Science II",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-371x-quantum-information-science-ii-spring-2018/"
+  },
+  {
+    "id": "CANON-PHYS-064",
+    "category": "Physics",
+    "index": 64,
+    "title": "8.421 Atomic and Optical Physics I",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-421-atomic-and-optical-physics-i-spring-2014/"
+  },
+  {
+    "id": "CANON-PHYS-065",
+    "category": "Physics",
+    "index": 65,
+    "title": "8.422 Atomic and Optical Physics II",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-422-atomic-and-optical-physics-ii-spring-2013/"
+  },
+  {
+    "id": "CANON-PHYS-066",
+    "category": "Physics",
+    "index": 66,
+    "title": "8.511 Theory of Solids I",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-511-theory-of-solids-i-fall-2004/"
+  },
+  {
+    "id": "CANON-PHYS-067",
+    "category": "Physics",
+    "index": 67,
+    "title": "8.512 Theory of Solids II",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-512-theory-of-solids-ii-spring-2009/"
+  },
+  {
+    "id": "CANON-PHYS-068",
+    "category": "Physics",
+    "index": 68,
+    "title": "8.701 Introduction to Nuclear and Particle Physics",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-701-introduction-to-nuclear-and-particle-physics-fall-2020/"
+  },
+  {
+    "id": "CANON-PHYS-069",
+    "category": "Physics",
+    "index": 69,
+    "title": "8.821 String Theory and Holographic Duality",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-821-string-theory-and-holographic-duality-fall-2014/"
+  },
+  {
+    "id": "CANON-PHYS-070",
+    "category": "Physics",
+    "index": 70,
+    "title": "8.901 Astrophysics I",
+    "author": "MIT OpenCourseWare",
+    "format": "MIT OCW Course",
+    "url": "https://ocw.mit.edu/courses/8-901-astrophysics-i-spring-2006/"
+  },
+  {
+    "id": "CANON-PHYS-071",
+    "category": "Physics",
+    "index": 71,
+    "title": "Quantum Information Theory -- Lecture Notes",
+    "author": "Christoph Dittel",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/2311.12442"
+  },
+  {
+    "id": "CANON-PHYS-072",
+    "category": "Physics",
+    "index": 72,
+    "title": "Lecture Notes on Quantum Electrical Circuits",
+    "author": "A. Ciani, D.P. DiVincenzo, B.M. Terhal",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/2312.05329"
+  },
+  {
+    "id": "CANON-PHYS-073",
+    "category": "Physics",
+    "index": 73,
+    "title": "Lecture Notes in Quantum Mechanics",
+    "author": "Doron Cohen",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/quant-ph/0605180"
+  },
+  {
+    "id": "CANON-PHYS-074",
+    "category": "Physics",
+    "index": 74,
+    "title": "Quantum Mechanics (Lecture Notes)",
+    "author": "Shimon Levit",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/2304.04247"
+  },
+  {
+    "id": "CANON-PHYS-075",
+    "category": "Physics",
+    "index": 75,
+    "title": "Lectures on Introduction to Quantum Field Theory",
+    "author": "Ghanashyam Date",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/2207.02243"
+  },
+  {
+    "id": "CANON-PHYS-076",
+    "category": "Physics",
+    "index": 76,
+    "title": "A Primer on Quantum Mechanics and Its Interpretations",
+    "author": "Casey Blood",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/1001.3080"
+  },
+  {
+    "id": "CANON-PHYS-077",
+    "category": "Physics",
+    "index": 77,
+    "title": "Undergraduate Lecture Notes in Topological Quantum Field Theory",
+    "author": "arXiv Lecture Notes",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/0810.0344"
+  },
+  {
+    "id": "CANON-PHYS-078",
+    "category": "Physics",
+    "index": 78,
+    "title": "Notes on the Second Quantization in Quantum Electrodynamics",
+    "author": "V.A. Golovko",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/1706.02585"
+  },
+  {
+    "id": "CANON-PHYS-079",
+    "category": "Physics",
+    "index": 79,
+    "title": "Radiation Damping and Decoherence in QED",
+    "author": "H.-P. Breuer & F. Petruccione",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/quant-ph/0210013"
+  },
+  {
+    "id": "CANON-PHYS-080",
+    "category": "Physics",
+    "index": 80,
+    "title": "Quantum Chromodynamics and Statistical Physics",
+    "author": "Stéphane Munier",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/1410.6478"
+  },
+  {
+    "id": "CANON-PHYS-081",
+    "category": "Physics",
+    "index": 81,
+    "title": "Introduction to QCD (TASI 2012)",
+    "author": "Peter Skands",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/1207.2389"
+  },
+  {
+    "id": "CANON-PHYS-082",
+    "category": "Physics",
+    "index": 82,
+    "title": "Random Matrix Theory and Quantum Chromodynamics",
+    "author": "Gernot Akemann",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/1603.06011"
+  },
+  {
+    "id": "CANON-PHYS-083",
+    "category": "Physics",
+    "index": 83,
+    "title": "Lecture Notes on Holographic Renormalization",
+    "author": "Kostas Skenderis",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/hep-th/0209067"
+  },
+  {
+    "id": "CANON-PHYS-084",
+    "category": "Physics",
+    "index": 84,
+    "title": "Renormalization Group Methods in Quantum Gravity",
+    "author": "Renata Ferrero",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/2612.28868"
+  },
+  {
+    "id": "CANON-PHYS-085",
+    "category": "Physics",
+    "index": 85,
+    "title": "Introduction to Gauge Theory",
+    "author": "Andriy Haydys",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/1910.10436"
+  },
+  {
+    "id": "CANON-PHYS-086",
+    "category": "Physics",
+    "index": 86,
+    "title": "Preparation for Gauge Theory",
+    "author": "arXiv Lecture Notes",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/math-ph/9902027"
+  },
+  {
+    "id": "CANON-PHYS-087",
+    "category": "Physics",
+    "index": 87,
+    "title": "Lectures on Statistical Mechanics",
+    "author": "A.N. Kaufman, B.I. Cohen, A.J. Brizard",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/2409.04899"
+  },
+  {
+    "id": "CANON-PHYS-088",
+    "category": "Physics",
+    "index": 88,
+    "title": "Quantum Computing: Lecture Notes",
+    "author": "Ronald de Wolf",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/1907.09415"
+  },
+  {
+    "id": "CANON-PHYS-089",
+    "category": "Physics",
+    "index": 89,
+    "title": "Quantum Computing (Lecture Notes)",
+    "author": "A.F. Kockum et al.",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/2311.08445"
+  },
+  {
+    "id": "CANON-PHYS-090",
+    "category": "Physics",
+    "index": 90,
+    "title": "Quantum Entanglement",
+    "author": "Srivastava et al.",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/2402.09523"
+  },
+  {
+    "id": "CANON-PHYS-091",
+    "category": "Physics",
+    "index": 91,
+    "title": "The Mathematical Language of Quantum Theory",
+    "author": "T. Heinosaari & M. Ziman",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/0810.3536"
+  },
+  {
+    "id": "CANON-PHYS-092",
+    "category": "Physics",
+    "index": 92,
+    "title": "Quantum Optics (Lecture Notes)",
+    "author": "Carlos Navarrete-Benlloch",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/2203.13206"
+  },
+  {
+    "id": "CANON-PHYS-093",
+    "category": "Physics",
+    "index": 93,
+    "title": "Foundations of Quantum Optics",
+    "author": "Eusse et al.",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/2601.20619"
+  },
+  {
+    "id": "CANON-PHYS-094",
+    "category": "Physics",
+    "index": 94,
+    "title": "Quantum Gravity (Lecture Notes)",
+    "author": "Basile et al.",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/2412.08690"
+  },
+  {
+    "id": "CANON-PHYS-095",
+    "category": "Physics",
+    "index": 95,
+    "title": "The Standard Model (Lecture Notes)",
+    "author": "F. Quevedo & A. Schachner",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/2409.09211"
+  },
+  {
+    "id": "CANON-PHYS-096",
+    "category": "Physics",
+    "index": 96,
+    "title": "String Theory (Lecture Notes)",
+    "author": "Maccaferri et al.",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/2311.18111"
+  },
+  {
+    "id": "CANON-PHYS-097",
+    "category": "Physics",
+    "index": 97,
+    "title": "Conformal Field Theory",
+    "author": "Pavel Mnev",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/2501.06616"
+  },
+  {
+    "id": "CANON-PHYS-098",
+    "category": "Physics",
+    "index": 98,
+    "title": "Lecture Notes on Cosmology",
+    "author": "Oliver F. Piattella",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/1803.00070"
+  },
+  {
+    "id": "CANON-PHYS-099",
+    "category": "Physics",
+    "index": 99,
+    "title": "Classical and Quantum Cosmology",
+    "author": "Calcagni et al.",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/2202.13875"
+  },
+  {
+    "id": "CANON-PHYS-100",
+    "category": "Physics",
+    "index": 100,
+    "title": "Superconductivity (Lecture Notes)",
+    "author": "Roberto Casalbuoni",
+    "format": "arXiv PDF",
+    "url": "https://arxiv.org/abs/1810.11125"
+  }
+]

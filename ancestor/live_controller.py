@@ -108,9 +108,11 @@ class LiveController(Controller):
         instance.online = True
         instance.epistemic_mode = "balanced"
         from .animis_memory import AnimisMemory
+        from .canon_vault import CanonVault
         from .neuro_symbolic import SymbolicBrain
         instance.memory = AnimisMemory(instance.home / "animis.db")
         instance.symbolic_brain = SymbolicBrain(instance.home / "knowledge_graph.db")
+        instance.canon_vault = CanonVault(instance.home / "canon_vault.db")
         instance.workspace_dir = instance.home / "workspace"
         instance._temp = temp
         instance.snapshot()
@@ -121,10 +123,16 @@ class LiveController(Controller):
         from .agent_loop import WorkspaceToolbox
         def _lib_search(query: str) -> str:
             hit = self.search(query)
-            if not hit:
-                return ""
-            key, title, sentence = hit
-            return f"{title} [{key}]: {sentence}"
+            if hit:
+                key, title, sentence = hit
+                return f"{title} [{key}]: {sentence}"
+            vault = getattr(self, "canon_vault", None)
+            if vault is not None:
+                vhits = vault.search(query, limit=2)
+                if vhits:
+                    h = vhits[0]
+                    return f"{h.author} — {h.title} [{h.work_id} | {h.category}]: {h.text[:320]}"
+            return ""
         return WorkspaceToolbox(
             getattr(self, "workspace_dir", Path(getattr(self, "home", Path.home() / ".ike")) / "workspace"),
             memory=getattr(self, "memory", None),
@@ -282,6 +290,28 @@ class LiveController(Controller):
                         tok_per_sec=0.0, stopped_by="controller",
                     )
                     yield sym_reply
+                    return
+
+            # 2c. 500-Work Categorized Canon Vault commands (/vault, /vault-stats, /vault-catalog, /vault-fetch)
+            canon_vault = getattr(self, "canon_vault", None)
+            if canon_vault is not None and stripped_in.startswith("/vault"):
+                from .canon_vault import handle_vault_command
+                vault_reply = handle_vault_command(canon_vault, stripped_in)
+                if vault_reply is not None:
+                    elapsed = max(time.perf_counter() - start, 1e-6)
+                    self.ledger.append(dict(
+                        type="CHAT_REVIEW", review="Canon Vault", category="canon_vault",
+                        category_family="library", attempts=0, source_id=None, sources=[],
+                    ))
+                    stats.update(
+                        category="canon_vault", category_family="library",
+                        category_confidence=1.0, response_strategy="canon_vault",
+                        search_count=0, web_lookup=False, review="Canon Vault",
+                        attempts=0, sources=[], tokens_generated=0,
+                        ttft_ms=round(elapsed * 1000, 2), elapsed_s=elapsed,
+                        tok_per_sec=0.0, stopped_by="controller",
+                    )
+                    yield vault_reply
                     return
 
             # 3. Direct deterministic sandbox tools (/calc, /run, /files, /read, /write)
@@ -674,6 +704,11 @@ class LiveController(Controller):
                     sym_c = sym_b.format_prompt_grounding(question)
                     if sym_c:
                         prompt = f"{sym_c}\n\n{prompt}"
+                vault_b = getattr(self, "canon_vault", None)
+                if vault_b is not None and "IKE 500-Work Canon Vault" not in prompt:
+                    vault_c = vault_b.format_prompt_grounding(question, max_excerpts=2)
+                    if vault_c:
+                        prompt = f"{vault_c}\n\n{prompt}"
                 token=ACTIVE.set(is_reading)
                 try:
                     output = draft(prompt)
@@ -823,6 +858,11 @@ class LiveController(Controller):
                     sym_ctx = sym_brain_q.format_prompt_grounding(question)
                     if sym_ctx:
                         prompt = f"{sym_ctx}\n\n{prompt}"
+                vault_q = getattr(self, "canon_vault", None)
+                if vault_q is not None and number is None:
+                    vault_ctx = vault_q.format_prompt_grounding(question, max_excerpts=3)
+                    if vault_ctx:
+                        prompt = f"{vault_ctx}\n\n{prompt}"
             while not result and draft is not None and attempts < 2:
                 if cancelled():
                     return

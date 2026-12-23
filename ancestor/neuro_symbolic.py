@@ -345,13 +345,61 @@ class SymbolicBrain:
         ]
 
     def prove(self, goal: str) -> dict[str, Any]:
-        """Run an exact Datalog proof query over the full stored Knowledge Graph."""
+        """Run an exact Datalog proof query over the predicate-relevant slice of the Knowledge Graph."""
         g = (goal or "").strip()
         if g.startswith("?-"):
             g = g[2:].strip()
-        lines = [format_term(f.predicate, f.args) + "." for f in self.list_facts()]
-        lines.extend(f"{r.head} :- {r.body}." for r in self.list_rules())
-        program = "\n".join(lines) + f"\n?- {g.rstrip('.?')}"
+        clean_goal = g.rstrip(".?")
+        stored_facts = self.list_facts()
+        stored_rules = self.list_rules()
+
+        # Backward predicate cone so large KBs (e.g. 500-book canon) never exceed Datalog program limits.
+        relevant_preds: set[str] = set()
+        goal_consts: set[str] = set()
+        try:
+            g_pred, g_args = datalog.parse(clean_goal)
+            relevant_preds.add(g_pred)
+            goal_consts = {a for a in g_args if a and not a[0].isupper()}
+        except ValueError:
+            pass
+
+        parsed_rules: list[tuple[StoredRule, str, tuple[str, ...]]] = []
+        for r in stored_rules:
+            try:
+                h_pred, _ = datalog.parse(r.head)
+                b_preds = tuple(
+                    datalog.parse(part)[0]
+                    for part in re.split(r"(?<=\))\s*,", r.body)
+                    if part.strip()
+                )
+                parsed_rules.append((r, h_pred, b_preds))
+            except ValueError:
+                continue
+
+        if relevant_preds:
+            changed = True
+            while changed:
+                changed = False
+                for _r, h_pred, b_preds in parsed_rules:
+                    if h_pred in relevant_preds:
+                        for bp in b_preds:
+                            if bp not in relevant_preds:
+                                relevant_preds.add(bp)
+                                changed = True
+            filtered_facts = [f for f in stored_facts if f.predicate in relevant_preds]
+            filtered_rules = [r for r, h_pred, _ in parsed_rules if h_pred in relevant_preds]
+            if len(filtered_facts) > 120 and goal_consts:
+                exact_hits = [f for f in filtered_facts if any(c in f.args for c in goal_consts)]
+                if exact_hits:
+                    other_hits = [f for f in filtered_facts if f not in exact_hits]
+                    filtered_facts = (exact_hits + other_hits)[:120]
+        else:
+            filtered_facts = stored_facts
+            filtered_rules = stored_rules
+
+        lines = [format_term(f.predicate, f.args) + "." for f in filtered_facts]
+        lines.extend(f"{r.head} :- {r.body}." for r in filtered_rules)
+        program = "\n".join(lines) + f"\n?- {clean_goal}"
         res = datalog.query(program)
         return {
             "goal": g,

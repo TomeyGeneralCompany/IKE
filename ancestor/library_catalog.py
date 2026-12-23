@@ -43,8 +43,23 @@ def _classify_secondary(title: str) -> tuple[str, str]:
     return ("Non-Fiction", "Theology & History")
 
 
-def list_catalog() -> dict[str, Any]:
-    """Return categorized primary works (inalienable first tier) and secondary shelf."""
+def canon_vault_summary() -> dict[str, Any]:
+    """Summarize the bundled 500-work categorized Canon Vault catalog."""
+    from .canon_vault import CANON_CATEGORIES, load_canon_catalog
+    works = load_canon_catalog()
+    counts = {cat: 0 for cat in CANON_CATEGORIES}
+    for w in works:
+        cat = w.get("category", "General")
+        counts[cat] = counts.get(cat, 0) + 1
+    return {
+        "total_works": len(works),
+        "categories": list(CANON_CATEGORIES),
+        "counts": counts,
+    }
+
+
+def list_catalog(*, include_canon: bool = False) -> dict[str, Any]:
+    """Return categorized primary works (inalienable first tier), secondary shelf, and optional 500-work canon."""
     items: list[dict[str, Any]] = []
     for work_id, title, filenames, _shas in PUBLISHED_SOURCES:
         files = list(filenames) if isinstance(filenames, (tuple, list)) else [str(filenames)]
@@ -87,10 +102,26 @@ def list_catalog() -> dict[str, Any]:
             "available": pack_exists,
         })
 
+    canon_summary = canon_vault_summary()
+    if include_canon:
+        from .canon_vault import load_canon_catalog
+        for w in load_canon_catalog():
+            items.append({
+                "id": w["id"],
+                "title": f"{w['author']} — {w['title']}",
+                "tier": "canon_vault",
+                "priority": 3,
+                "broad_class": "Non-Fiction",
+                "category": w["category"],
+                "filename": w["url"],
+                "available": True,
+            })
     categories = sorted({item["category"] for item in items})
     return {
         "primary_count": sum(1 for i in items if i["tier"] == "primary"),
         "secondary_count": sum(1 for i in items if i["tier"] == "secondary"),
+        "canon_vault_count": canon_summary["total_works"],
+        "canon_vault_categories": canon_summary["counts"],
         "categories": categories,
         "items": items,
     }
@@ -158,6 +189,21 @@ def read_work(work_id: str, query: str = "", offset: int = 0, limit: int = 80) -
             return None
         broad, category = _classify_secondary(title)
         tier = "secondary"
+    elif clean_id.startswith("CANON-"):
+        from .canon_vault import CanonVault, load_canon_catalog
+        entry = next((w for w in load_canon_catalog() if w["id"] == clean_id), None)
+        if entry is None:
+            return None
+        title = f"{entry['author']} — {entry['title']}"
+        broad, category = "Non-Fiction", entry["category"]
+        tier = "canon_vault"
+        vault_db = Path.home() / ".ike" / "canon_vault.db"
+        blocks = CanonVault(vault_db).read_work_passages(clean_id, offset=0, limit=500) if vault_db.is_file() else []
+        if not blocks:
+            blocks = [
+                f"{title} ({category}) is cataloged in the 500-Work Canon Vault at {entry['url']}. "
+                f"Run `python -m ancestor.canon_vault fetch --id {clean_id}` to download and index full text."
+            ]
     else:
         return None
 

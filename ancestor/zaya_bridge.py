@@ -628,11 +628,17 @@ def handle_ollama_chat(
     fmt = payload.get("format")
 
     system, user = messages_to_system_and_user(messages)
+    is_read_stage = "read stage:" in system.lower() or "read stage:" in user.lower()
     sym_brain = getattr(runtime, "symbolic_brain", None)
-    if sym_brain is not None and "read stage:" not in system.lower() and "read stage:" not in user.lower():
+    if sym_brain is not None and not is_read_stage:
         sym_ctx = sym_brain.format_prompt_grounding(user) if user else ""
         if sym_ctx:
             system = f"{sym_ctx}\n\n{system}".strip()
+    canon_vault = getattr(runtime, "canon_vault", None)
+    if canon_vault is not None and not is_read_stage:
+        vault_ctx = canon_vault.format_prompt_grounding(user, max_excerpts=3) if user else ""
+        if vault_ctx:
+            system = f"{vault_ctx}\n\n{system}".strip()
     if fmt == "json" or isinstance(fmt, dict):
         obj, eval_count = generate_structured_json(
             runtime,
@@ -839,6 +845,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--knn-store", default=None, help="Optional .iknn Hopfield/kNN token datastore path")
     parser.add_argument("--knn-lambda", type=float, default=0.35, help="kNN-LM blending weight (default 0.35)")
     parser.add_argument("--knowledge-db", default=None, help="Optional SQLite SymbolicBrain knowledge graph path")
+    parser.add_argument("--vault-db", default=None, help="Optional SQLite 500-Work CanonVault path")
     args = parser.parse_args(argv)
 
     model_path = Path(args.model).expanduser().resolve()
@@ -867,6 +874,9 @@ def main(argv: list[str] | None = None) -> None:
     if args.knowledge_db:
         from .neuro_symbolic import SymbolicBrain
         runtime.symbolic_brain = SymbolicBrain(Path(args.knowledge_db).expanduser().resolve())
+    if args.vault_db:
+        from .canon_vault import CanonVault
+        runtime.canon_vault = CanonVault(Path(args.vault_db).expanduser().resolve())
     server = create_bridge_server(
         runtime,
         host=args.host,
