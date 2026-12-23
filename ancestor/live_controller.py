@@ -112,7 +112,10 @@ class LiveController(Controller):
         from .neuro_symbolic import SymbolicBrain
         instance.memory = AnimisMemory(instance.home / "animis.db")
         instance.symbolic_brain = SymbolicBrain(instance.home / "knowledge_graph.db")
-        instance.canon_vault = CanonVault(instance.home / "canon_vault.db")
+        instance.canon_vault = CanonVault(instance.home / "canon_vault.db", auto_hydrate=False)
+        if home is None and instance.canon_vault.stats()["downloaded_works"] == 0 and instance.canon_vault.packs_dir.is_dir():
+            import threading
+            threading.Thread(target=instance.canon_vault.hydrate_from_packs, daemon=True).start()
         instance.workspace_dir = instance.home / "workspace"
         instance._temp = temp
         instance.snapshot()

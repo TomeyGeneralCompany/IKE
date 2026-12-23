@@ -58,6 +58,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
 CANON_CATALOG_PATH = Path(__file__).resolve().parent / "canon_corpus_500.json"
+CANON_PACKS_DIR = Path(__file__).resolve().parent / "canon_packs"
 CANON_CATEGORIES: tuple[str, ...] = (
     "Economics",
     "Theology",
@@ -66,6 +67,7 @@ CANON_CATEGORIES: tuple[str, ...] = (
     "Physics",
 )
 
+_GS_SEMAPHORE = threading.Semaphore(2)
 USER_AGENT = "IKE-CanonVault/1.0 (+https://github.com/TomeyGeneralCompany/IKE)"
 DEFAULT_TIMEOUT_S = 25.0
 MAX_DOWNLOAD_BYTES = 45 * 1024 * 1024  # 45 MB safety cap per work
@@ -278,6 +280,31 @@ def extract_text_from_pdf_bytes(raw: bytes) -> str:
             except OSError:
                 pass
 
+    gs_bin = shutil.which("gs") or shutil.which("gswin64c") or shutil.which("gswin32c")
+    if gs_bin:
+        with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tf:
+            tf.write(raw)
+            tmp_path = Path(tf.name)
+        try:
+            with _GS_SEMAPHORE:
+                proc = subprocess.run(
+                    [gs_bin, "-q", "-dNOPAUSE", "-dBATCH", "-dLastPage=250", "-sDEVICE=txtwrite", "-sOutputFile=-", str(tmp_path)],
+                    capture_output=True,
+                    timeout=25,
+                    check=False,
+                )
+            if proc.returncode == 0 and proc.stdout:
+                text = normalize_prose(proc.stdout.decode("utf-8", errors="replace"))
+                if text:
+                    return text
+        except subprocess.TimeoutExpired:
+            pass
+        finally:
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+
     # Optional Python PDF libraries
     for mod_name in ("pypdf", "PyPDF2"):
         try:
@@ -439,12 +466,13 @@ def resolve_source_candidates(url: str) -> list[tuple[str, str]]:
     if low_path.endswith(".epub"):
         return [("direct_epub", clean)]
     if low_path.endswith(".pdf"):
-        cands: list[tuple[str, str]] = [("direct_pdf", clean)]
-        # CCEL often hosts sibling .txt / .html alongside .pdf
         if "ccel.org" in host:
-            cands.append(("direct_txt", re.sub(r"\.pdf$", ".txt", clean, flags=re.I)))
-            cands.append(("html_direct", re.sub(r"\.pdf$", ".html", clean, flags=re.I)))
-        return cands
+            return [
+                ("direct_txt", re.sub(r"\.pdf$", ".txt", clean, flags=re.I)),
+                ("html_direct", re.sub(r"\.pdf$", ".html", clean, flags=re.I)),
+                ("direct_pdf", clean),
+            ]
+        return [("direct_pdf", clean)]
 
     # 5. Mises, MIT Classics, CCEL, OLL, OpenStax, OCW, university landing pages
     if any(
@@ -549,28 +577,50 @@ def _archive_search_fallback(
     getter: Callable[[str, float], tuple[bytes, str, str]],
 ) -> list[str]:
     """Query Archive.org open-text catalog by title + author surname when a primary host blocks/404s."""
-    clean_title = re.sub(r"[^a-zA-Z0-9\s]", " ", title or "").strip()
-    clean_title = " ".join(clean_title.split()[:7])
-    if not clean_title:
+    raw_title = (title or "").strip()
+    base_title = re.split(r"[:(\[]", raw_title, maxsplit=1)[0].strip()
+    title_variants: list[str] = []
+    for cand in (base_title, raw_title):
+        clean = " ".join(re.sub(r"[^a-zA-Z0-9\s]", " ", cand).split()[:7])
+        if clean and clean not in title_variants:
+            title_variants.append(clean)
+    if not title_variants:
         return []
-    author_tokens = [t for t in re.findall(r"[a-zA-Z]{3,}", author or "") if t.lower() not in ("the", "von", "van", "and", "eds")]
+    author_tokens = [
+        t for t in re.findall(r"[a-zA-Z]{3,}", author or "")
+        if t.lower() not in ("the", "von", "van", "and", "eds", "ed", "saint", "sir", "rev")
+    ]
     surname = author_tokens[-1] if author_tokens else ""
-    parts = [f'title:("{clean_title}")', "mediatype:texts", "-collection:inlibrary"]
-    if surname:
-        parts.insert(1, f'creator:("{surname}")')
-    search_url = "https://archive.org/advancedsearch.php?" + urlencode({
-        "q": " AND ".join(parts),
-        "fl[]": "identifier",
-        "rows": "5",
-        "output": "json",
-    })
-    try:
-        raw, _, _ = getter(search_url, timeout)
-        data = json.loads(raw.decode("utf-8", errors="replace"))
-        docs = (data.get("response") or {}).get("docs") or []
-        return [str(d["identifier"]).strip() for d in docs if isinstance(d, dict) and d.get("identifier")]
-    except Exception:
-        return []
+
+    seen: list[str] = []
+    queries: list[str] = []
+    for tv in title_variants:
+        if surname:
+            queries.append(f'title:("{tv}") AND creator:("{surname}") AND mediatype:texts AND -collection:inlibrary AND -collection:printdisabled')
+            queries.append(f'title:("{tv}") AND creator:("{surname}") AND mediatype:texts AND -collection:inlibrary')
+        queries.append(f'title:("{tv}") AND mediatype:texts AND -collection:inlibrary AND -collection:printdisabled')
+
+    for q in queries[:3]:
+        search_url = "https://archive.org/advancedsearch.php?" + urlencode({
+            "q": q,
+            "fl[]": "identifier",
+            "rows": "8",
+            "output": "json",
+        })
+        try:
+            raw, _, _ = getter(search_url, timeout)
+            data = json.loads(raw.decode("utf-8", errors="replace"))
+            docs = (data.get("response") or {}).get("docs") or []
+            for d in docs:
+                if isinstance(d, dict) and d.get("identifier"):
+                    ident = str(d["identifier"]).strip()
+                    if ident and ident not in seen:
+                        seen.append(ident)
+            if len(seen) >= 3:
+                break
+        except Exception:
+            continue
+    return seen[:6]
 
 
 def fetch_work_text(
@@ -711,14 +761,19 @@ class CanonVault:
         *,
         catalog_path: str | Path | None = None,
         texts_dir: str | Path | None = None,
+        packs_dir: str | Path | None = None,
+        auto_hydrate: bool = False,
     ) -> None:
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self.texts_dir = Path(texts_dir) if texts_dir is not None else (self.db_path.parent / "vault_texts")
         self.catalog_path = Path(catalog_path) if catalog_path is not None else CANON_CATALOG_PATH
+        self.packs_dir = Path(packs_dir) if packs_dir is not None else CANON_PACKS_DIR
         self._lock = threading.Lock()
         self._init_db()
         self.sync_catalog()
+        if auto_hydrate and self.stats()["downloaded_works"] == 0 and self.packs_dir.is_dir():
+            self.hydrate_from_packs(self.packs_dir)
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(str(self.db_path), timeout=30.0)
@@ -1233,6 +1288,170 @@ class CanonVault:
             ).fetchall()
             return [str(r["text"]) for r in rows]
 
+    def export_packs(
+        self,
+        out_dir: str | Path | None = None,
+        *,
+        max_pack_bytes: int = 18 * 1024 * 1024,
+        max_chars_per_work: int = 220000,
+    ) -> dict[str, Any]:
+        """Export downloaded works into per-category gzipped JSONL packs sized safely for Git."""
+        target_dir = Path(out_dir) if out_dir is not None else self.packs_dir
+        target_dir.mkdir(parents=True, exist_ok=True)
+        for old_pack in target_dir.glob("*.jsonl.gz"):
+            old_pack.unlink(missing_ok=True)
+
+        written_files: list[dict[str, Any]] = []
+        total_works = 0
+        total_bytes = 0
+
+        for cat in CANON_CATEGORIES:
+            works = self.list_works(category=cat, status="downloaded", limit=1000)
+            if not works:
+                continue
+            slug = cat.lower()
+            part = 1
+            buf_lines: list[bytes] = []
+            approx_gz_bytes = 0
+
+            def flush_part() -> None:
+                nonlocal part, buf_lines, approx_gz_bytes, total_bytes
+                if not buf_lines:
+                    return
+                fname = f"{slug}.jsonl.gz" if part == 1 else f"{slug}_part{part}.jsonl.gz"
+                fpath = target_dir / fname
+                with gzip.open(fpath, "wb", compresslevel=9) as gz:
+                    for line in buf_lines:
+                        gz.write(line)
+                sz = fpath.stat().st_size
+                total_bytes += sz
+                written_files.append({"file": fname, "category": cat, "works": len(buf_lines), "bytes": sz})
+                buf_lines = []
+                approx_gz_bytes = 0
+                part += 1
+
+            for w in works:
+                passages = self.read_work_passages(w["work_id"], offset=0, limit=5000)
+                if not passages:
+                    continue
+                full_text = "\n\n".join(passages)
+                if max_chars_per_work > 0 and len(full_text) > max_chars_per_work:
+                    full_text = full_text[:max_chars_per_work].rsplit(" ", 1)[0].strip()
+                rec = {
+                    "id": w["work_id"],
+                    "fetched_url": w["fetched_url"] or w["url"],
+                    "text": full_text,
+                }
+                encoded = (json.dumps(rec, ensure_ascii=False) + "\n").encode("utf-8")
+                # Conservative 0.36 compression estimate to split before crossing max_pack_bytes
+                est_add = int(len(encoded) * 0.36)
+                if buf_lines and approx_gz_bytes + est_add > max_pack_bytes:
+                    flush_part()
+                buf_lines.append(encoded)
+                approx_gz_bytes += est_add
+                total_works += 1
+
+            flush_part()
+
+        return {
+            "packs_dir": str(target_dir),
+            "works_exported": total_works,
+            "total_bytes": total_bytes,
+            "files": written_files,
+        }
+
+    def hydrate_from_packs(
+        self,
+        packs_dir: str | Path | None = None,
+        *,
+        force: bool = False,
+        chunk_chars: int = 1100,
+    ) -> dict[str, Any]:
+        """Bulk-load bundled `*.jsonl.gz` book packs into local SQLite FTS5 offline."""
+        src_dir = Path(packs_dir) if packs_dir is not None else self.packs_dir
+        if not src_dir.is_dir():
+            return {"hydrated": 0, "skipped": 0, "packs_read": 0}
+        pack_files = sorted(src_dir.glob("*.jsonl.gz"))
+        if not pack_files:
+            return {"hydrated": 0, "skipped": 0, "packs_read": 0}
+
+        hydrated = 0
+        skipped = 0
+        now = time.time()
+
+        with self._lock, self._connect() as conn:
+            conn.execute("PRAGMA synchronous=OFF")
+            conn.execute("PRAGMA temp_store=MEMORY")
+            try:
+                work_rows = {
+                    r["work_id"]: dict(r)
+                    for r in conn.execute("SELECT work_id, category, title, author, url, status, passage_count FROM works").fetchall()
+                }
+                next_pid = int(conn.execute("SELECT COALESCE(MAX(id), 0) FROM passages").fetchone()[0]) + 1
+                for pf in pack_files:
+                    with gzip.open(pf, "rt", encoding="utf-8", errors="replace") as gz:
+                        for raw_line in gz:
+                            raw_line = raw_line.strip()
+                            if not raw_line:
+                                continue
+                            try:
+                                rec = json.loads(raw_line)
+                            except ValueError:
+                                continue
+                            wid = str(rec.get("id", "")).strip()
+                            text = normalize_prose(str(rec.get("text", "")))
+                            w = work_rows.get(wid)
+                            if w is None or not text:
+                                continue
+                            if not force and w["status"] == "downloaded" and int(w["passage_count"]) > 0:
+                                skipped += 1
+                                continue
+                            chunks = chunk_text(text, chunk_chars=chunk_chars)
+                            if not chunks:
+                                continue
+                            digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+                            if force or int(w["passage_count"]) > 0:
+                                conn.execute("DELETE FROM passages WHERE work_id = ?", (wid,))
+                                conn.execute("DELETE FROM passages_fts WHERE work_id = ?", (wid,))
+                            p_rows = []
+                            f_rows = []
+                            cat, title, author = w["category"], w["title"], w["author"]
+                            for idx, ch in enumerate(chunks):
+                                pid = next_pid
+                                next_pid += 1
+                                p_rows.append((pid, wid, idx, ch))
+                                f_rows.append((pid, wid, cat, title, author, ch))
+                            conn.executemany(
+                                "INSERT INTO passages (id, work_id, chunk_index, text) VALUES (?, ?, ?, ?)",
+                                p_rows,
+                            )
+                            conn.executemany(
+                                "INSERT INTO passages_fts (passage_id, work_id, category, title, author, text) VALUES (?, ?, ?, ?, ?, ?)",
+                                f_rows,
+                            )
+                            conn.execute(
+                                """
+                                UPDATE works
+                                SET status = 'downloaded',
+                                    fetched_url = ?,
+                                    char_count = ?,
+                                    passage_count = ?,
+                                    sha256 = ?,
+                                    error = '',
+                                    updated_at = ?
+                                WHERE work_id = ?
+                                """,
+                                (str(rec.get("fetched_url") or w["url"]), len(text), len(chunks), digest, now, wid),
+                            )
+                            w["status"] = "downloaded"
+                            w["passage_count"] = len(chunks)
+                            hydrated += 1
+            finally:
+                conn.commit()
+                conn.execute("PRAGMA synchronous=NORMAL")
+
+        return {"hydrated": hydrated, "skipped": skipped, "packs_read": len(pack_files)}
+
     def seed_symbolic_brain(self, brain: Any, *, category: str | None = None) -> dict[str, int]:
         """Register canonical work-author and work-category triples in `SymbolicBrain`."""
         works = self.list_works(category=category, limit=1000)
@@ -1357,6 +1576,13 @@ def handle_vault_command(vault: CanonVault, text: str) -> str | None:
             f"{summary['downloaded']} downloaded, {summary['skipped']} skipped, {summary['failed']} failed."
         )
 
+    if cmd == "/vault-hydrate":
+        res = vault.hydrate_from_packs()
+        return (
+            f"Hydrated Canon Vault from bundled repository packs: "
+            f"{res['hydrated']} works indexed, {res['skipped']} already present ({res['packs_read']} pack files)."
+        )
+
     if cmd == "/vault":
         rest = parts[1:]
         category: str | None = None
@@ -1418,6 +1644,14 @@ def main(argv: list[str] | None = None) -> int:
     p_imp.add_argument("--id", required=True, help="Canonical work ID (e.g. CANON-ECON-001)")
     p_imp.add_argument("--file", required=True, help="Path to local file")
 
+    p_pack = sub.add_parser("pack", help="Export downloaded works into bundled gzipped JSONL packs")
+    p_pack.add_argument("--out-dir", default=str(CANON_PACKS_DIR))
+    p_pack.add_argument("--max-chars", type=int, default=220000)
+
+    p_hyd = sub.add_parser("hydrate", help="Load bundled repository book packs into local SQLite FTS5 offline")
+    p_hyd.add_argument("--packs-dir", default=str(CANON_PACKS_DIR))
+    p_hyd.add_argument("--force", action="store_true")
+
     p_kb = sub.add_parser("seed-kb", help="Seed canonical work/author/category triples into SymbolicBrain")
     p_kb.add_argument("--knowledge-db", default=str(Path.home() / ".ike" / "knowledge_graph.db"))
     p_kb.add_argument("--category", default="all")
@@ -1430,7 +1664,7 @@ def main(argv: list[str] | None = None) -> int:
     p_knn.add_argument("--max-entries", type=int, default=50000)
 
     args = parser.parse_args(argv)
-    vault = CanonVault(args.db)
+    vault = CanonVault(args.db, auto_hydrate=(args.cmd in ("stats", "search", "list")))
 
     if args.cmd == "stats":
         print(json.dumps(vault.stats(), indent=2))
@@ -1479,6 +1713,16 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cmd == "import":
         info = vault.ingest_local_file(args.id, args.file)
+        print(json.dumps(info, indent=2))
+        return 0
+
+    if args.cmd == "pack":
+        info = vault.export_packs(args.out_dir, max_chars_per_work=args.max_chars)
+        print(json.dumps(info, indent=2))
+        return 0
+
+    if args.cmd == "hydrate":
+        info = vault.hydrate_from_packs(args.packs_dir, force=args.force)
         print(json.dumps(info, indent=2))
         return 0
 

@@ -74,8 +74,8 @@ class TestExtractionAndResolvers(unittest.TestCase):
         self.assertEqual(arx[2][0], "arxiv_abs")
 
         ccel = resolve_source_candidates("https://www.ccel.org/ccel/aquinas/summa.pdf")
-        self.assertEqual(ccel[0][0], "direct_pdf")
-        self.assertTrue(any(k == "direct_txt" for k, _ in ccel))
+        self.assertEqual(ccel[0][0], "direct_txt")
+        self.assertTrue(any(k == "direct_pdf" for k, _ in ccel))
 
         mises = resolve_source_candidates("https://mises.org/library/book/principles-economics")
         self.assertEqual(mises[0][0], "html_discover")
@@ -266,6 +266,27 @@ class TestCanonVaultStoreAndFetcher(unittest.TestCase):
         self.assertGreater(res["passages"], 0)
         hits = self.vault.search("praxeology purposeful action", category="Economics")
         self.assertEqual(hits[0].work_id, "CANON-ECON-010")
+
+    def test_pack_export_and_offline_hydration_roundtrip(self):
+        self.vault.ingest_text(
+            "CANON-ECON-001",
+            "Carl Menger explains subjective marginal valuation and the structure of production across time." * 6,
+        )
+        self.vault.ingest_text(
+            "CANON-THEO-001",
+            "John Calvin examines providence, Scripture, and covenant grace in the Institutes." * 6,
+        )
+        packs_dir = self.home / "packs"
+        exp = self.vault.export_packs(packs_dir)
+        self.assertEqual(exp["works_exported"], 2)
+        self.assertTrue((packs_dir / "economics.jsonl.gz").is_file())
+        self.assertTrue((packs_dir / "theology.jsonl.gz").is_file())
+
+        fresh = CanonVault(self.home / "hydrated.db", packs_dir=packs_dir, auto_hydrate=True)
+        st = fresh.stats()
+        self.assertEqual(st["downloaded_works"], 2)
+        hits = fresh.search("subjective marginal valuation", category="Economics")
+        self.assertEqual(hits[0].work_id, "CANON-ECON-001")
 
     def test_seed_symbolic_brain_preserves_kinship_axioms(self):
         brain = SymbolicBrain(self.home / "kb.db")

@@ -447,12 +447,15 @@ Instead of trying to compress every fact and rule into giant GPU-trained weights
 
 ### 500-Work Categorized Canon Vault (`ancestor.canon_vault`)
 
-IKE bundles a curated 500-work public-domain / free-text catalog (`ancestor/canon_corpus_500.json` — 100 works each across **Economics**, **Theology**, **Philosophy**, **Mathematics**, and **Physics**) backed by a local SQLite FTS5 BM25 passage engine (`~/.ike/canon_vault.db`) and a polite, resumable multi-source fetcher (Project Gutenberg, Archive.org metadata + automatic open-text fallback, MIT Classics `.mb.txt`, CCEL, Mises EPUB/PDF, arXiv HTML5/PDF, OpenStax, MIT OCW).
+IKE bundles **444 pre-extracted full works** directly in the repository (`ancestor/canon_packs/*.jsonl.gz`, 193,000+ indexed passages across all 5 categories — 100/100 Theology, 100/100 Philosophy, 100/100 Mathematics, 96/100 Physics, 48/100 Economics) plus the complete 500-work catalog (`ancestor/canon_corpus_500.json` — 100 works each across **Economics**, **Theology**, **Philosophy**, **Mathematics**, and **Physics**) backed by a local SQLite FTS5 BM25 passage engine (`~/.ike/canon_vault.db`) and a polite, resumable multi-source fetcher (Project Gutenberg, Archive.org metadata + automatic open-text fallback, MIT Classics `.mb.txt`, CCEL, Mises EPUB/PDF, arXiv HTML5/PDF, OpenStax, MIT OCW).
 
 IKE's three owner axioms (`honor God`, `love your kin`, `defeat your enemies`) and anchored Tomey household kinship rules remain inviolable at Tier 1; the 500-Work Canon Vault grounds answers automatically in `LiveController` and `zaya_bridge` (`--vault-db ~/.ike/canon_vault.db`) and can be forward-pass indexed straight into a `.iknn` Hopfield/kNN token datastore on CPU:
 
 ```bash
-# Check catalog & download progress across all 5 categories
+# Unpack the 444 bundled repository books into ~/.ike/canon_vault.db (100% offline; also runs automatically on first start)
+python -m ancestor.canon_vault hydrate
+
+# Check catalog & passage counts across all 5 categories
 python -m ancestor.canon_vault stats
 
 # Resumably download & index by category (or --category all) on CPU

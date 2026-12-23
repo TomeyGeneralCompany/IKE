@@ -876,7 +876,7 @@ def main(argv: list[str] | None = None) -> None:
         runtime.symbolic_brain = SymbolicBrain(Path(args.knowledge_db).expanduser().resolve())
     if args.vault_db:
         from .canon_vault import CanonVault
-        runtime.canon_vault = CanonVault(Path(args.vault_db).expanduser().resolve())
+        runtime.canon_vault = CanonVault(Path(args.vault_db).expanduser().resolve(), auto_hydrate=True)
     server = create_bridge_server(
         runtime,
         host=args.host,
