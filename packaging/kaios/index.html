@@ -9,7 +9,7 @@
 <body>
   <header id="topbar">
     <span class="brand-title">IKE POCKET</span>
-    <span id="mode-badge" class="badge">OFFLINE</span>
+    <span id="mode-badge" class="badge">100% OFFLINE</span>
   </header>
 
   <main id="viewport">
@@ -21,14 +21,14 @@
       </div>
     </section>
 
-    <!-- View 2: 500-Work Canon Vault -->
+    <!-- View 2: 500-Work Offline Canon Vault -->
     <section id="view-vault" class="view">
       <div class="subbar">
         <span id="vault-cat-label">All (500)</span>
         <span class="hint">◀ ▶ Cat</span>
       </div>
       <div id="vault-search-row">
-        <input id="vault-input" type="text" placeholder="Search 433 offline books..." autocomplete="off">
+        <input id="vault-input" type="text" placeholder="Search 16,617 offline passages..." autocomplete="off">
       </div>
       <div id="vault-list" class="scroll-area"></div>
     </section>
@@ -37,7 +37,7 @@
     <section id="view-kb" class="view">
       <div class="subbar">
         <span>Knowledge Graph</span>
-        <span class="hint">Datalog</span>
+        <span class="hint">Datalog + Logic</span>
       </div>
       <div id="kb-teach-row">
         <input id="kb-input" type="text" placeholder="Fact or rule (e.g. John is family of owner)" autocomplete="off">
@@ -45,24 +45,13 @@
       <div id="kb-list" class="scroll-area"></div>
     </section>
 
-    <!-- View 4: Brain Mode & Home LAN Link -->
-    <section id="view-settings" class="view">
+    <!-- View 4: Vault Status & Axioms (100% Air-Gapped) -->
+    <section id="view-status" class="view">
       <div class="subbar">
-        <span>Brain Mode</span>
-        <span class="hint">Sovereign</span>
+        <span>Sovereign Status</span>
+        <span class="hint">Air-Gapped</span>
       </div>
-      <div class="settings-body scroll-area">
-        <p class="setting-desc">
-          <b>On-Device Mode</b> runs 100% offline in &lt;20 MB RAM using IKE's Axioms, Datalog Prover, and 433-book Pocket Vault.
-        </p>
-        <p class="setting-desc">
-          <b>Home LAN Mode</b> optionally links to your own laptop's <code>zaya_bridge</code> (zero cloud servers) and falls back offline automatically.
-        </p>
-        <label class="field-label" for="lan-url">Laptop Bridge URL (optional):</label>
-        <input id="lan-url" type="url" placeholder="http://192.168.1.50:11435" autocomplete="off">
-        <div id="mode-toggle-row" class="focus-item" tabindex="0">Mode: <b id="mode-val">On-Device Offline</b> (OK to toggle)</div>
-        <div id="save-settings-btn" class="focus-item btn-item" tabindex="0">Save Brain Settings</div>
-      </div>
+      <div id="status-body" class="settings-body scroll-area"></div>
     </section>
 
     <!-- Overlay Menu (Left Softkey) -->
@@ -72,7 +61,7 @@
         <div class="menu-item selected" data-view="chat">1. Chat &amp; Ask IKE</div>
         <div class="menu-item" data-view="vault">2. Canon Vault (500 Works)</div>
         <div class="menu-item" data-view="kb">3. Knowledge Graph (/teach)</div>
-        <div class="menu-item" data-view="settings">4. Brain Mode (Offline / LAN)</div>
+        <div class="menu-item" data-view="status">4. Axioms &amp; Vault Stats</div>
         <div class="menu-item" data-action="axioms">5. Show Owner Axioms &amp; Kin</div>
         <div class="menu-item" data-action="clear">6. Clear Chat History</div>
       </div>
@@ -85,7 +74,12 @@
     <span id="sk-right">Vault</span>
   </footer>
 
-  <script src="pocket-canon-data.js"></script>
+  <script src="vault/catalog_500.js"></script>
+  <script src="vault/shard_economics.js"></script>
+  <script src="vault/shard_theology.js"></script>
+  <script src="vault/shard_philosophy.js"></script>
+  <script src="vault/shard_mathematics.js"></script>
+  <script src="vault/shard_physics.js"></script>
   <script src="symbolic-engine.js"></script>
   <script src="pocket-vault.js"></script>
   <script src="micro-brain.js"></script>

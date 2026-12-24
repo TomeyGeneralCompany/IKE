@@ -477,9 +477,9 @@ Inside IKE chat, use `/vault-stats`, `/vault-catalog [category|query]`, `/vault 
 
 ### IKE Pocket for KaiOS Flip Phones (`packaging/kaios/`)
 
-Run IKE directly on a **KaiOS 2.5 or KaiOS 3.0 flip phone** (240×320 D-pad + softkeys, under 20 MB RAM, zero cloud servers):
+Run IKE **100% offline and air-gapped** directly on a **KaiOS 2.5 or KaiOS 3.0 flip phone** (240×320 D-pad + softkeys, zero network permissions, `connect-src 'none'`, zero cloud servers, zero laptop tethering):
 
 - **Direct Downloads:** [**IKE-Pocket-KaiOS-v2.5.zip**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-pocket-kaios-v1.0.0/IKE-Pocket-KaiOS-v2.5.zip) · [**IKE-Pocket-KaiOS-v3.0.zip**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-pocket-kaios-v1.0.0/IKE-Pocket-KaiOS-v3.0.zip) ([Release Page](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-pocket-kaios-v1.0.0))
-- **100% On-Device Offline Mode:** Runs in Airplane Mode with IKE's three owner axioms & Tomey kinship rules, an exact Datalog formal prover (`/teach`, `/prove`, `/kb`), BM25 search across **433 offline Canon Vault excerpts** (500 works cataloged across Theology, Philosophy, Economics, Math, and Physics), `/calc` math, and persistent pocket notes.
-- **Optional Home LAN Mode:** Pair over your own home Wi-Fi to your laptop's local `zaya_bridge` (`python -m ancestor.zaya_bridge --model ike-q4.gguf --host 0.0.0.0 --port 11435 --vault-db ~/.ike/canon_vault.db`) for full 4B–8B GGUF neural responses with automatic offline fallback when you leave home.
+- **Deep 500-Work Offline Vault On-Device:** Packs **16,617 deep passages across 433 indexed books** (all 500 canonical works cataloged across Theology, Philosophy, Economics, Mathematics, and Physics) into 5 compressed category shards with Porter-lite stemming, concept expansion, author-targeted retrieval, side-by-side comparisons (`compare Calvin and Aquinas on faith`), and multi-turn follow-ups (`more`, `what about Aquinas?`).
+- **Exact Symbolic & Formal Logic Engine On-Device:** Permanently anchored to IKE's three owner axioms (`honor God`, `love your kin`, `defeat your enemies`) and Tomey household kinship rules, with a Datalog forward-chaining prover (`/teach`, `/prove`, `/kb`), exact propositional truth-table & counterexample solver (`C -> M; M -> P; not P; therefore not C`), categorical syllogism checker, `/calc` exact arithmetic, and persistent local notes (`/remember`).
 - **Build Locally:** `./packaging/kaios/build-kaios.sh`

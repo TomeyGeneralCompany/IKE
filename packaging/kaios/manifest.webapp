@@ -1,9 +1,9 @@
 {
   "version": "1.0.0",
   "name": "IKE Pocket",
-  "subtitle": "Sovereign Offline AI for Flip Phones",
-  "description": "Local-first sovereign cognitive engine by Tomey General Company, LLC: Owner axioms & kinship, Datalog formal prover, 500-work offline Canon Vault, and optional Home LAN bridge.",
-  "type": "privileged",
+  "subtitle": "100% Offline Sovereign AI",
+  "description": "100% offline air-gapped sovereign AI for KaiOS flip phones by Tomey General Company, LLC: Owner axioms & kinship, Datalog & propositional logic prover, and 16,617 deep passages across 500 works.",
+  "type": "web",
   "launch_path": "/index.html",
   "theme_color": "#c9031e",
   "orientation": "default",
@@ -20,21 +20,14 @@
   "locales": {
     "en-US": {
       "name": "IKE Pocket",
-      "subtitle": "Sovereign Offline AI",
-      "description": "Local-first sovereign AI for KaiOS flip phones with Datalog prover, 500-work Canon Vault, and optional Home LAN laptop bridge."
+      "subtitle": "100% Offline Sovereign AI",
+      "description": "100% offline air-gapped sovereign AI for KaiOS flip phones with Datalog & logic prover and 16,617 passages across 500 works."
     }
   },
   "default_locale": "en-US",
   "categories": [
     "utilities"
   ],
-  "permissions": {
-    "systemXHR": {
-      "description": "Optional connection to your own laptop's local IKE bridge over home Wi-Fi (never sends data to any cloud server)."
-    },
-    "wifidata": {
-      "description": "Optional Home LAN bridge over Wi-Fi."
-    }
-  },
-  "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src *; object-src 'none'"
+  "permissions": {},
+  "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; object-src 'none'"
 }

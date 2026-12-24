@@ -1,4 +1,4 @@
-/* IKE Pocket — On-Device Axioms, Kinship & Datalog Symbolic Engine (KaiOS 2.5 + 3.0 compatible) */
+/* IKE Pocket — 100% Offline Axioms, Kinship, Datalog Prover & Propositional Logic Solver (KaiOS 2.5 + 3.0) */
 (function (global) {
   "use strict";
 
@@ -52,17 +52,13 @@
   function parseTerm(raw, allowVar) {
     var s = String(raw || "").trim().replace(/\.$/, "");
     var m = /^([a-zA-Z_][a-zA-Z0-9_]*)\s*\(([^)]+)\)$/.exec(s);
-    if (!m) {
-      return null;
-    }
+    if (!m) { return null; }
     var pred = normIdent(m[1], false);
     var parts = m[2].split(",");
     var args = [];
     for (var i = 0; i < parts.length; i++) {
       var p = parts[i].trim();
-      if (!p) {
-        return null;
-      }
+      if (!p) { return null; }
       args.push(normIdent(p, allowVar));
     }
     return { pred: pred, args: args };
@@ -100,9 +96,7 @@
       var pa = pattern.args[i];
       var fa = fact.args[i];
       if (isVar(pa)) {
-        if (next[pa] !== undefined && next[pa] !== fa) {
-          return null;
-        }
+        if (next[pa] !== undefined && next[pa] !== fa) { return null; }
         next[pa] = fa;
       } else if (pa !== fa) {
         return null;
@@ -130,36 +124,20 @@
   }
 
   SymbolicBrain.prototype._load = function () {
-    if (!this.storage) {
-      return;
-    }
+    if (!this.storage) { return; }
     try {
       var raw = this.storage.getItem(STORAGE_KEY);
-      if (!raw) {
-        return;
-      }
+      if (!raw) { return; }
       var parsed = JSON.parse(raw);
-      if (parsed && Array.isArray(parsed.facts)) {
-        this.userFacts = parsed.facts;
-      }
-      if (parsed && Array.isArray(parsed.rules)) {
-        this.userRules = parsed.rules;
-      }
-      if (parsed && typeof parsed.nextFactId === "number") {
-        this.nextFactId = parsed.nextFactId;
-      }
-      if (parsed && typeof parsed.nextRuleId === "number") {
-        this.nextRuleId = parsed.nextRuleId;
-      }
-    } catch (e) {
-      // Ignore corrupt storage gracefully
-    }
+      if (parsed && Array.isArray(parsed.facts)) { this.userFacts = parsed.facts; }
+      if (parsed && Array.isArray(parsed.rules)) { this.userRules = parsed.rules; }
+      if (parsed && typeof parsed.nextFactId === "number") { this.nextFactId = parsed.nextFactId; }
+      if (parsed && typeof parsed.nextRuleId === "number") { this.nextRuleId = parsed.nextRuleId; }
+    } catch (e) {}
   };
 
   SymbolicBrain.prototype._save = function () {
-    if (!this.storage) {
-      return;
-    }
+    if (!this.storage) { return; }
     try {
       this.storage.setItem(STORAGE_KEY, JSON.stringify({
         facts: this.userFacts,
@@ -167,9 +145,7 @@
         nextFactId: this.nextFactId,
         nextRuleId: this.nextRuleId
       }));
-    } catch (e) {
-      // Ignore storage quota errors
-    }
+    } catch (e) {}
   };
 
   SymbolicBrain.prototype.allFacts = function () {
@@ -197,13 +173,9 @@
       var body = [];
       for (var i = 0; i < bodyParts.length; i++) {
         var bp = bodyParts[i].trim();
-        if (bp.charAt(bp.length - 1) !== ")") {
-          bp += ")";
-        }
+        if (bp.charAt(bp.length - 1) !== ")") { bp += ")"; }
         var bt = parseTerm(bp, true);
-        if (!bt) {
-          return { ok: false, message: "Invalid rule body term: " + bp };
-        }
+        if (!bt) { return { ok: false, message: "Invalid rule body term: " + bp }; }
         body.push(bt);
       }
       var rule = {
@@ -260,9 +232,7 @@
 
     function addFact(t, derived, via) {
       var k = formatTerm(t);
-      if (map[k]) {
-        return false;
-      }
+      if (map[k]) { return false; }
       var rec = { pred: t.pred, args: t.args, text: k, derived: derived, via: via };
       map[k] = rec;
       list.push(rec);
@@ -287,24 +257,16 @@
           for (var e = 0; e < envs.length; e++) {
             for (var f = 0; f < list.length; f++) {
               var upd = bindTerm(pat, list[f], envs[e]);
-              if (upd) {
-                nextEnvs.push(upd);
-              }
+              if (upd) { nextEnvs.push(upd); }
             }
           }
           envs = nextEnvs;
-          if (!envs.length) {
-            break;
-          }
+          if (!envs.length) { break; }
         }
         for (var k = 0; k < envs.length; k++) {
           var derived = substitute(rule.head, envs[k]);
-          if (addFact(derived, true, "rule: " + rule.raw)) {
-            changed = true;
-          }
-          if (list.length >= cap) {
-            break;
-          }
+          if (addFact(derived, true, "rule: " + rule.raw)) { changed = true; }
+          if (list.length >= cap) { break; }
         }
       }
     }
@@ -313,21 +275,26 @@
 
   SymbolicBrain.prototype.prove = function (goalRaw) {
     var clean = String(goalRaw || "").trim().replace(/^\?\-\s*/, "").replace(/[.?]+$/, "");
+    // Check if this is a full propositional/syllogism argument with "therefore"
+    if (/\btherefore\b/i.test(clean)) {
+      var propRes = solvePropositionalArgument(clean);
+      if (propRes) {
+        return propRes;
+      }
+    }
     var goal = parseTerm(clean, true) || parseEnglishFact(clean);
     if (!goal) {
       return {
         supported: false,
         goal: clean,
         matches: [],
-        text: "Could not parse goal. Example: /prove kin_of(ike, tomey_family) or /prove kin_of(ike, X)"
+        text: "Could not parse goal. Try: /prove kin_of(ike, tomey_family) or /prove A -> B; A; therefore B"
       };
     }
     var derived = this.deriveAll(500);
     var matches = [];
     for (var i = 0; i < derived.length; i++) {
-      if (bindTerm(goal, derived[i], {})) {
-        matches.push(derived[i]);
-      }
+      if (bindTerm(goal, derived[i], {})) { matches.push(derived[i]); }
     }
     if (matches.length > 0) {
       var lines = ["Supported by premises (" + matches.length + " proof match" + (matches.length > 1 ? "es" : "") + "):"];
@@ -346,9 +313,7 @@
 
   SymbolicBrain.prototype.searchRelevant = function (question, maxHits) {
     var tokens = String(question || "").toLowerCase().match(/[a-z0-9]{3,}/g) || [];
-    if (!tokens.length) {
-      return [];
-    }
+    if (!tokens.length) { return []; }
     var derived = this.deriveAll(400);
     var scored = [];
     for (var i = 0; i < derived.length; i++) {
@@ -356,13 +321,9 @@
       var hay = (item.pred + " " + item.args.join(" ")).replace(/_/g, " ").toLowerCase();
       var score = 0;
       for (var t = 0; t < tokens.length; t++) {
-        if (hay.indexOf(tokens[t]) !== -1) {
-          score += 1;
-        }
+        if (hay.indexOf(tokens[t]) !== -1) { score += 1; }
       }
-      if (score > 0) {
-        scored.push({ score: score, item: item });
-      }
+      if (score > 0) { scored.push({ score: score, item: item }); }
     }
     scored.sort(function (a, b) { return b.score - a.score; });
     var out = [];
@@ -373,15 +334,286 @@
     return out;
   };
 
+  /* -----------------------------------------------------------------------
+   * Exact On-Device Propositional & Syllogism Truth-Table Prover
+   * Handles:
+   *   "C -> M; M -> P; not P; therefore not C"
+   *   "If A then B; A; therefore B"
+   *   "A only if B; B; therefore A" (flags affirming the consequent!)
+   *   "All men are mortal; Socrates is a man; therefore Socrates is mortal"
+   * ----------------------------------------------------------------------- */
+  function normalizeAtom(s) {
+    return String(s || "")
+      .trim()
+      .replace(/^(?:it is the case that|that)\s+/i, "")
+      .replace(/[.?!]+$/, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "");
+  }
+
+  function parseProposition(raw) {
+    var s = String(raw || "").trim().replace(/[.?!]+$/, "");
+    if (!s) { return null; }
+
+    // If X then Y
+    var m = /^if\s+(.+?)\s*,?\s*then\s+(.+)$/i.exec(s);
+    if (m) {
+      return { op: "imp", a: parseProposition(m[1]), b: parseProposition(m[2]) };
+    }
+    // X only if Y  (means X -> Y)
+    m = /^(.+?)\s+only\s+if\s+(.+)$/i.exec(s);
+    if (m) {
+      return { op: "imp", a: parseProposition(m[1]), b: parseProposition(m[2]) };
+    }
+    // X -> Y or X => Y or X → Y
+    m = /^(.+?)\s*(?:->|=>|→)\s*(.+)$/.exec(s);
+    if (m) {
+      return { op: "imp", a: parseProposition(m[1]), b: parseProposition(m[2]) };
+    }
+    // X iff Y or X <-> Y
+    m = /^(.+?)\s*(?:<->|<=>|↔|\biff\b|\bif and only if\b)\s*(.+)$/i.exec(s);
+    if (m) {
+      return { op: "iff", a: parseProposition(m[1]), b: parseProposition(m[2]) };
+    }
+    // X and Y
+    m = /^(.+?)\s+(?:and|&&|∧)\s+(.+)$/i.exec(s);
+    if (m) {
+      return { op: "and", a: parseProposition(m[1]), b: parseProposition(m[2]) };
+    }
+    // X or Y
+    m = /^(.+?)\s+(?:or|\|\||∨)\s+(.+)$/i.exec(s);
+    if (m) {
+      return { op: "or", a: parseProposition(m[1]), b: parseProposition(m[2]) };
+    }
+    // Negation: not X / ~X / !X / ¬X
+    m = /^(?:not\s+|~|!|¬)\s*(.+)$/i.exec(s);
+    if (m) {
+      return { op: "not", a: parseProposition(m[1]) };
+    }
+    var atom = normalizeAtom(s);
+    return atom ? { op: "var", name: atom } : null;
+  }
+
+  function collectVars(node, set) {
+    if (!node) { return; }
+    if (node.op === "var") { set[node.name] = 1; return; }
+    if (node.a) { collectVars(node.a, set); }
+    if (node.b) { collectVars(node.b, set); }
+  }
+
+  function evalProp(node, env) {
+    if (node.op === "var") { return !!env[node.name]; }
+    if (node.op === "not") { return !evalProp(node.a, env); }
+    if (node.op === "and") { return evalProp(node.a, env) && evalProp(node.b, env); }
+    if (node.op === "or") { return evalProp(node.a, env) || evalProp(node.b, env); }
+    if (node.op === "imp") { return !evalProp(node.a, env) || evalProp(node.b, env); }
+    if (node.op === "iff") { return evalProp(node.a, env) === evalProp(node.b, env); }
+    return false;
+  }
+
+  var IRREGULAR_CLASS = {
+    men: "man",
+    women: "woman",
+    people: "person",
+    children: "child",
+    mice: "mouse",
+    geese: "goose",
+    human_beings: "human",
+    mortals: "mortal",
+    animals: "animal"
+  };
+
+  function normClass(raw) {
+    var c = normIdent(raw, false);
+    if (IRREGULAR_CLASS[c]) { return IRREGULAR_CLASS[c]; }
+    if (c.length > 4 && /ies$/.test(c)) { return c.slice(0, -3) + "y"; }
+    if (c.length > 4 && /(ches|shes|xes|zes|ses)$/.test(c)) { return c.slice(0, -2); }
+    if (c.length > 3 && /s$/.test(c) && !/ss$/.test(c)) { return c.slice(0, -1); }
+    return c;
+  }
+
+  function solveSyllogism(premises, conclusion) {
+    // Classic Barbara: "All A are B" + "X is (a) A" -> "X is B" AND "All A are B" + "All B are C" -> "All A are C"
+    var rules = [];
+    var facts = [];
+    for (var i = 0; i < premises.length; i++) {
+      var p = premises[i].trim().replace(/[.?!]+$/, "");
+      var mAll = /^all\s+([a-zA-Z0-9\s]+?)\s+are\s+([a-zA-Z0-9\s]+)$/i.exec(p);
+      if (mAll) {
+        rules.push({ sub: normClass(mAll[1]), sup: normClass(mAll[2]) });
+        continue;
+      }
+      var mIs = /^([a-zA-Z0-9\s]+?)\s+is\s+(?:a\s+|an\s+)?([a-zA-Z0-9\s]+)$/i.exec(p);
+      if (mIs) {
+        facts.push({ subj: normIdent(mIs[1], false), cls: normClass(mIs[2]) });
+      }
+    }
+    if (!rules.length) { return null; }
+
+    var cleanConc = conclusion.trim().replace(/[.?!]+$/, "");
+    var mConcAll = /^all\s+([a-zA-Z0-9\s]+?)\s+are\s+([a-zA-Z0-9\s]+)$/i.exec(cleanConc);
+    if (mConcAll) {
+      var startCls = normClass(mConcAll[1]);
+      var endCls = normClass(mConcAll[2]);
+      var reach = {};
+      reach[startCls] = true;
+      var ch = true;
+      while (ch) {
+        ch = false;
+        for (var r0 = 0; r0 < rules.length; r0++) {
+          if (reach[rules[r0].sub] && !reach[rules[r0].sup]) {
+            reach[rules[r0].sup] = true;
+            ch = true;
+          }
+        }
+      }
+      if (reach[endCls]) {
+        return {
+          supported: true,
+          goal: conclusion,
+          matches: [],
+          text: "Supported by premises: The conclusion \"" + conclusion + "\" follows deductively by categorical syllogism."
+        };
+      }
+      return {
+        supported: false,
+        goal: conclusion,
+        matches: [],
+        text: "Does not follow: \"" + conclusion + "\" is not entailed by the supplied premises."
+      };
+    }
+
+    var mConc = /^([a-zA-Z0-9\s]+?)\s+is\s+(?:a\s+|an\s+)?([a-zA-Z0-9\s]+)$/i.exec(cleanConc);
+    if (!facts.length || !mConc) { return null; }
+    var targetSubj = normIdent(mConc[1], false);
+    var targetCls = normClass(mConc[2]);
+    // Forward-chain class memberships for targetSubj
+    var known = {};
+    for (var f = 0; f < facts.length; f++) {
+      if (facts[f].subj === targetSubj) { known[facts[f].cls] = true; }
+    }
+    var changed = true;
+    while (changed) {
+      changed = false;
+      for (var r = 0; r < rules.length; r++) {
+        if (known[rules[r].sub] && !known[rules[r].sup]) {
+          known[rules[r].sup] = true;
+          changed = true;
+        }
+      }
+    }
+    if (known[targetCls]) {
+      return {
+        supported: true,
+        goal: conclusion,
+        matches: [],
+        text: "Supported by premises: The conclusion \"" + conclusion + "\" follows deductively by categorical syllogism."
+      };
+    }
+    return {
+      supported: false,
+      goal: conclusion,
+      matches: [],
+      text: "Does not follow: \"" + conclusion + "\" is not entailed by the supplied premises."
+    };
+  }
+
+  function solvePropositionalArgument(text) {
+    var parts = String(text || "").split(/\btherefore\b/i);
+    if (parts.length !== 2) { return null; }
+    var premStr = parts[0].replace(/^premises?\s*:\s*/i, "").trim();
+    var concStr = parts[1].replace(/^[:,.\s]+/, "").replace(/[.?!]+$/, "").trim();
+    if (!premStr || !concStr) { return null; }
+
+    var rawPrems = premStr.split(/[;.]\s*/).filter(function (s) { return s.trim().length > 0; });
+    if (!rawPrems.length) { return null; }
+
+    var syl = solveSyllogism(rawPrems, concStr);
+    if (syl) { return syl; }
+
+    var premNodes = [];
+    var varSet = {};
+    for (var i = 0; i < rawPrems.length; i++) {
+      var pn = parseProposition(rawPrems[i]);
+      if (!pn) { return null; }
+      premNodes.push(pn);
+      collectVars(pn, varSet);
+    }
+    var concNode = parseProposition(concStr);
+    if (!concNode) { return null; }
+    collectVars(concNode, varSet);
+
+    var vars = Object.keys(varSet);
+    if (vars.length === 0 || vars.length > 10) { return null; }
+
+    var total = 1 << vars.length;
+    var consistentModels = 0;
+    var concTrueInAll = true;
+    var concFalseInAll = true;
+    var counterexample = null;
+
+    for (var mask = 0; mask < total; mask++) {
+      var env = {};
+      for (var v = 0; v < vars.length; v++) {
+        env[vars[v]] = !!(mask & (1 << v));
+      }
+      var allHold = true;
+      for (var p = 0; p < premNodes.length; p++) {
+        if (!evalProp(premNodes[p], env)) { allHold = false; break; }
+      }
+      if (!allHold) { continue; }
+      consistentModels += 1;
+      var cVal = evalProp(concNode, env);
+      if (!cVal) {
+        concTrueInAll = false;
+        if (!counterexample) { counterexample = env; }
+      } else {
+        concFalseInAll = false;
+      }
+    }
+
+    if (consistentModels === 0) {
+      return {
+        supported: false,
+        goal: concStr,
+        matches: [],
+        text: "Inconsistent premises: No truth assignment satisfies all premises simultaneously."
+      };
+    }
+    if (concTrueInAll) {
+      return {
+        supported: true,
+        goal: concStr,
+        matches: [],
+        text: "Supported by premises: The conclusion (" + concStr + ") follows validly across all " + consistentModels + " satisfying truth assignments."
+      };
+    }
+    if (concFalseInAll) {
+      return {
+        supported: false,
+        goal: concStr,
+        matches: [],
+        text: "Opposed by premises: The conclusion (" + concStr + ") is false in every satisfying truth assignment."
+      };
+    }
+    var ceList = [];
+    for (var k = 0; k < vars.length; k++) {
+      ceList.push(vars[k] + "=" + (counterexample[vars[k]] ? "T" : "F"));
+    }
+    return {
+      supported: false,
+      goal: concStr,
+      matches: [],
+      text: "Underdetermined (does not follow): The premises can hold while (" + concStr + ") is false. Counterexample: " + ceList.join(", ") + "."
+    };
+  }
+
   /* Safe recursive-descent arithmetic evaluator (zero eval / Function) */
   function evalMath(expr) {
     var clean = String(expr || "").replace(/\s+/g, "").replace(/\*\*/g, "^");
-    if (!clean || !/^[0-9+\-*/().^]+$/.test(clean) || !/[0-9]/.test(clean)) {
-      return null;
-    }
-    if (!/[+\-*/^]/.test(clean)) {
-      return null;
-    }
+    if (!clean || !/^[0-9+\-*/().^]+$/.test(clean) || !/[0-9]/.test(clean)) { return null; }
+    if (!/[+\-*/^]/.test(clean)) { return null; }
     var pos = 0;
     function peek() { return clean.charAt(pos); }
     function parseExpr() {
@@ -399,9 +631,7 @@
         var op = clean.charAt(pos++);
         var rhs = parsePow();
         if (op === "/") {
-          if (rhs === 0) {
-            throw new Error("Division by zero");
-          }
+          if (rhs === 0) { throw new Error("Division by zero"); }
           val = val / rhs;
         } else {
           val = val * rhs;
@@ -414,9 +644,7 @@
       if (peek() === "^") {
         pos++;
         var exp = parsePow();
-        if (Math.abs(exp) > 100) {
-          throw new Error("Exponent too large");
-        }
+        if (Math.abs(exp) > 100) { throw new Error("Exponent too large"); }
         return Math.pow(base, exp);
       }
       return base;
@@ -430,26 +658,18 @@
       if (peek() === "(") {
         pos++;
         var inner = parseExpr();
-        if (peek() !== ")") {
-          throw new Error("Mismatched parenthesis");
-        }
+        if (peek() !== ")") { throw new Error("Mismatched parenthesis"); }
         pos++;
         return inner;
       }
       var start = pos;
-      while ((peek() >= "0" && peek() <= "9") || peek() === ".") {
-        pos++;
-      }
-      if (pos === start) {
-        throw new Error("Unexpected token");
-      }
+      while ((peek() >= "0" && peek() <= "9") || peek() === ".") { pos++; }
+      if (pos === start) { throw new Error("Unexpected token"); }
       return parseFloat(clean.slice(start, pos));
     }
     try {
       var res = parseExpr();
-      if (pos !== clean.length || !isFinite(res)) {
-        return null;
-      }
+      if (pos !== clean.length || !isFinite(res)) { return null; }
       return Math.round(res * 1e9) / 1e9;
     } catch (e) {
       return null;
@@ -460,6 +680,7 @@
     OWNER_THREE_AXIOMS: OWNER_THREE_AXIOMS,
     KINSHIP_STATEMENT: KINSHIP_STATEMENT,
     SymbolicBrain: SymbolicBrain,
+    solvePropositionalArgument: solvePropositionalArgument,
     evalMath: evalMath,
     formatTerm: formatTerm,
     parseTerm: parseTerm

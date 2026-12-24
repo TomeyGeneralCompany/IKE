@@ -1,12 +1,11 @@
-/* IKE Pocket — KaiOS 2.5 & 3.0 D-Pad Controller */
+/* IKE Pocket — 100% Offline Air-Gapped KaiOS 2.5 & 3.0 D-Pad Controller */
 (function () {
   "use strict";
 
-  var SETTINGS_KEY = "ike_pocket_settings_v1";
   var CATEGORIES = ["All", "Theology", "Philosophy", "Economics", "Mathematics", "Physics"];
 
   var symbolic = new window.IKESymbolic.SymbolicBrain();
-  var vault = new window.IKEVault.PocketVault(window.IKE_POCKET_CANON);
+  var vault = new window.IKEVault.PocketVault(window.IKE_CATALOG_500, window.IKE_VAULT_SHARDS);
   var brain = new window.IKEBrain.PocketBrain(symbolic, vault);
 
   var state = {
@@ -15,35 +14,12 @@
     menuIdx: 0,
     catIdx: 0,
     vaultSel: 0,
-    vaultItems: [],
-    mode: "offline", // "offline" | "lan"
-    lanUrl: ""
+    vaultItems: []
   };
 
   function $(id) { return document.getElementById(id); }
 
-  function loadSettings() {
-    try {
-      var raw = localStorage.getItem(SETTINGS_KEY);
-      if (raw) {
-        var s = JSON.parse(raw);
-        if (s && s.mode) { state.mode = s.mode; }
-        if (s && s.lanUrl) { state.lanUrl = s.lanUrl; }
-      }
-    } catch (e) {}
-  }
-
-  function saveSettings() {
-    try {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify({
-        mode: state.mode,
-        lanUrl: state.lanUrl
-      }));
-    } catch (e) {}
-  }
-
-  function updateHeaderAndSoftkeys() {
-    $("mode-badge").textContent = state.mode === "lan" ? "HOME LAN" : "OFFLINE";
+  function updateSoftkeys() {
     if (state.menuOpen) {
       $("sk-left").textContent = "Close";
       $("sk-center").textContent = "SELECT";
@@ -64,7 +40,7 @@
       $("sk-right").textContent = "Chat";
     } else {
       $("sk-left").textContent = "Menu";
-      $("sk-center").textContent = "SAVE";
+      $("sk-center").textContent = "";
       $("sk-right").textContent = "Chat";
     }
   }
@@ -100,12 +76,10 @@
     } else if (viewName === "kb") {
       renderKB();
       $("kb-input").focus();
-    } else if (viewName === "settings") {
-      $("lan-url").value = state.lanUrl;
-      $("mode-val").textContent = state.mode === "lan" ? "Home LAN (auto-fallback Offline)" : "On-Device Offline";
-      $("lan-url").focus();
+    } else if (viewName === "status") {
+      renderStatus();
     }
-    updateHeaderAndSoftkeys();
+    updateSoftkeys();
   }
 
   function submitPrompt() {
@@ -114,35 +88,8 @@
     if (!q) { return; }
     inp.value = "";
     appendChat("user", "YOU", q);
-
-    // Local commands & foundations always execute instantaneously on-device
-    if (q.charAt(0) === "/" || state.mode !== "lan" || !state.lanUrl) {
-      var res = brain.answerLocal(q);
-      appendChat("ike", "IKE • " + res.source.toUpperCase(), res.text);
-      return;
-    }
-
-    appendChat("ike", "IKE • HOME LAN", "Contacting Home Brain...");
-    var log = $("chat-log");
-    var placeholder = log.lastChild;
-    window.IKEBrain.queryHomeBridge(
-      state.lanUrl,
-      q,
-      function (reply) {
-        if (placeholder && placeholder.lastChild) {
-          placeholder.lastChild.textContent = reply;
-        }
-        log.scrollTop = log.scrollHeight;
-      },
-      function (err) {
-        var fallback = brain.answerLocal(q);
-        if (placeholder && placeholder.firstChild && placeholder.lastChild) {
-          placeholder.firstChild.textContent = "IKE • OFFLINE FALLBACK";
-          placeholder.lastChild.textContent = fallback.text + "\n\n(" + err + ")";
-        }
-        log.scrollTop = log.scrollHeight;
-      }
-    );
+    var res = brain.answer(q);
+    appendChat("ike", "IKE • " + res.source.toUpperCase(), res.text);
   }
 
   function renderVault() {
@@ -154,10 +101,28 @@
 
     var items;
     if (q) {
-      items = vault.search(q, cat, 20).map(function (h) { return h.work; });
+      var hits = vault.search(q, cat, 20);
+      items = [];
+      for (var h = 0; h < hits.length; h++) {
+        var p = hits[h].passage;
+        items.push({ id: p.id, c: p.c, a: p.a, t: p.t, preview: vault.bestSentences(p.x, q, 2) });
+      }
     } else {
-      items = vault.listByCategory(cat, 25);
+      var ws = vault.listWorks(cat, "", 25);
+      items = [];
+      for (var w = 0; w < ws.length; w++) {
+        var rec = ws[w];
+        var ps = rec.n > 0 ? vault.getWorkPassages(rec.id, 1) : [];
+        items.push({
+          id: rec.id,
+          c: rec.c,
+          a: rec.a,
+          t: rec.t,
+          preview: ps.length ? ps[0].slice(0, 240) + "..." : "Cataloged (" + rec.c + ")"
+        });
+      }
     }
+
     state.vaultItems = items;
     if (state.vaultSel >= items.length) { state.vaultSel = 0; }
 
@@ -171,29 +136,27 @@
       return;
     }
     for (var i = 0; i < items.length; i++) {
-      var w = items[i];
+      var item = items[i];
       var card = document.createElement("div");
       card.className = "card-item" + (i === state.vaultSel ? " selected" : "");
       var t = document.createElement("div");
       t.className = "card-title";
-      t.textContent = w.t;
+      t.textContent = item.t;
       var sub = document.createElement("div");
       sub.className = "card-sub";
-      sub.textContent = w.id + " • " + w.c + " • " + w.a;
+      sub.textContent = item.id + " • " + item.c + " • " + item.a;
       card.appendChild(t);
       card.appendChild(sub);
-      if (i === state.vaultSel && w.x) {
+      if (i === state.vaultSel && item.preview) {
         var b = document.createElement("div");
         b.className = "card-body";
-        b.textContent = q ? vault.bestSentences(w.x, q, 2) : w.x.slice(0, 240) + "...";
+        b.textContent = item.preview;
         card.appendChild(b);
       }
       list.appendChild(card);
     }
     var selEl = list.querySelector(".selected");
-    if (selEl && selEl.scrollIntoView) {
-      selEl.scrollIntoView(false);
-    }
+    if (selEl && selEl.scrollIntoView) { selEl.scrollIntoView(false); }
   }
 
   function renderKB() {
@@ -231,6 +194,32 @@
     }
   }
 
+  function renderStatus() {
+    var box = $("status-body");
+    box.innerHTML = "";
+    var st = vault.stats();
+    var blocks = [
+      { title: "100% Air-Gapped On-Device", body: "Zero network permissions. Zero cloud servers. Everything runs locally on your flip phone." },
+      { title: "Owner Three Axioms", body: "1. honor God\n2. love your kin (owner & Tomey household)\n3. defeat your enemies" },
+      { title: "Offline Canon Vault", body: st.totalPassages + " deep passages across " + st.indexedWorks + "/" + st.totalWorks + " works (" + st.vocabTerms + " indexed terms)." },
+      { title: "Symbolic Knowledge Graph", body: symbolic.allFacts().length + " facts, " + symbolic.allRules().length + " Datalog rules + exact propositional/syllogism prover." }
+    ];
+    for (var i = 0; i < blocks.length; i++) {
+      var card = document.createElement("div");
+      card.className = "card-item";
+      var h = document.createElement("div");
+      h.className = "card-title";
+      h.textContent = blocks[i].title;
+      var b = document.createElement("div");
+      b.className = "card-body";
+      b.style.whiteSpace = "pre-wrap";
+      b.textContent = blocks[i].body;
+      card.appendChild(h);
+      card.appendChild(b);
+      box.appendChild(card);
+    }
+  }
+
   function renderMenu() {
     var items = document.querySelectorAll(".menu-item");
     for (var i = 0; i < items.length; i++) {
@@ -245,7 +234,7 @@
       state.menuIdx = 0;
       renderMenu();
     }
-    updateHeaderAndSoftkeys();
+    updateSoftkeys();
   }
 
   function activateMenuItem() {
@@ -258,12 +247,12 @@
       setView(targetView);
     } else if (action === "axioms") {
       setView("chat");
-      var ax = brain.answerLocal("/axioms");
+      var ax = brain.answer("/axioms");
       appendChat("ike", "IKE • FOUNDATIONS", ax.text);
     } else if (action === "clear") {
       $("chat-log").innerHTML = "";
       setView("chat");
-      appendChat("ike", "IKE POCKET", "Conversation cleared. Axioms, Kinship, and Knowledge Graph remain intact.");
+      appendChat("ike", "IKE POCKET", "Conversation cleared. Axioms, Kinship, Knowledge Graph, and 16,617 vault passages remain intact.");
     }
   }
 
@@ -348,50 +337,23 @@
       } else if (key === "ArrowDown") {
         $("kb-list").scrollTop += 48;
       }
-    } else if (state.view === "settings") {
-      if (key === "ArrowDown" || key === "ArrowUp") {
-        e.preventDefault();
-        var fields = [$("lan-url"), $("mode-toggle-row"), $("save-settings-btn")];
-        var cur = fields.indexOf(document.activeElement);
-        var next = key === "ArrowDown" ? (cur + 1) % fields.length : (cur - 1 + fields.length) % fields.length;
-        fields[next].focus();
-      } else if (key === "Enter") {
-        e.preventDefault();
-        if (document.activeElement === $("mode-toggle-row")) {
-          state.mode = state.mode === "offline" ? "lan" : "offline";
-          $("mode-val").textContent = state.mode === "lan" ? "Home LAN (auto-fallback Offline)" : "On-Device Offline";
-        } else {
-          state.lanUrl = $("lan-url").value.trim();
-          saveSettings();
-          setView("chat");
-          appendChat("ike", "IKE POCKET", "Saved brain mode: " + (state.mode === "lan" ? "Home LAN (" + (state.lanUrl || "no URL set") + ")" : "100% On-Device Offline"));
-        }
-      }
+    } else if (state.view === "status") {
+      if (key === "ArrowUp") { $("status-body").scrollTop -= 48; }
+      else if (key === "ArrowDown") { $("status-body").scrollTop += 48; }
     }
   }
 
   function init() {
-    loadSettings();
     document.addEventListener("keydown", handleKey);
-    $("mode-toggle-row").addEventListener("click", function () {
-      state.mode = state.mode === "offline" ? "lan" : "offline";
-      $("mode-val").textContent = state.mode === "lan" ? "Home LAN (auto-fallback Offline)" : "On-Device Offline";
-    });
-    $("save-settings-btn").addEventListener("click", function () {
-      state.lanUrl = $("lan-url").value.trim();
-      saveSettings();
-      setView("chat");
-    });
-
     var st = vault.stats();
     appendChat(
       "ike",
-      "IKE POCKET • READY",
-      "Sovereign Flip-Phone Engine active (100% Offline).\n" +
+      "IKE POCKET • 100% OFFLINE",
+      "Standalone Sovereign Engine ready (zero network).\n" +
       "• Axioms & Tomey kinship locked\n" +
-      "• Datalog formal prover ready\n" +
-      "• " + st.excerptWorks + " offline Canon Vault excerpts (" + st.totalWorks + " cataloged)\n" +
-      "Type a question, /help, or press Menu."
+      "• Datalog + formal logic prover active\n" +
+      "• " + st.totalPassages + " deep passages across " + st.indexedWorks + "/" + st.totalWorks + " works\n" +
+      "Ask any question, say 'more' to go deeper, or type /help."
     );
     setView("chat");
   }
