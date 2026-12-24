@@ -14,7 +14,7 @@ Try `hey hows it going what is 17 times 19?` or `What is 2+2 and what is 6 times
 
 The desktop and GitHub session apply the owner’s Reformed Protestant premises. The controller can answer certain questions directly from its configured positions and numbered sources. Other answers use model generation, local sources, or explicit reasoning rules.
 
-[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-reading-966ff92/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-reading-966ff92/IKE-Linux.tar.gz) · [Release details](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-reading-966ff92)
+[**Download for Windows**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-reading-966ff92/IKE-Windows.zip) · [**Download for Linux**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-desktop-v2-reading-966ff92/IKE-Linux.tar.gz) · [**KaiOS 2.5 Flip Phone (.zip)**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-pocket-kaios-v1.0.0/IKE-Pocket-KaiOS-v2.5.zip) · [**KaiOS 3.0 Flip Phone (.zip)**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-pocket-kaios-v1.0.0/IKE-Pocket-KaiOS-v3.0.zip) · [Desktop Release](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-desktop-v2-reading-966ff92)
 
 1. Extract the whole archive and keep its files together.
 2. Open **IKE.exe** on Windows or **IKE** on Linux. The CPU builds include Python and the inference runtime.
@@ -473,3 +473,13 @@ python -m ancestor.canon_vault build-knn --ike ike-sovereign.ike --out ~/.ike/kn
 ```
 
 Inside IKE chat, use `/vault-stats`, `/vault-catalog [category|query]`, `/vault <query>`, and `/vault-fetch <category|CANON-ID> [limit]`. (Optional PDF text extraction uses system `pdftotext` or `pip install pypdf`; EPUB, TXT, HTML, Gutenberg, and Archive.org texts work with pure Python stdlib.)
+
+
+### IKE Pocket for KaiOS Flip Phones (`packaging/kaios/`)
+
+Run IKE directly on a **KaiOS 2.5 or KaiOS 3.0 flip phone** (240×320 D-pad + softkeys, under 20 MB RAM, zero cloud servers):
+
+- **Direct Downloads:** [**IKE-Pocket-KaiOS-v2.5.zip**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-pocket-kaios-v1.0.0/IKE-Pocket-KaiOS-v2.5.zip) · [**IKE-Pocket-KaiOS-v3.0.zip**](https://github.com/TomeyGeneralCompany/IKE/releases/download/ike-pocket-kaios-v1.0.0/IKE-Pocket-KaiOS-v3.0.zip) ([Release Page](https://github.com/TomeyGeneralCompany/IKE/releases/tag/ike-pocket-kaios-v1.0.0))
+- **100% On-Device Offline Mode:** Runs in Airplane Mode with IKE's three owner axioms & Tomey kinship rules, an exact Datalog formal prover (`/teach`, `/prove`, `/kb`), BM25 search across **433 offline Canon Vault excerpts** (500 works cataloged across Theology, Philosophy, Economics, Math, and Physics), `/calc` math, and persistent pocket notes.
+- **Optional Home LAN Mode:** Pair over your own home Wi-Fi to your laptop's local `zaya_bridge` (`python -m ancestor.zaya_bridge --model ike-q4.gguf --host 0.0.0.0 --port 11435 --vault-db ~/.ike/canon_vault.db`) for full 4B–8B GGUF neural responses with automatic offline fallback when you leave home.
+- **Build Locally:** `./packaging/kaios/build-kaios.sh`

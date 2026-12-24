@@ -17,8 +17,13 @@ def installed_model():
 
 def load_runtime(filename, int8, report=lambda text: None):
     path = Path(filename).expanduser()
-    if not path.is_file() or path.suffix.lower() != ".ike":
-        raise ValueError("Choose a local .ike model file.")
+    if not path.is_file() or path.suffix.lower() not in (".ike", ".gguf"):
+        raise ValueError("Choose a local .ike or 4-bit .gguf model file.")
+    if path.suffix.lower() == ".gguf":
+        report("Starting 4-bit GGUF C++ AVX2 engine & Canon Vault…")
+        from .gguf_backend import LlamaCppRuntime
+        rt = LlamaCppRuntime.live(path, threads=0)
+        return rt, f"cpu/{rt.backend_name}"
     report("Starting the local engine…")
     from .father_son import FatherSonRuntime
     from .native_engine import load_ike_model, quantize_int8_cpu
@@ -31,8 +36,13 @@ def load_runtime(filename, int8, report=lambda text: None):
     if int8:
         report("Preparing the weights for CPU INT8…")
         model = quantize_int8_cpu(model, inplace=True)
-    report("Opening the source library and starting the controller…")
-    return FatherSonRuntime.live(model, tokenizer), str(device)
+    report("Opening the source library, Canon Vault, and controller…")
+    knn_path = Path.home() / ".ike" / "knn_memory.iknn"
+    rt = FatherSonRuntime.live(model, tokenizer)
+    if knn_path.is_file():
+        from .knn_memory import HopfieldKNNDatastore
+        rt.knn_store = HopfieldKNNDatastore.load(knn_path)
+    return rt, str(device)
 
 
 def conversation_prompt(runtime, question, turns, mode):

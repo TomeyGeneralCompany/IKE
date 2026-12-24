@@ -1425,17 +1425,26 @@ def main(argv=None) -> int:
     runtime = None
     model_label = ""
     if args.model:
-        from .father_son import FatherSonRuntime
-        from .native_engine import load_sovereign_lm, quantize_int8_cpu
-        from .training import configure_cpu_threads, resolve_device
+        model_p = Path(args.model).expanduser().resolve()
+        if model_p.suffix.lower() == ".gguf":
+            from .gguf_backend import LlamaCppRuntime
+            runtime = LlamaCppRuntime.live(model_p, threads=args.threads)
+        else:
+            from .father_son import FatherSonRuntime
+            from .native_engine import load_sovereign_lm, quantize_int8_cpu
+            from .training import configure_cpu_threads, resolve_device
 
-        configure_cpu_threads(args.threads)
-        device = resolve_device("cpu" if args.int8 else "auto")
-        model, tokenizer = load_sovereign_lm(args.model, device=device)
-        if args.int8 and device.type == "cpu":
-            model = quantize_int8_cpu(model, inplace=True)
-        runtime = FatherSonRuntime.live(model, tokenizer)
-        model_label = Path(args.model).name
+            configure_cpu_threads(args.threads)
+            device = resolve_device("cpu" if args.int8 else "auto")
+            model, tokenizer = load_sovereign_lm(model_p, device=device)
+            if args.int8 and device.type == "cpu":
+                model = quantize_int8_cpu(model, inplace=True)
+            runtime = FatherSonRuntime.live(model, tokenizer)
+            knn_path = Path.home() / ".ike" / "knn_memory.iknn"
+            if knn_path.is_file():
+                from .knn_memory import HopfieldKNNDatastore
+                runtime.knn_store = HopfieldKNNDatastore.load(knn_path)
+        model_label = model_p.name
 
     state = IkeWebState(
         runtime=runtime,

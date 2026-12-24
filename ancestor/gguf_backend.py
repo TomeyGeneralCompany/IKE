@@ -1031,6 +1031,7 @@ class LlamaCppRuntime:
         control_vector: str | Path | None = None,
         control_vector_scale: float = 1.0,
         mlock: bool = False,
+        controller: Any = None,
         inject_runner: Callable[[str, int, float, list[str]], str] | None = None,
     ):
         self.gguf_path = Path(gguf_path).expanduser().resolve()
@@ -1039,6 +1040,7 @@ class LlamaCppRuntime:
         self.control_vector = Path(control_vector).expanduser().resolve() if control_vector else None
         self.control_vector_scale = float(control_vector_scale)
         self.mlock = bool(mlock)
+        self.controller = controller
         self._inject_runner = inject_runner
         self._llm: Any = None
         self._server_proc: subprocess.Popen | None = None
@@ -1049,6 +1051,30 @@ class LlamaCppRuntime:
             if not self.gguf_path.is_file():
                 raise FileNotFoundError(f"GGUF model not found: {self.gguf_path}")
             self._init_backend()
+
+    @classmethod
+    def live(
+        cls,
+        gguf_path: str | Path,
+        *,
+        max_seq_len: int = 4096,
+        threads: int = 0,
+        control_vector: str | Path | None = None,
+        control_vector_scale: float = 1.0,
+        mlock: bool = False,
+        home: str | Path | None = None,
+    ) -> "LlamaCppRuntime":
+        from .live_controller import LiveController
+        controller = LiveController.startup(home=home)
+        return cls(
+            gguf_path,
+            max_seq_len=max_seq_len,
+            threads=threads,
+            control_vector=control_vector,
+            control_vector_scale=control_vector_scale,
+            mlock=mlock,
+            controller=controller,
+        )
 
     @classmethod
     def from_gguf(
@@ -1234,7 +1260,29 @@ class LlamaCppRuntime:
             backend=self.backend_name,
         )
 
-    def stream(self, prompt: str, *, rail: Any = None) -> tuple[Iterator[str], dict[str, Any]]:
+    def stream(
+        self,
+        prompt: str,
+        *,
+        rail: Any = None,
+        cancelled: Callable[[], bool] | None = None,
+        turns: Any = (),
+    ) -> tuple[Iterator[str], dict[str, Any]]:
+        if self.controller is not None:
+            def _draft(reviewed_prompt: str) -> tuple[str, dict[str, Any]]:
+                reply = self.ask(reviewed_prompt, rail=rail)
+                return reply.text, {
+                    "tokens_generated": reply.tokens_generated,
+                    "elapsed_s": reply.elapsed_s,
+                    "tok_per_sec": reply.tok_per_sec,
+                    "backend": self.backend_name,
+                }
+            return self.controller.review(
+                prompt,
+                _draft,
+                cancelled=cancelled or (lambda: False),
+                turns=turns,
+            )
         stats: dict[str, Any] = {"backend": self.backend_name, "threads": self.threads}
 
         def _gen() -> Iterator[str]:

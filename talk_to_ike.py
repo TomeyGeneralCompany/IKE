@@ -11,9 +11,13 @@ ROOT = Path(__file__).resolve().parent
 def find_model(path, root=ROOT):
     if path:
         model = Path(path).expanduser().resolve()
-        if not model.is_file() or model.suffix.lower() != ".ike":
-            raise ValueError(f"Expected a local .ike file at {model}")
+        if not model.is_file() or model.suffix.lower() not in (".ike", ".gguf"):
+            raise ValueError(f"Expected a local .ike or .gguf file at {model}")
         return model
+    ggufs = [p for folder in (root, root / "models", Path.home() / ".ike" / "models")
+             if folder.is_dir() for p in folder.glob("*.gguf") if p.is_file()]
+    if len(ggufs) == 1:
+        return ggufs[0]
     candidates = [p for folder in (root, root / "models") for p in folder.glob("*.ike")
                   if p.is_file()]
     return candidates[0] if len(candidates) == 1 else None
@@ -42,7 +46,7 @@ def environment(desktop):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", help="Local .ike export (or put one in models/)")
+    parser.add_argument("--model", help="Local .ike or 4-bit .gguf model (or put one in models/)")
     parser.add_argument("--int8", action="store_true", help="Use CPU INT8")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--web", action="store_true", help="Open Web Studio on localhost")

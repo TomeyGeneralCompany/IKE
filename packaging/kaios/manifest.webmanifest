@@ -1,0 +1,45 @@
+{
+  "name": "IKE Pocket",
+  "short_name": "IKE",
+  "description": "Sovereign offline AI for KaiOS flip phones by Tomey General Company, LLC — axioms, Datalog prover, 500-work Canon Vault, and optional Home LAN bridge.",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "theme_color": "#c9031e",
+  "background_color": "#141113",
+  "icons": [
+    {
+      "src": "/icons/icon_56.png",
+      "sizes": "56x56",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon_112.png",
+      "sizes": "112x112",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon_128.png",
+      "sizes": "128x128",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon_512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "b2g_features": {
+    "version": "1.0.0",
+    "developer": {
+      "name": "Tomey General Company, LLC",
+      "url": "https://github.com/TomeyGeneralCompany/IKE"
+    },
+    "cursor": false,
+    "default_locale": "en-US",
+    "permissions": {
+      "systemXHR": {
+        "description": "Optional connection to your own laptop's local IKE bridge over home Wi-Fi."
+      }
+    }
+  }
+}
