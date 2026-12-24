@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>IKE Pocket</title>
+  <title>IKE</title>
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
-  <header id="topbar">
-    <span class="brand-title">IKE POCKET</span>
-    <span id="mode-badge" class="badge">100% OFFLINE</span>
+  <header class="hdr" id="topbar">
+    <img src="icons/icon_56.png" alt="IKE">
+    <div class="hdr-title">IKE</div>
   </header>
 
   <main id="viewport">
@@ -25,31 +25,31 @@
     <section id="view-vault" class="view">
       <div class="subbar">
         <span id="vault-cat-label">All (500)</span>
-        <span class="hint">◀ ▶ Cat</span>
+        <span class="hint">◀ ▶ Category</span>
       </div>
       <div id="vault-search-row">
-        <input id="vault-input" type="text" placeholder="Search 16,617 offline passages..." autocomplete="off">
+        <input id="vault-input" type="text" placeholder="Search 500 works..." autocomplete="off">
       </div>
       <div id="vault-list" class="scroll-area"></div>
     </section>
 
-    <!-- View 3: Symbolic Knowledge Graph -->
+    <!-- View 3: Knowledge Graph -->
     <section id="view-kb" class="view">
       <div class="subbar">
         <span>Knowledge Graph</span>
-        <span class="hint">Datalog + Logic</span>
+        <span class="hint">Facts &amp; Rules</span>
       </div>
       <div id="kb-teach-row">
-        <input id="kb-input" type="text" placeholder="Fact or rule (e.g. John is family of owner)" autocomplete="off">
+        <input id="kb-input" type="text" placeholder="Teach a fact or rule..." autocomplete="off">
       </div>
       <div id="kb-list" class="scroll-area"></div>
     </section>
 
-    <!-- View 4: Vault Status & Axioms (100% Air-Gapped) -->
+    <!-- View 4: Vault & Axioms -->
     <section id="view-status" class="view">
       <div class="subbar">
-        <span>Sovereign Status</span>
-        <span class="hint">Air-Gapped</span>
+        <span>Library &amp; Axioms</span>
+        <span class="hint">On-Device</span>
       </div>
       <div id="status-body" class="settings-body scroll-area"></div>
     </section>
@@ -57,13 +57,13 @@
     <!-- Overlay Menu (Left Softkey) -->
     <div id="menu-overlay" class="hidden">
       <div class="menu-box">
-        <div class="menu-title">IKE POCKET MENU</div>
-        <div class="menu-item selected" data-view="chat">1. Chat &amp; Ask IKE</div>
-        <div class="menu-item" data-view="vault">2. Canon Vault (500 Works)</div>
-        <div class="menu-item" data-view="kb">3. Knowledge Graph (/teach)</div>
-        <div class="menu-item" data-view="status">4. Axioms &amp; Vault Stats</div>
-        <div class="menu-item" data-action="axioms">5. Show Owner Axioms &amp; Kin</div>
-        <div class="menu-item" data-action="clear">6. Clear Chat History</div>
+        <div class="menu-title">IKE MENU</div>
+        <div class="menu-item selected" data-view="chat">1. Chat</div>
+        <div class="menu-item" data-view="vault">2. Library (500 Works)</div>
+        <div class="menu-item" data-view="kb">3. Knowledge Graph</div>
+        <div class="menu-item" data-view="status">4. Axioms &amp; Stats</div>
+        <div class="menu-item" data-action="axioms">5. Principles &amp; Kin</div>
+        <div class="menu-item" data-action="clear">6. Clear Chat</div>
       </div>
     </div>
   </main>
@@ -71,7 +71,7 @@
   <footer id="softkeys">
     <span id="sk-left">Menu</span>
     <span id="sk-center">ASK</span>
-    <span id="sk-right">Vault</span>
+    <span id="sk-right">Library</span>
   </footer>
 
   <script src="vault/catalog_500.js"></script>

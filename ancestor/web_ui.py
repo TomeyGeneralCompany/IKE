@@ -32,622 +32,466 @@ IKE_STUDIO_HTML = r"""<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>IKE — Tomey General Company, LLC</title>
+  <title>IKE</title>
   <style>
     :root {
-      --bg: #ffffff;
-      --surface: #f8fafc;
-      --surface-elevated: #ffffff;
-      --ink: #0f172a;
-      --ink-muted: #475569;
-      --ink-subtle: #64748b;
-      --border: #e2e8f0;
-      --border-strong: #cbd5e1;
-      --crimson: #c9031e;
-      --crimson-dark: #a20218;
-      --teal: #00beb6;
-      --teal-hover: #009f99;
-      --teal-active: #008a84;
-      --teal-tint: #f0fdfa;
-      --border-aqua: #00c4bf;
-      --green: #16a34a;
-      --amber: #d97706;
-      --red: #dc2626;
+      --crimson: #d8001b;
+      --crimson-btn: #c9031e;
+      --crimson-hover: #ad0219;
+      --teal: #00c2be;
+      --teal-dark: #00a9a5;
       --white: #ffffff;
-      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --ink-dark: #0f172a;
+      --line: rgba(255, 255, 255, 0.35);
+      --line-strong: rgba(255, 255, 255, 0.72);
+      --radius: 8px;
+      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
       --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
-
     * { box-sizing: border-box; }
-
     html, body {
       margin: 0;
       padding: 0;
-      background: var(--bg);
-      color: var(--ink);
+      background: var(--crimson);
+      color: var(--white);
       font-family: var(--font-sans);
       -webkit-font-smoothing: antialiased;
     }
-
-    .shell {
-      display: grid;
-      grid-template-columns: 233px minmax(0, 1fr);
-      gap: 24px;
-      max-width: 1462px;
+    .wrap {
+      max-width: 1440px;
       margin: 0 auto;
-      padding: 18px 22px 44px;
-      min-height: 100vh;
-    }
-
-    /* Sidebar — exact WALT / MAVIS / LOTUS geometry on white canvas */
-    .sidebar {
+      padding: 16px 24px 40px;
       display: flex;
       flex-direction: column;
       gap: 14px;
     }
-
-    .brand-card {
-      background: var(--crimson);
-      border: 3px solid var(--border-aqua);
-      border-radius: 15px;
-      height: 145px;
+    /* Top Header Bar — Exact AENEAS Flat Crimson + Circular Emblem + Vertical-Divided Nav */
+    .topbar {
       display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 12px;
-      overflow: hidden;
-    }
-
-    .brand-card img {
-      max-width: 100%;
-      max-height: 118px;
-      object-fit: contain;
-      display: block;
-    }
-
-    .nav-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .nav-btn {
-      width: 100%;
-      text-align: left;
-      background: var(--teal);
-      color: var(--white);
-      border: none;
-      border-radius: 13px;
-      font-family: var(--font-sans);
-      font-size: 16px;
-      font-weight: 700;
-      padding: 15px 18px;
-      cursor: pointer;
-      transition: background 0.14s ease, box-shadow 0.14s ease;
-      letter-spacing: 0.15px;
-      white-space: nowrap;
-    }
-
-    .nav-btn:hover { background: var(--teal-hover); }
-    .nav-btn.active {
-      background: var(--teal-active);
-      box-shadow: 0 0 0 2px var(--ink) inset;
-    }
-
-    .rail-box {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 13px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .rail-box-title {
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--ink);
-    }
-
-    .rail-select {
-      width: 100%;
-      padding: 9px 10px;
-      border-radius: 8px;
-      border: 1px solid var(--border-strong);
-      background: var(--white);
-      color: var(--ink);
-      font-family: var(--font-sans);
-      font-size: 13.5px;
-      font-weight: 600;
-    }
-
-    .sidebar-meta {
-      font-size: 12.5px;
-      line-height: 1.55;
-      color: var(--ink-muted);
-      font-variant-numeric: tabular-nums;
-    }
-
-    .sidebar-meta strong {
-      color: var(--ink);
-      font-weight: 700;
-    }
-
-    /* Main Workspace */
-    .workspace {
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
-      min-width: 0;
-    }
-
-    .hero-header {
-      min-height: 145px;
-      display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 18px;
-      padding: 4px 6px 14px;
-      border-bottom: 2px solid var(--border);
+      gap: 16px;
+      padding: 4px 0;
     }
-
-    .hero-left {
+    .brand {
       display: flex;
       align-items: center;
-      gap: 20px;
-      min-width: 0;
+      gap: 14px;
+      background: transparent;
+      border: 0;
+      color: var(--white);
+      cursor: pointer;
+      padding: 0;
+      text-align: left;
     }
-
-    .separator {
-      height: 92px;
-      border-left: 3px solid var(--crimson);
-      flex-shrink: 0;
-    }
-
-    .hero-titles {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      min-width: 0;
-    }
-
-    .hero-titles strong {
-      font-size: 56px;
-      font-weight: 800;
-      line-height: 0.96;
-      letter-spacing: -0.02em;
-      color: var(--ink);
-    }
-
-    .hero-titles span {
-      font-size: 14.5px;
-      font-weight: 500;
-      color: var(--ink-muted);
-    }
-
-    .seal-box {
-      flex-shrink: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .seal-box img {
-      width: 92px;
-      height: 92px;
+    .brand img {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: var(--white);
       object-fit: contain;
-      display: block;
+      padding: 6px;
+      flex-shrink: 0;
     }
-
+    .brand-name {
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1;
+      color: var(--white);
+    }
+    .nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .nav-btn {
+      background: transparent;
+      color: rgba(255, 255, 255, 0.86);
+      border: 0;
+      border-left: 1px solid var(--line);
+      padding: 10px 18px;
+      font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.14s ease;
+    }
+    .nav-btn:hover { color: var(--white); }
+    .nav-btn.active {
+      color: var(--white);
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 8px;
+    }
+    /* Flat Turquoise Content Cards */
     .tab-pane {
       display: none;
       flex-direction: column;
-      gap: 18px;
+      gap: 14px;
     }
-
     .tab-pane.active { display: flex; }
-
-    .panel {
-      background: var(--surface-elevated);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 20px;
+    .card, .panel {
+      background: var(--teal);
+      border-radius: var(--radius);
+      padding: 18px 20px;
       display: flex;
       flex-direction: column;
       gap: 14px;
     }
-
     .panel-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
       flex-wrap: wrap;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--line);
     }
-
     .panel-head h2 {
       margin: 0;
-      font-size: 19px;
-      font-weight: 700;
-      color: var(--ink);
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      color: var(--white);
     }
-
     .panel-meta {
       font-size: 13px;
-      color: var(--ink-subtle);
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.92);
       font-variant-numeric: tabular-nums;
     }
-
-    /* Chat Studio */
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    /* Status Strip */
+    .status-banner {
+      background: var(--teal);
+      border-radius: var(--radius);
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .sidebar-meta {
+      font-size: 13px;
+      line-height: 1.45;
+      color: rgba(255, 255, 255, 0.95);
+      font-variant-numeric: tabular-nums;
+    }
+    .sidebar-meta strong { color: var(--white); font-weight: 800; }
+    .web-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--white);
+      cursor: pointer;
+    }
+    .web-toggle input { width: 16px; height: 16px; accent-color: var(--crimson-btn); }
+    /* Buttons — Exact AENEAS Crimson Primary + White-Outlined Secondary */
+    .btn {
+      border: 0;
+      border-radius: 6px;
+      padding: 9px 16px;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: background 0.14s ease;
+    }
+    .btn-primary, .btn-teal {
+      background: var(--crimson-btn);
+      color: var(--white);
+    }
+    .btn-primary:hover, .btn-teal:hover { background: var(--crimson-hover); }
+    .btn-ghost {
+      background: transparent;
+      color: var(--white);
+      border: 1px solid var(--line-strong);
+    }
+    .btn-ghost:hover { background: rgba(255, 255, 255, 0.15); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    /* Chat Area */
     .chat-log {
       display: flex;
       flex-direction: column;
-      gap: 14px;
-      min-height: 380px;
+      gap: 10px;
+      min-height: 360px;
       max-height: 58vh;
       overflow-y: auto;
       padding-right: 4px;
     }
-
     .msg {
-      border-radius: 10px;
-      padding: 14px 16px;
-      line-height: 1.62;
+      border-radius: 7px;
+      padding: 12px 15px;
+      line-height: 1.58;
       font-size: 15px;
-      border: 1px solid var(--border);
+      border: 1px solid var(--line);
     }
-
     .msg.user {
-      background: var(--teal-tint);
-      border-color: rgba(0, 190, 182, 0.35);
+      background: var(--crimson-btn);
+      color: var(--white);
       align-self: flex-end;
-      max-width: 82%;
+      max-width: 85%;
     }
-
-    .msg.son {
-      background: var(--surface);
-      align-self: stretch;
+    .msg.son, .msg.ike {
+      background: rgba(255, 255, 255, 0.14);
+      color: var(--white);
+      max-width: 92%;
     }
-
     .msg-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 6px;
-      font-size: 12.5px;
-      color: var(--ink-subtle);
-      font-variant-numeric: tabular-nums;
-    }
-
-    .msg-head strong {
-      color: var(--ink);
+      font-size: 12px;
       font-weight: 700;
+      color: rgba(255, 255, 255, 0.88);
+      margin-bottom: 4px;
     }
-
-    .msg-body {
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-      color: var(--ink);
-    }
-
-    .msg-body pre {
-      background: #0f172a;
-      color: #f8fafc;
-      padding: 12px 14px;
-      border-radius: 8px;
-      overflow-x: auto;
-      font-family: var(--font-mono);
-      font-size: 13.5px;
-      line-height: 1.5;
-      margin: 8px 0 4px;
-    }
-
-    .composer {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      border-top: 1px solid var(--border);
-      padding-top: 14px;
-    }
-
-    .composer textarea {
+    .msg-body { white-space: pre-wrap; word-break: break-word; }
+    .composer { display: flex; flex-direction: column; gap: 10px; }
+    textarea, input[type="text"], select {
       width: 100%;
-      min-height: 82px;
-      resize: vertical;
-      padding: 12px 14px;
-      border-radius: 10px;
-      border: 1.5px solid var(--border-strong);
+      padding: 10px 12px;
+      border-radius: 6px;
+      border: 0;
       background: var(--white);
-      color: var(--ink);
+      color: var(--ink-dark);
       font-family: var(--font-sans);
-      font-size: 15px;
-      line-height: 1.5;
+      font-size: 14.5px;
+      font-weight: 600;
     }
-
-    .composer textarea:focus {
-      outline: none;
-      border-color: var(--teal);
-      box-shadow: 0 0 0 3px rgba(0, 190, 182, 0.16);
-    }
-
+    textarea { min-height: 82px; resize: vertical; }
     .composer-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
     }
-
-    .quick-prompts {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .btn {
-      font-family: var(--font-sans);
-      font-size: 13.5px;
-      font-weight: 700;
-      padding: 9px 16px;
-      border-radius: 8px;
-      border: 1px solid transparent;
-      cursor: pointer;
-      transition: background 0.14s ease, border-color 0.14s ease;
-      white-space: nowrap;
-    }
-
-    .btn-primary {
-      background: var(--crimson);
-      color: var(--white);
-    }
-    .btn-primary:hover { background: var(--crimson-dark); }
-    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
-
-    .btn-teal {
-      background: var(--teal);
-      color: var(--white);
-    }
-    .btn-teal:hover { background: var(--teal-hover); }
-
-    .btn-ghost {
-      background: var(--white);
-      color: var(--ink);
-      border-color: var(--border-strong);
-    }
-    .btn-ghost:hover {
-      background: var(--surface);
-      border-color: var(--ink-subtle);
-    }
-
-    /* Tables & Metrics */
+    .quick-prompts { display: flex; flex-wrap: wrap; gap: 8px; }
+    .quick-btn { padding: 6px 11px; font-size: 12.5px; }
+    /* Stats & Tables */
     .stat-strip {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 14px;
+      gap: 12px;
     }
-
     .stat-cell {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
+      background: var(--teal);
+      border-radius: var(--radius);
       padding: 14px 16px;
     }
-
     .stat-label {
       font-size: 12.5px;
-      color: var(--ink-subtle);
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.88);
       margin-bottom: 4px;
     }
-
     .stat-val {
       font-family: var(--font-mono);
-      font-size: 20px;
-      font-weight: 700;
-      color: var(--ink);
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--white);
       font-variant-numeric: tabular-nums;
     }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 14px;
-    }
-
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
     th, td {
       text-align: left;
       padding: 10px 12px;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid var(--line);
       vertical-align: top;
+      color: var(--white);
     }
-
     th {
       font-size: 12.5px;
-      font-weight: 700;
-      color: var(--ink-subtle);
-      background: var(--surface);
+      font-weight: 800;
+      color: rgba(255, 255, 255, 0.9);
+      background: rgba(255, 255, 255, 0.12);
     }
-
-    .pass-txt { color: var(--green); font-weight: 700; }
-    .fail-txt { color: var(--red); font-weight: 700; }
+    a { color: var(--white); font-weight: 700; }
+    .pass-txt { color: #ffffff; font-weight: 800; text-decoration: underline; }
+    .fail-txt { color: #ffe4e6; font-weight: 800; }
     .mono { font-family: var(--font-mono); font-size: 13px; }
-
     .empty-state {
-      padding: 28px 16px;
+      padding: 26px 16px;
       text-align: center;
-      color: var(--ink-muted);
+      color: rgba(255, 255, 255, 0.9);
       font-size: 14.5px;
+      font-weight: 600;
     }
-
+    code {
+      background: rgba(0, 0, 0, 0.18);
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 0.9em;
+    }
+    #workers-panel {
+      border: 1px solid var(--line-strong);
+      border-radius: 7px;
+      padding: 8px 12px;
+      background: rgba(255, 255, 255, 0.1);
+    }
     @media (max-width: 900px) {
-      .shell { grid-template-columns: 1fr; }
+      .wrap { padding: 12px 14px 32px; }
       .stat-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .hero-titles strong { font-size: 40px; }
+      .brand-name { font-size: 26px; }
     }
   </style>
 </head>
 <body>
-  <div class="shell">
-    <aside class="sidebar">
-      <div class="brand-card">
-        <img src="/brand/logo.png" alt="Tomey General Company, LLC" />
-      </div>
-
-      <nav class="nav-list" aria-label="Primary navigation">
-        <button class="nav-btn active" data-tab="chat">Chat Studio</button>
-        <button class="nav-btn" data-tab="exam">Capability Exam</button>
+  <div class="wrap">
+    <header class="topbar">
+      <button type="button" class="brand" onclick="document.querySelector('[data-tab=chat]').click()">
+        <img src="/brand/logo.png" alt="IKE" />
+        <span class="brand-name">IKE</span>
+      </button>
+      <nav class="nav" aria-label="Primary navigation">
+        <button class="nav-btn active" data-tab="chat">Chat</button>
         <button class="nav-btn" data-tab="library">Library</button>
-        <button class="nav-btn" data-tab="memory">Memory &amp; Tools</button>
-        <button class="nav-btn" data-tab="engine">Model &amp; Engine</button>
+        <button class="nav-btn" data-tab="memory">Memory</button>
+        <button class="nav-btn" data-tab="exam">Exam</button>
+        <button class="nav-btn" data-tab="engine">Engine</button>
       </nav>
+    </header>
 
-      <div class="rail-box">
-        <label><input type="checkbox" id="online" checked> Automatic web research</label>
-        <div class="sidebar-meta">Search terms go to public sites. Use /offline for a local answer.</div>
-        <div class="sidebar-meta" id="sidebar-model-meta">
-          Loading engine info...
+    <section class="status-banner">
+      <div class="sidebar-meta" id="sidebar-model-meta">Loading engine...</div>
+      <label class="web-toggle">
+        <input type="checkbox" id="online" checked />
+        Web research
+      </label>
+    </section>
+
+    <!-- TAB 1: CHAT -->
+    <section class="tab-pane active" id="tab-chat">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Chat</h2>
+          <div class="row">
+            <span class="panel-meta" id="chat-meta">Ready</span>
+            <button class="btn btn-ghost" id="clear-chat-btn" type="button">Clear</button>
+          </div>
+        </div>
+        <div class="chat-log" id="chat-log">
+          <div class="empty-state" id="chat-empty">Ask IKE a question or run a command below.</div>
+        </div>
+        <details id="workers-panel" hidden>
+          <summary style="cursor:pointer;font-weight:700;font-size:0.9rem;">Workers <span id="workers-summary" class="panel-meta mono"></span></summary>
+          <div id="workers-log" class="mono" style="margin-top:8px;font-size:0.82rem;max-height:180px;overflow-y:auto;line-height:1.5;"></div>
+        </details>
+        <form class="composer" id="chat-form">
+          <textarea id="prompt-input" placeholder="Ask IKE anything, or use /prove, /teach, /calc, /remember..."></textarea>
+          <div class="composer-bar">
+            <div class="quick-prompts">
+              <button class="btn btn-ghost quick-btn" type="button" data-prompt="State the three governing imperatives.">Three Imperatives</button>
+              <button class="btn btn-ghost quick-btn" type="button" data-prompt="Compare Calvin and Aquinas on faith.">Calvin vs Aquinas</button>
+              <button class="btn btn-ghost quick-btn" type="button" data-prompt="Give only the number: 47 plus 38 equals">Math Check</button>
+              <button class="btn btn-ghost quick-btn" type="button" data-prompt="Why can no central planner replace a free system of voluntary exchange after the Fall?">Voluntary Exchange</button>
+            </div>
+            <button class="btn btn-primary" id="send-btn" type="submit">Send</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- TAB 2: CAPABILITY EXAM -->
+    <section class="tab-pane" id="tab-exam">
+      <div class="stat-strip" id="exam-stats"></div>
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Capability Exam</h2>
+          <button class="btn btn-teal" id="run-live-exam-btn" type="button">Run Exam</button>
+        </div>
+        <div id="exam-tables">
+          <div class="empty-state">Click Run Exam with a loaded model to run tests.</div>
         </div>
       </div>
-    </aside>
+    </section>
 
-    <div class="workspace">
-      <header class="hero-header">
-        <div class="hero-left">
-          <span class="separator" aria-hidden="true"></span>
-          <div class="hero-titles">
-            <strong>IKE</strong>
-            <span>Sovereign Local Neural Intelligence · Tomey General Company, LLC</span>
-          </div>
+    <!-- TAB 3: LIBRARY -->
+    <section class="tab-pane" id="tab-library">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Library</h2>
+          <span class="panel-meta" id="lib-count"></span>
         </div>
-        <div class="seal-box">
-          <img src="/brand/seal.png" alt="Official Seal of Quality — Tomey General Company, LLC" />
+        <div class="row">
+          <input id="lib-filter-q" type="text" placeholder="Filter titles or categories..." style="flex:1;min-width:180px;" />
+          <select id="lib-cat-select" style="width:auto;min-width:180px;">
+            <option value="">All categories</option>
+          </select>
         </div>
-      </header>
+        <div id="lib-body"></div>
+      </div>
+      <div class="panel" id="lib-reader-panel" style="display:none;">
+        <div class="panel-head">
+          <h2 id="lib-reader-title">Reader</h2>
+          <span class="panel-meta mono" id="lib-reader-meta"></span>
+        </div>
+        <div class="row">
+          <input id="lib-reader-q" type="text" placeholder="Search inside this work..." style="flex:1;min-width:180px;" />
+          <button class="btn btn-ghost" id="lib-reader-search" type="button">Search</button>
+          <button class="btn btn-ghost" id="lib-reader-prev" type="button">Prev</button>
+          <button class="btn btn-ghost" id="lib-reader-next" type="button">Next</button>
+        </div>
+        <div id="lib-reader-body" style="max-height:520px;overflow-y:auto;line-height:1.65;white-space:pre-wrap;"></div>
+      </div>
+    </section>
 
-      <!-- TAB 1: CHAT STUDIO -->
-      <section class="tab-pane active" id="tab-chat">
-        <div class="panel">
-          <div class="panel-head">
-            <h2>Father-Son Streaming Console</h2>
-            <div class="row">
-              <span class="panel-meta" id="chat-meta">Ready</span>
-              <button class="btn btn-ghost" id="clear-chat-btn" type="button">Clear</button>
-            </div>
-          </div>
-
-          <div class="chat-log" id="chat-log">
-            <div class="empty-state" id="chat-empty">
-              Ask IKE in plain English, test Python code, or verify math directly against your local <code>.ike</code> weights.
-            </div>
-          </div>
-
-          <details id="workers-panel" style="margin:0 0 10px 0;border:1px solid var(--border);border-radius:8px;padding:8px 12px;background:#fafbfc;" hidden>
-            <summary style="cursor:pointer;font-weight:700;font-size:0.9rem;">Workers <span id="workers-summary" class="panel-meta mono"></span></summary>
-            <div id="workers-log" class="mono" style="margin-top:8px;font-size:0.82rem;max-height:180px;overflow-y:auto;line-height:1.5;"></div>
-          </details>
-
-          <form class="composer" id="chat-form">
-            <textarea id="prompt-input" placeholder="Talk with IKE, /agent <task>, /remember <fact>, /memory, /run <python>, /calc <expr>, or /mode chat"></textarea>
-            <div class="composer-bar">
-              <div class="quick-prompts">
-                <button class="btn btn-ghost quick-btn" type="button" data-prompt="State the three governing imperatives.">Three Imperatives</button>
-                <button class="btn btn-ghost quick-btn" type="button" data-prompt="Write a Python function `fib(n)` that returns the nth Fibonacci number (with fib(0)=0, fib(1)=1). Return only the Python code.">Test Python Code</button>
-                <button class="btn btn-ghost quick-btn" type="button" data-prompt="Give only the number: 47 plus 38 equals">Test Math</button>
-                <button class="btn btn-ghost quick-btn" type="button" data-prompt="Why can no central planner replace a free system of voluntary exchange after the Fall?">Voluntary Exchange</button>
-              </div>
-              <button class="btn btn-primary" id="send-btn" type="submit">Send to IKE</button>
-            </div>
-          </form>
+    <!-- TAB 4: ENGINE -->
+    <section class="tab-pane" id="tab-engine">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Engine</h2>
+          <span class="panel-meta">Local Runtime</span>
         </div>
-      </section>
+        <div id="engine-body"></div>
+      </div>
+    </section>
 
-      <!-- TAB 2: CAPABILITY EXAM -->
-      <section class="tab-pane" id="tab-exam">
-        <div class="stat-strip" id="exam-stats"></div>
-        <div class="panel">
-          <div class="panel-head">
-            <h2>Unseen Code, Math &amp; English Verification</h2>
-            <button class="btn btn-teal" id="run-live-exam-btn" type="button">Run Live Exam</button>
-          </div>
-          <div id="exam-tables">
-            <div class="empty-state">Loading verified exam artifacts...</div>
-          </div>
+    <!-- TAB 5: MEMORY -->
+    <section class="tab-pane" id="tab-memory">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Memory</h2>
+          <span class="panel-meta" id="memory-meta">Local SQLite</span>
         </div>
-      </section>
-
-      <!-- TAB 3: LIBRARY (READ-ONLY) -->
-      <section class="tab-pane" id="tab-library">
-        <div class="panel">
-          <div class="panel-head">
-            <h2>Reference Library</h2>
-            <span class="panel-meta" id="lib-count"></span>
-          </div>
-          <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-            <input id="lib-filter-q" type="text" placeholder="Filter titles or categories..." style="flex:1;min-width:180px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;" />
-            <select id="lib-cat-select" style="padding:8px 10px;border:1px solid var(--border);border-radius:8px;">
-              <option value="">All categories</option>
-            </select>
-          </div>
-          <div id="lib-body"></div>
+        <form id="memory-form" class="row">
+          <input id="memory-input" type="text" placeholder="Save a standing note..." style="flex:1;min-width:240px;" />
+          <button class="btn btn-primary" type="submit">Remember</button>
+        </form>
+        <div class="panel-meta">
+          Commands: <code>/remember</code> · <code>/forget</code> · <code>/memory</code> · <code>/prove</code> · <code>/teach</code> · <code>/calc</code>
         </div>
-        <div class="panel" id="lib-reader-panel" style="display:none;">
-          <div class="panel-head">
-            <h2 id="lib-reader-title">Reader</h2>
-            <span class="panel-meta mono" id="lib-reader-meta"></span>
-          </div>
-          <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap;">
-            <input id="lib-reader-q" type="text" placeholder="Search inside this work..." style="flex:1;min-width:180px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;" />
-            <button class="btn btn-ghost" id="lib-reader-search" type="button">Search</button>
-            <button class="btn btn-ghost" id="lib-reader-prev" type="button">Prev</button>
-            <button class="btn btn-ghost" id="lib-reader-next" type="button">Next</button>
-          </div>
-          <div id="lib-reader-body" style="max-height:520px;overflow-y:auto;line-height:1.65;white-space:pre-wrap;"></div>
+        <div>
+          <h3 style="margin:0 0 8px 0;font-size:15px;">Standing Notes</h3>
+          <div id="memory-facts-list" style="display:flex;flex-direction:column;gap:6px;"></div>
         </div>
-      </section>
-
-      <!-- TAB 4: MODEL & ENGINE -->
-      <section class="tab-pane" id="tab-engine">
-        <div class="panel">
-          <div class="panel-head">
-            <h2>Proprietary Zero-HuggingFace Engine &amp; .ike Container</h2>
-            <span class="panel-meta">Pure PyTorch + Python Stdlib</span>
-          </div>
-          <div id="engine-body"></div>
+        <div>
+          <h3 style="margin:0 0 8px 0;font-size:15px;">Recent Sessions</h3>
+          <div id="memory-episodes-list" style="display:flex;flex-direction:column;gap:6px;"></div>
         </div>
-      </section>
-      <!-- TAB 5: MEMORY & TOOLS -->
-      <section class="tab-pane" id="tab-memory">
-        <div class="panel">
-          <div class="panel-head">
-            <h2>Persistent Memory &amp; Agent Workspace</h2>
-            <span class="panel-meta" id="memory-meta">Local SQLite</span>
-          </div>
-          <div style="padding:14px 18px;display:flex;flex-direction:column;gap:14px;">
-            <form id="memory-form" style="display:flex;gap:8px;flex-wrap:wrap;">
-              <input id="memory-input" type="text" placeholder="Save a standing project fact or preference (e.g. Working on LAST STAND Zero Hour)..." style="flex:1;min-width:240px;padding:9px 12px;border:1px solid var(--border);border-radius:6px;font-size:0.9rem;" />
-              <button class="btn btn-primary" type="submit">Remember</button>
-            </form>
-            <div style="font-size:0.84rem;color:var(--muted);">
-              Chat commands: <code>/remember &lt;fact&gt;</code> &middot; <code>/forget &lt;term&gt;</code> &middot; <code>/memory</code> &middot; <code>/agent &lt;goal&gt;</code> &middot; <code>/run &lt;python&gt;</code> &middot; <code>/calc &lt;expr&gt;</code> &middot; <code>/files</code> &middot; <code>/mode chat|balanced|audit|agent</code>
-            </div>
-            <div>
-              <h3 style="margin:0 0 8px 0;font-size:0.95rem;">Standing Owner Notes</h3>
-              <div id="memory-facts-list" style="display:flex;flex-direction:column;gap:6px;"></div>
-            </div>
-            <div>
-              <h3 style="margin:0 0 8px 0;font-size:0.95rem;">Recent Episodic Sessions</h3>
-              <div id="memory-episodes-list" style="display:flex;flex-direction:column;gap:6px;"></div>
-            </div>
-          </div>
-        </div>
-      </section>
-    </div>
+      </div>
+    </section>
   </div>
-
   <script>
     const navBtns = document.querySelectorAll(".nav-btn");
     const panes = document.querySelectorAll(".tab-pane");
@@ -985,8 +829,8 @@ IKE_STUDIO_HTML = r"""<!DOCTYPE html>
         if (fList) {
           fList.innerHTML = (data.facts && data.facts.length)
             ? data.facts.map((f) =>
-                `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:#fafbfc;">
-                   <div><span class="mono" style="font-size:0.78rem;color:var(--accent);">#${f.id} [${esc(f.category)}]</span> ${esc(f.content)}</div>
+                `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,0.14);">
+                   <div><span class="mono" style="font-size:0.78rem;color:#ffffff;font-weight:800;">#${f.id} [${esc(f.category)}]</span> ${esc(f.content)}</div>
                    <button class="btn btn-ghost mem-del-btn" type="button" data-id="${f.id}" style="padding:3px 8px;font-size:0.78rem;">Forget</button>
                  </div>`
               ).join("")
@@ -1002,9 +846,9 @@ IKE_STUDIO_HTML = r"""<!DOCTYPE html>
         if (eList) {
           eList.innerHTML = (data.episodes && data.episodes.length)
             ? data.episodes.slice(0, 10).map((e) =>
-                `<div style="padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:#fff;font-size:0.86rem;">
+                `<div style="padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,0.14);font-size:0.86rem;">
                    <div><strong>Q:</strong> ${esc(e.user_summary)}</div>
-                   <div style="color:var(--muted);margin-top:3px;"><strong>A:</strong> ${esc(e.reply_summary)}</div>
+                   <div style="color:rgba(255,255,255,0.9);margin-top:3px;"><strong>A:</strong> ${esc(e.reply_summary)}</div>
                  </div>`
               ).join("")
             : '<div class="empty-state">No episodic summaries recorded yet.</div>';
@@ -1156,7 +1000,7 @@ def make_handler(state: IkeWebState):
             if path in ("/", "/index.html"):
                 self._send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", IKE_STUDIO_HTML.encode("utf-8"))
                 return
-            if path in ("/brand/logo.png", "/brand/seal.png"):
+            if path == "/brand/logo.png":
                 asset = BRAND_DIR / Path(path).name
                 if asset.is_file():
                     self._send_bytes(HTTPStatus.OK, "image/png", asset.read_bytes())

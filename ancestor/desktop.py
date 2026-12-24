@@ -112,9 +112,9 @@ def worker(jobs, results, stop, loader):
             results.put(("error", str(exc) or type(exc).__name__))
 
 
-BG, PANEL, INK = "#0c2024", "#142f34", "#eff8f5"
-# Tomey General website palette. Use soft red for text on dark panels.
-RED, RED_SOFT, TEAL, MUTED = "#d60d30", "#ffb3bf", "#08bfc1", "#adc8c7"
+BG, PANEL, INK = "#d8001b", "#00c2be", "#ffffff"
+# AENEAS flat crimson and turquoise palette.
+RED, RED_SOFT, TEAL, MUTED = "#c9031e", "#ffffff", "#00c2be", "#ffe4e6"
 
 
 class Desktop:
@@ -124,7 +124,7 @@ class Desktop:
         self.started = None
         self.pending = None
         self.busy = self.loaded = False
-        root.title("IKE  •  Tomey General Company")
+        root.title("IKE")
         root.geometry("900x660")
         root.minsize(650, 480)
         root.configure(bg=BG)
@@ -150,7 +150,7 @@ class Desktop:
         header = row()
         tk.Label(header, text="IKE", bg=RED, fg="white", padx=12,
                  font=("Helvetica", 21, "bold")).pack(side="left")
-        label(header, "   /   LOCAL CONSOLE", TEAL).pack(side="left")
+        label(header, "", TEAL).pack(side="left")
         menu=tk.Menu(root)
         session=tk.Menu(menu,tearoff=0)
         session.add_command(label="Save conversation…",command=self.save_session)
@@ -230,8 +230,7 @@ class Desktop:
         self.log.configure(state="disabled")
         if self.loaded:
             self.add(self.model.cget("text") + "\n", "note")
-            if "Controller active" in self.model.cget("text"):
-                self.add("Research sends search terms to public sites. Use /offline for a local answer.\n", "note")
+            pass
         else:
             self.add("Open IKE\n", "IKE")
             self.add("Choose Open .ike / ZIP to use a local model or Get IKE to install the default model.\n")
@@ -276,7 +275,7 @@ class Desktop:
             self.add(question+"\n")
             self.add("IKE\n","IKE")
             self.add(answer+"\n")
-        self.add("Conversation restored. Automatic web research is off until you enable it.\n","note")
+        self.add("Conversation restored.\n", "note")
 
     def export(self):
         path = filedialog.asksaveasfilename(defaultextension=".txt", initialfile="IKE-session.txt")

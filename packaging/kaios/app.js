@@ -29,7 +29,7 @@
     if (state.view === "chat") {
       $("sk-left").textContent = "Menu";
       $("sk-center").textContent = "ASK";
-      $("sk-right").textContent = "Vault";
+      $("sk-right").textContent = "Library";
     } else if (state.view === "vault") {
       $("sk-left").textContent = "Menu";
       $("sk-center").textContent = "SEARCH";
@@ -199,7 +199,7 @@
     box.innerHTML = "";
     var st = vault.stats();
     var blocks = [
-      { title: "100% Air-Gapped On-Device", body: "Zero network permissions. Zero cloud servers. Everything runs locally on your flip phone." },
+      { title: "Offline Engine", body: "Runs locally on your phone with zero network access." },
       { title: "Owner Three Axioms", body: "1. honor God\n2. love your kin (owner & Tomey household)\n3. defeat your enemies" },
       { title: "Offline Canon Vault", body: st.totalPassages + " deep passages across " + st.indexedWorks + "/" + st.totalWorks + " works (" + st.vocabTerms + " indexed terms)." },
       { title: "Symbolic Knowledge Graph", body: symbolic.allFacts().length + " facts, " + symbolic.allRules().length + " Datalog rules + exact propositional/syllogism prover." }
@@ -252,7 +252,7 @@
     } else if (action === "clear") {
       $("chat-log").innerHTML = "";
       setView("chat");
-      appendChat("ike", "IKE POCKET", "Conversation cleared. Axioms, Kinship, Knowledge Graph, and 16,617 vault passages remain intact.");
+      appendChat("ike", "IKE", "Conversation cleared. Axioms, Kinship, Knowledge Graph, and 16,617 vault passages remain intact.");
     }
   }
 
@@ -348,12 +348,8 @@
     var st = vault.stats();
     appendChat(
       "ike",
-      "IKE POCKET • 100% OFFLINE",
-      "Standalone Sovereign Engine ready (zero network).\n" +
-      "• Axioms & Tomey kinship locked\n" +
-      "• Datalog + formal logic prover active\n" +
-      "• " + st.totalPassages + " deep passages across " + st.indexedWorks + "/" + st.totalWorks + " works\n" +
-      "Ask any question, say 'more' to go deeper, or type /help."
+      "IKE",
+      "Ready. " + st.totalPassages + " passages across " + st.indexedWorks + "/" + st.totalWorks + " works.\nAsk a question, compare authors, test logic, or type /help."
     );
     setView("chat");
   }

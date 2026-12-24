@@ -1,4 +1,4 @@
-"""Tests for Tomey General Company IKE White Edition Web Studio."""
+"""Tests for IKE Web UI (AENEAS crimson & turquoise styling, zero Seal of Quality)."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ class _FakeRuntime:
 
 
 class TestIkeWebUI(unittest.TestCase):
-    def test_white_edition_ui_endpoints_and_sse_streaming(self):
+    def test_aeneas_ui_endpoints_and_sse_streaming(self):
         state = IkeWebState(runtime=_FakeRuntime(), model_label="ike-sovereign.ike", int8=True)
         server = create_server(state, host="127.0.0.1", port=0)
         port = server.server_address[1]
@@ -48,16 +48,14 @@ class TestIkeWebUI(unittest.TestCase):
             with urllib.request.urlopen(base + "/", timeout=5) as r:
                 html = r.read().decode("utf-8")
                 self.assertEqual(r.status, 200)
-                self.assertIn("--bg: #ffffff;", html)
-                self.assertIn("--crimson: #c9031e;", html)
-                self.assertIn("--teal: #00beb6;", html)
-                self.assertIn("Tomey General Company, LLC", html)
+                self.assertIn("--crimson: #d8001b;", html)
+                self.assertIn("--teal: #00c2be;", html)
+                self.assertIn("--crimson-btn: #c9031e;", html)
+                self.assertNotIn("seal.png", html)
+                self.assertNotIn("Seal of Quality", html)
+                self.assertNotIn("prototype", html.lower())
 
             with urllib.request.urlopen(base + "/brand/logo.png", timeout=5) as r:
-                self.assertEqual(r.status, 200)
-                self.assertTrue(r.read().startswith(b"\x89PNG"))
-
-            with urllib.request.urlopen(base + "/brand/seal.png", timeout=5) as r:
                 self.assertEqual(r.status, 200)
                 self.assertTrue(r.read().startswith(b"\x89PNG"))
 
